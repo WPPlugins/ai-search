@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt  
 Tags: search, AI, OpenAI, WordPress  
 Tested up to: 6.7 
-Stable tag: 1.0  
+Stable tag: 1.1
 Requires PHP: 8.0 
 License: GPLv2
 Replaces the default search with an intelligent search system.
@@ -59,6 +59,10 @@ https://platform.openai.com/docs/guides/completions
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.1 = 
+- text-davinci-003 (deprecated) has been replaced bytext-embedding-ada-002 model
+- db manipulation has been replaced by custom_post_meta approach
 
 = 1.0 =
 - Initial release, adding the settings page and the search filter.
