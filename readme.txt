@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt  
 Tags: search, AI, OpenAI, WordPress  
 Tested up to: 6.7 
-Stable tag: 1.1
+Stable tag: 1.2
 Requires PHP: 8.0 
 License: GPLv2
 Replaces the default search with an intelligent search system.
@@ -23,7 +23,7 @@ AI Search for WordPress enhances the search experience by:
 - **Embeddings Table**: Stores AI-generated embeddings for all posts in the database.
 - **Admin Settings**: Easily configure the plugin via the WordPress admin panel.
 - **Seamless Integration**: Automatically updates embeddings when posts are saved or updated.
-
+- Cached results for better performance
 
 == Installation ==
 
@@ -59,6 +59,9 @@ https://platform.openai.com/docs/guides/completions
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.2 =
+- Cache Search embeddings, saved in transients for one day
 
 = 1.1 = 
 - text-davinci-003 (deprecated) has been replaced bytext-embedding-ada-002 model

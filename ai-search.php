@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.1
+ * Version: 1.2
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -33,7 +33,7 @@ class AI_Search {
     /**
      * Threshold for similarity score.
      */
-    private $similarity_threshold = 0.7;
+    private $similarity_threshold = 0.5;
 
     /**
      * Initialize the plugin.
@@ -102,7 +102,11 @@ class AI_Search {
      */
     private function get_embedding( $content ) {
         $content = sanitize_textarea_field( $content );
-
+        // Check for Cached Embedding
+        $cached_embedding = get_transient( 'ai_search_embedding_' . md5( $content ) );
+        if ( $cached_embedding ) {
+            return $cached_embedding;
+        }
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->api_key,
@@ -124,6 +128,8 @@ class AI_Search {
             return false;
         }
 
+        // Cache the embedding for 1 day
+        set_transient( 'ai_search_embedding_' . md5( $content ), $body['data'][0]['embedding'], DAY_IN_SECONDS );
         return $body['data'][0]['embedding'];
     }
 
@@ -136,6 +142,7 @@ class AI_Search {
      * @return string Modified SQL query.
      */
     public function custom_search_query( $sql, $query ) {
+
         if ( ! $query->is_search || is_admin() ) {
             return $sql;
         }
