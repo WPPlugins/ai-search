@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.2
+ * Version: 1.3
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -33,13 +33,14 @@ class AI_Search {
     /**
      * Threshold for similarity score.
      */
-    private $similarity_threshold = 0.5;
+    private $similarity_threshold;
 
     /**
      * Initialize the plugin.
      */
     private function __construct() {
         $this->api_key = get_option( 'ai_search_api_key', '' );
+        $this->similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
         $this->register_hooks();
     }
 
@@ -229,20 +230,27 @@ class AI_Search {
      * Display settings page.
      */
     public function settings_page() {
-        if ( isset( $_POST['api_key'] ) ) {
+        if ( isset( $_POST['api_key'], $_POST['similarity_threshold'] ) ) {
             check_admin_referer( 'ai_search_save_settings' );
 
             update_option( 'ai_search_api_key', sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) );
-            echo '<div class="updated"><p>API Key saved successfully!</p></div>';
+            update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
+            echo '<div class="updated"><p>Settings saved successfully!</p></div>';
         }
 
         $api_key = get_option( 'ai_search_api_key', '' );
+        $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
+
         echo '<div class="wrap">';
         echo '<h1>AI Search Settings</h1>';
         echo '<form method="post" action="">';
         wp_nonce_field( 'ai_search_save_settings' );
         echo '<label for="api_key">OpenAI API Key:</label>'; 
         echo '<input type="text" id="api_key" name="api_key" value="' . esc_attr( $api_key ) . '" style="width: 100%; max-width: 400px;" />';
+        echo '<br/><br/>';
+        echo '<label for="similarity_threshold">Similarity Threshold (0-1):</label>';
+        echo '<input type="range" id="similarity_threshold" name="similarity_threshold" min="0" max="1" step="0.01" value="' . esc_attr( $similarity_threshold ) . '" oninput="this.nextElementSibling.value = this.value">';
+        echo '<output>' . esc_attr( $similarity_threshold ) . '</output>';
         echo '<br/><br/>';
         echo '<input type="submit" class="button-primary" value="Save Settings" />';
         echo '</form>';
