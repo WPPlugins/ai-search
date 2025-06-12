@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.4
+ * Version: 1.5
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -61,6 +61,7 @@ class AI_Search {
      * Register hooks.
      */
     private function register_hooks() {
+
         add_action( 'save_post', [ $this, 'generate_embedding' ] );
         add_filter( 'posts_request', [ $this, 'custom_search_query' ], 10, 2 );
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
@@ -235,11 +236,14 @@ class AI_Search {
         if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST['cpt'] ) ) {
             wp_die( __( 'Unauthorized access', 'ai-search' ) );
         }
-        
+    
         $cpt = sanitize_text_field( $_POST['cpt'] );
-        
+        $limit = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 50;
+        $limit = min( max( $limit, 1 ), 1000 ); // Sanitize: min 1, max 1000
+        $processed_titles = [];
+
         $posts = get_posts([
-            'numberposts' => 50,
+            'numberposts' => $limit,
             'post_type'   => $cpt,
             'post_status' => 'publish',
             'meta_query'  => [
@@ -249,14 +253,18 @@ class AI_Search {
                 ]
             ]
         ]);
-        
+    
         foreach ( $posts as $post ) {
             $this->generate_embedding( $post->ID );
+            $processed_titles[] = $post->post_title;
         }
-        
+    
+        set_transient( 'ai_search_processed_titles', $processed_titles, MINUTE_IN_SECONDS );
+
         wp_redirect( admin_url( 'options-general.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
         exit;
     }
+    
 
     /**
      * Display settings page.
@@ -318,20 +326,40 @@ class AI_Search {
     private function embeddings_settings_page() {
         if ( isset( $_GET['embeddings_generated'] ) ) {
             echo '<div class="updated"><p>Embeddings have been generated for selected posts!</p></div>';
+            $processed_titles = get_transient( 'ai_search_processed_titles' );
+            if ( $processed_titles && is_array( $processed_titles ) ) {
+                echo '<div class="updated"><p>Embeddings have been generated for the following posts:</p><ul>';
+                foreach ( $processed_titles as $title ) {
+                    echo '<li>' . esc_html( $title ) . '</li>';
+                }
+                echo '</ul></div>';
+                delete_transient( 'ai_search_processed_titles' );
+            }
+
         }
 
         $post_types = get_post_types( [ 'public' => true ], 'objects' );
         echo '<h2>Generate Embeddings for Selected CPT</h2>';
-        echo '<p>Select a custom post type and click the button to generate embeddings for up to 50 posts that do not yet have them.</p>';
+        echo '<p>Select a custom post type and click the button to generate embeddings for posts that do not yet have them.</p>';
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=ai_search_generate_embeddings' ) ) . '">';
-        echo '<select name="cpt">';
+        echo '<label for="cpt">Select Custom Post Type:</label><br>';
+        echo '<select name="cpt" id="cpt">';
         foreach ( $post_types as $post_type ) {
             echo '<option value="' . esc_attr( $post_type->name ) . '">' . esc_html( $post_type->label ) . '</option>';
         }
+        echo '</select><br><br>';
+        
+        echo '<label for="limit">How many posts?</label><br>';
+        echo '<select name="limit" id="limit">';
+        foreach ( [50, 100, 200, 400, 600, 1000] as $count ) {
+            echo '<option value="' . $count . '">' . $count . '</option>';
+        }
         echo '</select>';
-        echo '<br/><br/>';
+        echo '<p><strong>Note:</strong> Selecting higher values (e.g., 400 or more) may cause timeouts or crash the server depending on your hosting limits. Use with caution.</p><br><br>';
+
         echo '<input type="submit" class="button button-secondary" value="Generate Embeddings" />';
         echo '</form>';
+        
     }
 
 

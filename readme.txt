@@ -1,8 +1,8 @@
 === AI Search ===
 Contributors: samuelsilvapt  
 Tags: search, AI, OpenAI, WordPress  
-Tested up to: 6.7 
-Stable tag: 1.4
+Tested up to: 6.8
+Stable tag: 1.5
 Requires PHP: 8.0 
 License: GPLv2
 Replaces the default search with an intelligent search system.
@@ -59,6 +59,9 @@ https://platform.openai.com/docs/guides/completions
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.5 = 
+- Bulk embedding generation based on custom number of posts
 
 = 1.4 = 
 - **Settings UI Revamp**: Introduced **tabbed navigation** to separate "General Settings" and "Generate Embeddings" for better organization.
