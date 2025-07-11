@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.6.1
+ * Version: 1.6.2
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -125,7 +125,11 @@ class AI_Search {
         }
 
         if ( $this->provider === 'ai_service' ) {
-            return $this->service_client->get_embedding( $content );
+            $embedding = $this->service_client->get_embedding( $content );
+            if ( $embedding && ! empty( $embedding['embedding']) ) {
+                return $embedding['embedding'];
+            }
+
         }
 
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
