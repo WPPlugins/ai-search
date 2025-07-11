@@ -44,7 +44,7 @@ class AI_Search_Service {
      * @return array|false { embedding => [...], id => ... } or false
      */
     public function get_embedding( $content ) {
-        var_dump( 'heree');
+
         $cache_key = 'ai_service_embedding_' . md5( $content );
         $cached = get_transient( $cache_key );
         if ( $cached !== false ) {

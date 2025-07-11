@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.6
+ * Version: 1.6.1
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -127,7 +127,7 @@ class AI_Search {
         if ( $this->provider === 'ai_service' ) {
             return $this->service_client->get_embedding( $content );
         }
-        
+
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->api_key,
@@ -144,7 +144,7 @@ class AI_Search {
         }
 
         $body = json_decode( wp_remote_retrieve_body( $response ), true );
-    
+
         if ( ! isset( $body['data'][0]['embedding'] ) ) {
             return false;
         }
@@ -216,7 +216,12 @@ class AI_Search {
      *
      * @return float Cosine similarity.
      */
-    private function calculate_similarity( $a, $b ) {
+   private function calculate_similarity( $a, $b ) {
+
+    if ( ! is_array( $a ) || ! is_array( $b ) || count( $a ) !== count( $b ) ) {
+            return 0;
+        }
+
         $dot_product = array_sum( array_map( function ( $x, $y ) {
             return $x * $y;
         }, $a, $b ) );
@@ -229,8 +234,13 @@ class AI_Search {
             return $x ** 2;
         }, $b ) ) );
 
+        if ( $magnitude_a === 0 || $magnitude_b === 0 ) {
+            return 0;
+        }
+
         return $dot_product / ( $magnitude_a * $magnitude_b );
     }
+
 
     /**
      * Register settings menu in admin.
@@ -253,7 +263,7 @@ class AI_Search {
         if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST['cpt'] ) ) {
             wp_die( __( 'Unauthorized access', 'ai-search' ) );
         }
-        
+
         $cpt = sanitize_text_field( $_POST['cpt'] );
         $limit = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 50;
         $limit = min( max( $limit, 1 ), 1000 ); // Sanitize: min 1, max 1000
@@ -270,18 +280,18 @@ class AI_Search {
                 ]
             ]
         ]);
-    
+
         foreach ( $posts as $post ) {
             $this->generate_embedding( $post->ID );
             $processed_titles[] = $post->post_title;
         }
-    
+
         set_transient( 'ai_search_processed_titles', $processed_titles, MINUTE_IN_SECONDS );
 
         wp_redirect( admin_url( 'options-general.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
         exit;
     }
-    
+
 
     /**
      * Display settings page.
@@ -291,7 +301,7 @@ class AI_Search {
      */
     public function settings_page() {
         $active_tab = isset( $_GET['tab'] ) ? sanitize_text_field( $_GET['tab'] ) : 'general';
-        
+
         echo '<div class="wrap">';
         echo '<h1>AI Search Settings</h1>';
         echo '<h2 class="nav-tab-wrapper">';
@@ -304,7 +314,7 @@ class AI_Search {
         } else {
             $this->embeddings_settings_page();
         }
-        
+
         echo '</div>';
     }
 
@@ -321,30 +331,30 @@ class AI_Search {
             update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
             echo '<div class="updated"><p>Settings saved successfully!</p></div>';
         }
-    
+
         $provider = get_option( 'ai_search_provider', $this->api_key ? 'openai' : 'ai_service' );
         $api_key = get_option( 'ai_search_api_key', '' );
         $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
-    
+
         echo '<form method="post" action="">';
         wp_nonce_field( 'ai_search_save_settings' );
-    
+
         echo '<label for="provider"><strong>AI Provider:</strong></label><br>';
         echo '<select id="provider" name="provider" onchange="aiSearchToggleApiKey()">';
         echo '<option value="ai_service"' . selected( $provider, 'ai_service', false ) . '>AI Search Service (Free up to 10,000 embeddings/site)</option>';
         echo '<option value="openai"' . selected( $provider, 'openai', false ) . '>Use your own OpenAI API Key</option>';
         echo '</select>';
         echo '<p><em>Choose between using our external service (no API key needed) or managing embeddings yourself with an OpenAI key. No personal data is stored or used for other purposes.</em></p>';
-    
+
         echo '<br/><br/>';
-    
+
         echo '<div id="openai-key-container" style="display: ' . ( $provider === 'openai' ? 'block' : 'none' ) . ';">';
         echo '<label for="api_key">OpenAI API Key:</label><br>';
         echo '<input type="text" id="api_key" name="api_key" value="' . esc_attr( $api_key ) . '" style="width: 100%; max-width: 400px;" />';
         echo '</div>';
-    
+
         echo '<br/><br/>';
-    
+
         echo '<label for="similarity_threshold">Similarity Threshold (0-1):</label><br>';
         echo '<input type="range" id="similarity_threshold" name="similarity_threshold" min="0" max="1" step="0.01" value="' . esc_attr( $similarity_threshold ) . '" oninput="this.nextElementSibling.value = this.value">';
         echo '<output>' . esc_attr( $similarity_threshold ) . '</output>';
@@ -353,7 +363,7 @@ class AI_Search {
         echo '<br/><br/>';
         echo '<input type="submit" class="button-primary" value="Save Settings" />';
         echo '</form>';
-    
+
         echo '<script>
         function aiSearchToggleApiKey() {
             var provider = document.getElementById("provider").value;
@@ -361,7 +371,7 @@ class AI_Search {
         }
         </script>';
     }
-    
+
 
     /**
      * Embeddings settings tab.
@@ -391,7 +401,7 @@ class AI_Search {
             echo '<option value="' . esc_attr( $post_type->name ) . '">' . esc_html( $post_type->label ) . '</option>';
         }
         echo '</select><br><br>';
-        
+
         echo '<label for="limit">How many posts?</label><br>';
         echo '<select name="limit" id="limit">';
         foreach ( [50, 100, 200, 400, 600, 1000] as $count ) {
@@ -402,10 +412,10 @@ class AI_Search {
 
         echo '<input type="submit" class="button button-secondary" value="Generate Embeddings" />';
         echo '</form>';
-        
+
     }
 
-    
+
 
 
 }

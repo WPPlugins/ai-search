@@ -1,9 +1,9 @@
 === AI Search ===
-Contributors: samuelsilvapt  
-Tags: search, AI, OpenAI, WordPress  
+Contributors: samuelsilvapt
+Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.6
-Requires PHP: 8.0 
+Stable tag: 1.6.1
+Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
 ---
@@ -58,35 +58,35 @@ This plugin connects with:
 - OpenAI Embeddings API: https://platform.openai.com/docs/guides/embeddings
 - Custom Node.js Embedding Service
 
-Please read more here: 
+Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
 
 
-= 1.6 = 
+= 1.6 =
 - Replaced internal embedding storage with external service integration.
 - Token-based authentication per origin.
 
-= 1.5 = 
+= 1.5 =
 - Bulk embedding generation based on custom number of posts
 
-= 1.4 = 
+= 1.4 =
 - **Settings UI Revamp**: Introduced **tabbed navigation** to separate "General Settings" and "Generate Embeddings" for better organization.
 - **Batch Embedding Generation**: Users can now trigger embedding generation **for up to 50 posts** at a time.
 - **Custom Post Type Selection**: A dropdown was added, allowing users to **choose which CPT** they want to generate embeddings for.
 - **Embedding Optimization**: Now only processes posts that **do not yet have embeddings** to **avoid redundant API calls** and **improve performance**.
 - **Security Enhancements**: Added **nonce verification** to protect settings updates.
 
-This update significantly **improves usability**, **optimizes performance**, and **gives users more control** over AI-powered search embeddings. 
+This update significantly **improves usability**, **optimizes performance**, and **gives users more control** over AI-powered search embeddings.
 
-= 1.3 = 
+= 1.3 =
 - **Similarity Threshold Control**: Added a **range input field** (0-1) in settings to allow users to adjust the similarity threshold dynamically.
 
 = 1.2 =
 - Cache Search embeddings, saved in transients for one day
 
-= 1.1 = 
+= 1.1 =
 - text-davinci-003 (deprecated) has been replaced bytext-embedding-ada-002 model
 - db manipulation has been replaced by custom_post_meta approach
 
