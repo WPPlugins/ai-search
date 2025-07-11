@@ -2,35 +2,36 @@
 Contributors: samuelsilvapt  
 Tags: search, AI, OpenAI, WordPress  
 Tested up to: 6.8
-Stable tag: 1.5
+Stable tag: 1.6
 Requires PHP: 8.0 
 License: GPLv2
-Replaces the default search with an intelligent search system.
+Replaces the default search with an intelligent search system provided by an AI service.
 ---
 
 == Description ==
 
 AI Search for WordPress enhances the search experience by:
 - Replacing the default WordPress search with an AI-powered intelligent search system.
-- Generating embeddings for posts using OpenAI’s `text-embedding-ada-002` model.
-- Contextualizing search queries for better relevance and precision.
+- Generating embeddings for posts using OpenAI’s `text-embedding-3-small` model via an external Node.js service (Open AI account isn't necessary).
+- Managing embeddings centrally with per-origin quota control.
+- Caching results locally using WordPress transients.
 - Ranking posts based on similarity using cosine similarity metrics.
+
 
 
 ## Features
 
-- **Intelligent Search**: Enhances default search functionality with AI-powered context inference.
-- **Embeddings Table**: Stores AI-generated embeddings for all posts in the database.
-- **Admin Settings**: Easily configure the plugin via the WordPress admin panel.
-- **Seamless Integration**: Automatically updates embeddings when posts are saved or updated.
-- Cached results for better performance
+- **Intelligent Search**: AI-powered context inference.
+- **Remote Embedding Service**: Embeddings stored in a central MySQL database through a Node.js API.
+- **Admin Settings**: Manage global token and service URL.
+- **Bulk Embedding Generation**: Generate embeddings for multiple posts or custom post types.
+- **Caching**: Local transient caching.
 
 == Installation ==
 
-1. Upload the plugin folder to the `/wp-content/plugins/` directory.
-2. Activate the plugin through the 'Plugins' menu in WordPress.
-3. Go to **Settings > AI Search** to configure your OpenAI API key.
-4. Enjoy smarter search functionality on your site!
+1. Install and Activate the plugin through the 'Plugins' menu in WordPress.
+2. Go to **Settings > AI Search** and configure what you need.
+3. Run **Bulk Embedding Generation** via admin panel (the current posts have to be regenerated).
 
 
 ## Usage
@@ -42,23 +43,30 @@ AI Search for WordPress enhances the search experience by:
 == Frequently Asked Questions ==
 
 ### What is required to use AI Search for WordPress?
-You need an OpenAI API key to use this plugin. You can get one from the [OpenAI website](https://openai.com/).
+If you want to use the service we provide: nothing. If you want to use your own Open AI key, you'll need that.
 
 ### How does this plugin work?
-The plugin uses OpenAI’s `text-embedding-ada-002` model to generate embeddings for your posts. When users search, it matches the query embedding with post embeddings in the database for more relevant results.
+The plugin uses OpenAI’s `text-embedding-3-small` model to generate embeddings for your content. When users search, it matches the query embedding with post embeddings in the database for more relevant results.
 
 ### What happens if the OpenAI API fails?
 The plugin handles API errors by logging them and reverting to the default search query.
 
 == External Service ==
 
-This plugin connects with Completions API from Open AI to get the embedding of the products. It also connects to the Embeddings endpoint.
+This plugin connects with:
+
+- OpenAI Embeddings API: https://platform.openai.com/docs/guides/embeddings
+- Custom Node.js Embedding Service
 
 Please read more here: 
-https://platform.openai.com/docs/guides/completions
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+
+= 1.6 = 
+- Replaced internal embedding storage with external service integration.
+- Token-based authentication per origin.
 
 = 1.5 = 
 - Bulk embedding generation based on custom number of posts
