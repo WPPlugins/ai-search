@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.6.2
+Stable tag: 1.6.3
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
@@ -67,6 +67,8 @@ https://platform.openai.com/docs/guides/embeddings
 = 1.6 =
 - Replaced internal embedding storage with external service integration.
 - Token-based authentication per origin.
+- Restore original search in case there isn't any AI results
+- Solve fatal errors in case the vectors don't have the same size
 
 = 1.5 =
 - Bulk embedding generation based on custom number of posts

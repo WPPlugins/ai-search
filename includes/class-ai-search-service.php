@@ -72,10 +72,7 @@ class AI_Search_Service {
         $body = json_decode( wp_remote_retrieve_body( $response ), true );
 
         if ( isset( $body['embeddings'][0]['embedding'], $body['embeddings'][0]['id'] ) ) {
-            $result = [
-                'embedding' => json_decode( $body['embeddings'][0]['embedding'] ),
-                'id' => $body['embeddings'][0]['id'],
-            ];
+            $result = json_decode( $body['embeddings'][0]['embedding'] );
             set_transient( $cache_key, $result, MONTH_IN_SECONDS );
             return $result;
         }

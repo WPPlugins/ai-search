@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.6.2
+ * Version: 1.6.3
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -75,7 +75,7 @@ class AI_Search {
     private function register_hooks() {
 
         add_action( 'save_post', [ $this, 'generate_embedding' ] );
-        add_filter( 'posts_request', [ $this, 'custom_search_query' ], 10, 2 );
+        add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this, 'generate_selected_embeddings' ] );
 
@@ -166,50 +166,64 @@ class AI_Search {
      *
      * @return string Modified SQL query.
      */
-    public function custom_search_query( $sql, $query ) {
-        if ( ! $query->is_search || is_admin() ) {
-            return $sql;
+    public function filter_search_results( $posts, $query ) {
+        if ( ! $query->is_search() || is_admin() ) {
+            return $posts;
         }
 
+        $post_type = $query->get( 'post_type' );
+    
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );
-
         $query_embedding = $this->get_embedding( $search_query );
+    
         if ( ! $query_embedding ) {
-            return $sql;
+            return $posts;
         }
+    
+        $similarities = [];
 
-        $posts = get_posts([
+        $all_posts = get_posts([
             'numberposts' => -1,
-            'post_type'   => 'any',
+            'post_type'   => $post_type,
             'post_status' => 'publish',
             'meta_key'    => '_ai_search_embedding',
         ]);
 
-        $similarities = [];
-        foreach ( $posts as $post ) {
+        
+        foreach ( $all_posts as $post ) {
+
             $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
             if ( empty( $embedding_json ) ) {
                 continue;
             }
 
             $embedding = json_decode( $embedding_json, true );
+            if ( ! empty( $embedding['embedding'] ) ) {
+                $embedding = $embedding['embedding'];
+            }
             $similarity = $this->calculate_similarity( $query_embedding, $embedding );
             if ( $similarity >= $this->similarity_threshold ) {
                 $similarities[ $post->ID ] = $similarity;
             }
         }
 
-        arsort( $similarities );
-
-        $sorted_ids = array_keys( $similarities );
-
-        if ( empty( $sorted_ids ) ) {
-            return "SELECT * FROM {$GLOBALS['wpdb']->posts} WHERE 1=0"; // No results.
+        if ( empty( $similarities ) ) {
+            return $posts; 
         }
+    
+        arsort( $similarities );
+        $ordered_ids = array_keys( $similarities );
 
-        $ids = implode( ',', array_map( 'intval', $sorted_ids ) );
-        return "SELECT * FROM {$GLOBALS['wpdb']->posts} WHERE ID IN ($ids) ORDER BY FIELD(ID, $ids)";
+        $posts = get_posts([
+            'post_type'      => $post_type,
+            'post_status'    => 'publish',
+            'post__in'       => $ordered_ids,
+            'orderby'        => 'post__in',
+            'posts_per_page' => -1,
+        ]);
+        
+        return $posts;
     }
 
     /**
@@ -222,7 +236,7 @@ class AI_Search {
      */
    private function calculate_similarity( $a, $b ) {
 
-    if ( ! is_array( $a ) || ! is_array( $b ) || count( $a ) !== count( $b ) ) {
+        if ( ! is_array( $a ) || ! is_array( $b ) || count( $a ) !== count( $b ) ) {
             return 0;
         }
 
