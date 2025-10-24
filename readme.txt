@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.6.3
+Stable tag: 1.7.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
@@ -25,6 +25,8 @@ AI Search for WordPress enhances the search experience by:
 - **Remote Embedding Service**: Embeddings stored in a central MySQL database through a Node.js API.
 - **Admin Settings**: Manage global token and service URL.
 - **Bulk Embedding Generation**: Generate embeddings for multiple posts or custom post types.
+- **Cache Management**: Clear embedding cache and post meta embeddings.
+- **Enhanced Similarity Control**: Fine-tuned similarity threshold with 3-decimal precision.
 - **Caching**: Local transient caching.
 
 == Installation ==
@@ -63,6 +65,21 @@ https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
 
+= 1.7.0 =
+- Major Performance & UX Improvements
+- Service Registration Optimization: Moved AI service registration from plugin initialization to settings save, eliminating unnecessary API calls during normal page loads
+- Cache Management Tab: Added comprehensive cache management interface with three clearing options:
+  - Clear embedding cache (transients) - safe regeneration
+  - Clear post meta embeddings - requires manual regeneration
+  - Clear all embedding data - complete reset option
+- Enhanced Similarity Threshold**: Improved precision and range:
+  - Range changed from 0.0-1.0 to 0.5-1.0 (eliminates low-relevance results)
+  - Precision increased from 0.01 to 0.001 steps (3 decimal places)
+  - Better user guidance and formatting
+- Modular Code Architecture: Refactored service registration into isolated, reusable methods for better maintainability
+- Real-time Cache Statistics: Display current cache size and post embedding counts
+- Enhanced Error Handling**: Better user feedback when AI service is unavailable with automatic fallback
+- Security Improvements: Enhanced nonce verification and user capability checks
 
 = 1.6 =
 - Replaced internal embedding storage with external service integration.

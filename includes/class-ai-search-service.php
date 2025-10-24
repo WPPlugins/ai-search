@@ -8,13 +8,14 @@ class AI_Search_Service {
     private $service_url;
 
     public function __construct() {
-        $this->service_url = 'http://wp-search.ai:3000/';
+        $this->service_url = 'https://wp-search.ai:3000/';
     }
 
     /**
      * Register the current site origin and store token.
      */
     public function register_origin() {
+        
         $response = wp_remote_post( $this->service_url . 'clients/register-origin', [
             'headers' => [
                 'Origin' => get_site_url(),

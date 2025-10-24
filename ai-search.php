@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.6.3
+ * Version: 1.7.0
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -25,7 +25,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.0';
+    const VERSION = '1.7.0';
 
     /**
      * OpenAI API Key.
@@ -48,11 +48,6 @@ class AI_Search {
         $this->service_client = new AI_Search_Service();
 
         $this->register_hooks();
-
-        if ( $this->provider === 'ai_service' && empty( $this->service_token ) ) {
-            $this->service_token = $this->service_client->register_origin();
-        }
-
 
     }
 
@@ -78,6 +73,7 @@ class AI_Search {
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this, 'generate_selected_embeddings' ] );
+        add_action( 'admin_post_ai_search_clear_cache', [ $this, 'clear_embeddings_cache' ] );
 
     }
 
@@ -125,11 +121,17 @@ class AI_Search {
         }
 
         if ( $this->provider === 'ai_service' ) {
+            // Check if we have a service token first
+            $service_token = get_option( 'ai_search_service_token', '' );
+            if ( empty( $service_token ) ) {
+                return false; // No token available, service not registered
+            }
+            
             $embedding = $this->service_client->get_embedding( $content );
             if ( $embedding && ! empty( $embedding['embedding']) ) {
                 return $embedding['embedding'];
             }
-
+            return false; // Service failed, don't fallback to OpenAI without user consent
         }
 
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
@@ -274,6 +276,56 @@ class AI_Search {
     }
 
     /**
+     * Check if AI service registration is needed and attempt registration.
+     *
+     * @param string $provider The selected provider.
+     * @return array Result array with 'success' boolean and 'message' string.
+     */
+    private function handle_ai_service_registration( $provider ) {
+        if ( $provider !== 'ai_service' ) {
+            return [ 'success' => true, 'message' => 'Settings saved successfully!' ];
+        }
+
+        if ( ! empty( get_option( 'ai_search_service_token', '' ) ) ) {
+            return [ 'success' => true, 'message' => 'Settings saved successfully!' ];
+        }
+
+        return $this->attempt_service_registration();
+    }
+
+    /**
+     * Attempt to register with AI service and handle the response.
+     *
+     * @return array Result array with 'success' boolean and 'message' string.
+     */
+    private function attempt_service_registration() {
+        $service_token = $this->service_client->register_origin();
+        
+        if ( $service_token ) {
+            update_option( 'ai_search_service_token', $service_token );
+            return [ 
+                'success' => true, 
+                'message' => 'Settings saved successfully! AI Search Service registered.' 
+            ];
+        }
+
+        return [ 
+            'success' => false, 
+            'message' => '<strong>AI Search Service is temporarily unavailable.</strong> Please try again later or use your own OpenAI API key instead.' 
+        ];
+    }
+
+    /**
+     * Display registration result message.
+     *
+     * @param array $result Result from registration attempt.
+     */
+    private function display_registration_message( $result ) {
+        $class = $result['success'] ? 'updated' : 'error';
+        echo '<div class="' . $class . '"><p>' . $result['message'] . '</p></div>';
+    }
+
+    /**
      * Generate embedding for selected custom post type.
      * @return void
      */
@@ -310,6 +362,80 @@ class AI_Search {
         exit;
     }
 
+    /**
+     * Clear all embedding cache (transients and post meta).
+     * @return void
+     */
+    public function clear_embeddings_cache() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_clear_cache' );
+
+        $cache_type = isset( $_POST['cache_type'] ) ? sanitize_text_field( $_POST['cache_type'] ) : 'transients';
+        $cleared_count = 0;
+
+        if ( $cache_type === 'transients' || $cache_type === 'all' ) {
+            // Clear embedding transients
+            $cleared_count += $this->clear_embedding_transients();
+        }
+
+        if ( $cache_type === 'post_meta' || $cache_type === 'all' ) {
+            // Clear post meta embeddings
+            $cleared_count += $this->clear_post_meta_embeddings();
+        }
+
+        $message = $cache_type === 'all' ? 'all_cache_cleared' : $cache_type . '_cleared';
+        wp_redirect( admin_url( 'options-general.php?page=ai-search&cache_cleared=' . $message . '&count=' . $cleared_count . '&tab=cache' ) );
+        exit;
+    }
+
+    /**
+     * Clear embedding transients from WordPress cache.
+     * @return int Number of transients cleared.
+     */
+    private function clear_embedding_transients() {
+        global $wpdb;
+        
+        // Clear ai_search_embedding_ transients
+        $result = $wpdb->query( 
+            $wpdb->prepare( 
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                '_transient_ai_search_embedding_%',
+                '_transient_timeout_ai_search_embedding_%'
+            )
+        );
+
+        // Also clear ai_service_embedding_ transients
+        $result += $wpdb->query( 
+            $wpdb->prepare( 
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                '_transient_ai_service_embedding_%',
+                '_transient_timeout_ai_service_embedding_%'
+            )
+        );
+
+        return $result;
+    }
+
+    /**
+     * Clear post meta embeddings.
+     * @return int Number of post meta entries cleared.
+     */
+    private function clear_post_meta_embeddings() {
+        global $wpdb;
+        
+        $result = $wpdb->query( 
+            $wpdb->prepare( 
+                "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s",
+                '_ai_search_embedding'
+            )
+        );
+
+        return $result;
+    }
+
 
     /**
      * Display settings page.
@@ -325,12 +451,15 @@ class AI_Search {
         echo '<h2 class="nav-tab-wrapper">';
         echo '<a href="?page=ai-search&tab=general" class="nav-tab ' . ( $active_tab == 'general' ? 'nav-tab-active' : '' ) . '">General Settings</a>';
         echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">Generate Embeddings</a>';
+        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">Cache Management</a>';
         echo '</h2>';
 
         if ( $active_tab == 'general' ) {
             $this->general_settings_page();
-        } else {
+        } elseif ( $active_tab == 'embeddings' ) {
             $this->embeddings_settings_page();
+        } else {
+            $this->cache_management_page();
         }
 
         echo '</div>';
@@ -344,10 +473,25 @@ class AI_Search {
     private function general_settings_page() {
         if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'] ) ) {
             check_admin_referer( 'ai_search_save_settings' );
-            update_option( 'ai_search_provider', sanitize_text_field( $_POST['provider'] ) );
+            
+            $new_provider = sanitize_text_field( $_POST['provider'] );
+            $current_provider = get_option( 'ai_search_provider', '' );
+            
+            // Save the basic settings
+            update_option( 'ai_search_provider', $new_provider );
             update_option( 'ai_search_api_key', sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) );
             update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
-            echo '<div class="updated"><p>Settings saved successfully!</p></div>';
+            
+            // Handle AI service registration
+            $registration_result = $this->handle_ai_service_registration( $new_provider );
+            
+            if ( ! $registration_result['success'] ) {
+                // Registration failed - revert provider setting
+                update_option( 'ai_search_provider', $current_provider );
+            }
+            
+            // Display the result message
+            $this->display_registration_message( $registration_result );
         }
 
         $provider = get_option( 'ai_search_provider', $this->api_key ? 'openai' : 'ai_service' );
@@ -373,10 +517,10 @@ class AI_Search {
 
         echo '<br/><br/>';
 
-        echo '<label for="similarity_threshold">Similarity Threshold (0-1):</label><br>';
-        echo '<input type="range" id="similarity_threshold" name="similarity_threshold" min="0" max="1" step="0.01" value="' . esc_attr( $similarity_threshold ) . '" oninput="this.nextElementSibling.value = this.value">';
-        echo '<output>' . esc_attr( $similarity_threshold ) . '</output>';
-        echo '<p><em>Defines how similar a post must be to appear in search results. Higher value means stricter, more relevant results. Default: 0.5.</em></p>';
+        echo '<label for="similarity_threshold">Similarity Threshold (0.5-1):</label><br>';
+        echo '<input type="range" id="similarity_threshold" name="similarity_threshold" min="0.5" max="1" step="0.001" value="' . esc_attr( $similarity_threshold ) . '" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3)">';
+        echo '<output>' . number_format( $similarity_threshold, 3 ) . '</output>';
+        echo '<p><em>Defines how similar a post must be to appear in search results. Higher values (closer to 1.0) mean stricter, more relevant results. Values below 0.5 often return too many irrelevant matches. Default: 0.500.</em></p>';
 
         echo '<br/><br/>';
         echo '<input type="submit" class="button-primary" value="Save Settings" />';
@@ -431,6 +575,106 @@ class AI_Search {
         echo '<input type="submit" class="button button-secondary" value="Generate Embeddings" />';
         echo '</form>';
 
+    }
+
+    /**
+     * Cache management tab.
+     */
+    private function cache_management_page() {
+        // Display success messages
+        if ( isset( $_GET['cache_cleared'] ) ) {
+            $cleared_type = sanitize_text_field( $_GET['cache_cleared'] );
+            $count = isset( $_GET['count'] ) ? intval( $_GET['count'] ) : 0;
+            
+            $messages = [
+                'transients_cleared' => 'Embedding cache (transients) cleared successfully!',
+                'post_meta_cleared' => 'Post meta embeddings cleared successfully!',
+                'all_cache_cleared' => 'All embedding cache and post meta cleared successfully!'
+            ];
+            
+            $message = isset( $messages[$cleared_type] ) ? $messages[$cleared_type] : 'Cache cleared successfully!';
+            echo '<div class="updated"><p>' . $message . ' (' . $count . ' entries removed)</p></div>';
+        }
+
+        echo '<h2>Cache Management</h2>';
+        echo '<p>Manage your AI Search embedding cache. Use these options to clear cached embeddings when needed.</p>';
+
+        // Get cache statistics
+        $stats = $this->get_cache_statistics();
+        
+        echo '<div class="cache-stats" style="background: #f1f1f1; padding: 15px; margin: 20px 0; border-radius: 5px;">';
+        echo '<h3>Cache Statistics</h3>';
+        echo '<p><strong>Cached Embeddings (Transients):</strong> ~' . $stats['transients'] . ' entries</p>';
+        echo '<p><strong>Post Meta Embeddings:</strong> ' . $stats['post_meta'] . ' posts</p>';
+        echo '<p><em>Note: Transient count is approximate and includes both embedding cache and timeout entries.</em></p>';
+        echo '</div>';
+
+        echo '<div class="cache-actions">';
+        
+        // Clear transients only
+        echo '<div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
+        echo '<h3>Clear Embedding Cache (Transients)</h3>';
+        echo '<p>Clears temporarily cached embeddings. These will be regenerated automatically when needed.</p>';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache' ) ) . '" style="display: inline;">';
+        wp_nonce_field( 'ai_search_clear_cache' );
+        echo '<input type="hidden" name="cache_type" value="transients" />';
+        echo '<input type="submit" class="button button-secondary" value="Clear Cache Only" onclick="return confirm(\'Are you sure you want to clear the embedding cache?\');" />';
+        echo '</form>';
+        echo '</div>';
+
+        // Clear post meta embeddings
+        echo '<div style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
+        echo '<h3>Clear Post Embeddings</h3>';
+        echo '<p><strong>Warning:</strong> This will remove stored embeddings from all posts. You will need to regenerate them manually.</p>';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache' ) ) . '" style="display: inline;">';
+        wp_nonce_field( 'ai_search_clear_cache' );
+        echo '<input type="hidden" name="cache_type" value="post_meta" />';
+        echo '<input type="submit" class="button button-secondary" value="Clear Post Embeddings" onclick="return confirm(\'WARNING: This will remove all stored post embeddings. You will need to regenerate them. Continue?\');" />';
+        echo '</form>';
+        echo '</div>';
+
+        // Clear everything
+        echo '<div style="margin-bottom: 20px; padding: 15px; border: 1px solid #e74c3c; border-radius: 5px; background: #fdf2f2;">';
+        echo '<h3 style="color: #e74c3c;">Clear All Embedding Data</h3>';
+        echo '<p><strong>DANGER:</strong> This will remove ALL embedding cache and post meta. AI Search will stop working until you regenerate embeddings.</p>';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache' ) ) . '" style="display: inline;">';
+        wp_nonce_field( 'ai_search_clear_cache' );
+        echo '<input type="hidden" name="cache_type" value="all" />';
+        echo '<input type="submit" class="button button-secondary" value="Clear Everything" onclick="return confirm(\'DANGER: This will remove ALL embedding data. AI Search will stop working until you regenerate embeddings. Are you absolutely sure?\');" style="background: #e74c3c; border-color: #c0392b; color: white;" />';
+        echo '</form>';
+        echo '</div>';
+
+        echo '</div>';
+    }
+
+    /**
+     * Get cache statistics.
+     * @return array Cache statistics.
+     */
+    private function get_cache_statistics() {
+        global $wpdb;
+        
+        // Count embedding-related transients (approximate)
+        $transients = $wpdb->get_var( 
+            $wpdb->prepare( 
+                "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                '_transient_ai_search_embedding_%',
+                '_transient_ai_service_embedding_%'
+            )
+        );
+
+        // Count posts with embeddings
+        $post_meta = $wpdb->get_var( 
+            $wpdb->prepare( 
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = %s",
+                '_ai_search_embedding'
+            )
+        );
+
+        return [
+            'transients' => intval( $transients ),
+            'post_meta' => intval( $post_meta )
+        ];
     }
 
 
