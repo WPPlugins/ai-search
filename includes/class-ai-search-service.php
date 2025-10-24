@@ -8,7 +8,7 @@ class AI_Search_Service {
     private $service_url;
 
     public function __construct() {
-        $this->service_url = 'https://wp-search.ai:3000/';
+        $this->service_url = 'https://ai-search-service-production.up.railway.app/';
     }
 
     /**

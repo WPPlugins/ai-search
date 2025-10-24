@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.7.0
+ * Version: 1.7.1
  * Author: samuelsilvapt
  * License: GPL2
  */
