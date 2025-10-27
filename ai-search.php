@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.7.1
+ * Version: 1.8.0
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -25,7 +25,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.7.0';
+    const VERSION = '1.8.0';
 
     /**
      * OpenAI API Key.
@@ -74,6 +74,8 @@ class AI_Search {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this, 'generate_selected_embeddings' ] );
         add_action( 'admin_post_ai_search_clear_cache', [ $this, 'clear_embeddings_cache' ] );
+        add_action( 'admin_post_ai_search_validate_token', [ $this, 'validate_service_token' ] );
+        add_action( 'wp_ajax_ai_search_validate_token', [ $this, 'validate_service_token' ] );
 
     }
 
@@ -392,6 +394,41 @@ class AI_Search {
     }
 
     /**
+     * Validate the service token via admin action.
+     * @return void
+     */
+    public function validate_service_token() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_validate_token' );
+
+        // Check if token exists first
+        $service_token = get_option( 'ai_search_service_token', '' );
+        if ( empty( $service_token ) ) {
+            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=no_token&tab=general' ) );
+            exit;
+        }
+
+        $validation_result = $this->service_client->validate_token();
+        
+        if ( $validation_result === false ) {
+            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=error&tab=general' ) );
+        } elseif ( isset( $validation_result['valid'] ) && $validation_result['valid'] === true ) {
+            // Store validation data in transient for display
+            set_transient( 'ai_search_validation_data', $validation_result, 300 ); // 5 minutes
+            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=success&tab=general' ) );
+        } else {
+            // Invalid token
+            set_transient( 'ai_search_validation_error', $validation_result, 300 ); // 5 minutes
+            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=invalid&tab=general' ) );
+        }
+        
+        exit;
+    }
+
+    /**
      * Clear embedding transients from WordPress cache.
      * @return int Number of transients cleared.
      */
@@ -471,6 +508,50 @@ class AI_Search {
      * General settings tab.
      */
     private function general_settings_page() {
+        // Handle token validation messages
+        if ( isset( $_GET['token_validation'] ) ) {
+            $validation_status = sanitize_text_field( $_GET['token_validation'] );
+            
+            if ( $validation_status === 'success' ) {
+                $validation_data = get_transient( 'ai_search_validation_data' );
+                if ( $validation_data ) {
+                    echo '<div class="updated"><p><strong>Token Validation Successful!</strong></p>';
+                    if ( isset( $validation_data['client'] ) ) {
+                        $client = $validation_data['client'];
+                        echo '<ul style="margin-left: 20px;">';
+                        echo '<li><strong>Client ID:</strong> ' . esc_html( $client['id'] ?? 'N/A' ) . '</li>';
+                        echo '<li><strong>Origin:</strong> ' . esc_html( $client['origin'] ?? 'N/A' ) . '</li>';
+                        echo '<li><strong>Daily Limit:</strong> ' . esc_html( number_format( $client['daily_limit'] ?? 0 ) ) . '</li>';
+                        echo '<li><strong>Total Limit:</strong> ' . esc_html( number_format( $client['total_limit'] ?? 0 ) ) . '</li>';
+                        echo '<li><strong>Used Daily:</strong> ' . esc_html( number_format( $client['used_daily'] ?? 0 ) ) . '</li>';
+                        echo '<li><strong>Used Total:</strong> ' . esc_html( number_format( $client['used_total'] ?? 0 ) ) . '</li>';
+                        echo '<li><strong>Quotas Exceeded:</strong> ' . ( 
+                            isset( $client['quotas_exceeded']['daily'] ) && $client['quotas_exceeded']['daily'] ? 'Daily' : '' 
+                        ) . ( 
+                            isset( $client['quotas_exceeded']['total'] ) && $client['quotas_exceeded']['total'] ? ' Total' : '' 
+                        ) . ( 
+                            !( $client['quotas_exceeded']['daily'] ?? false ) && !( $client['quotas_exceeded']['total'] ?? false ) ? 'None' : '' 
+                        ) . '</li>';
+                        echo '</ul>';
+                    }
+                    echo '</div>';
+                    delete_transient( 'ai_search_validation_data' );
+                }
+            } elseif ( $validation_status === 'invalid' ) {
+                $error_data = get_transient( 'ai_search_validation_error' );
+                echo '<div class="error"><p><strong>Token Validation Failed!</strong></p>';
+                if ( $error_data && isset( $error_data['details'] ) ) {
+                    echo '<p>Error: ' . esc_html( $error_data['details'] ) . '</p>';
+                }
+                echo '</div>';
+                delete_transient( 'ai_search_validation_error' );
+            } elseif ( $validation_status === 'error' ) {
+                echo '<div class="error"><p><strong>Token Validation Error!</strong> Unable to connect to AI Search Service.</p></div>';
+            } elseif ( $validation_status === 'no_token' ) {
+                echo '<div class="error"><p><strong>No Token Found!</strong> Please save your settings first to generate a service token.</p></div>';
+            }
+        }
+
         if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'] ) ) {
             check_admin_referer( 'ai_search_save_settings' );
             
@@ -481,6 +562,11 @@ class AI_Search {
             update_option( 'ai_search_provider', $new_provider );
             update_option( 'ai_search_api_key', sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) );
             update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
+            
+            // Save service token if provided
+            if ( isset( $_POST['service_token'] ) ) {
+                update_option( 'ai_search_service_token', sanitize_text_field( wp_unslash( $_POST['service_token'] ) ) );
+            }
             
             // Handle AI service registration
             $registration_result = $this->handle_ai_service_registration( $new_provider );
@@ -496,6 +582,7 @@ class AI_Search {
 
         $provider = get_option( 'ai_search_provider', $this->api_key ? 'openai' : 'ai_service' );
         $api_key = get_option( 'ai_search_api_key', '' );
+        $service_token = get_option( 'ai_search_service_token', '' );
         $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
 
         echo '<form method="post" action="">';
@@ -515,6 +602,22 @@ class AI_Search {
         echo '<input type="text" id="api_key" name="api_key" value="' . esc_attr( $api_key ) . '" style="width: 100%; max-width: 400px;" />';
         echo '</div>';
 
+        echo '<div id="service-token-container" style="display: ' . ( $provider === 'ai_service' ? 'block' : 'none' ) . ';">';
+        echo '<label for="service_token">AI Search Service Token:</label><br>';
+        echo '<input type="text" id="service_token" name="service_token" value="' . esc_attr( $service_token ) . '" style="width: 100%; max-width: 400px;" />';
+        echo '<p><em>This token is automatically generated when you select the AI Service. You can manually update it if needed.</em></p>';
+        
+        // Add validation button if token exists
+        if ( ! empty( $service_token ) ) {
+            echo '<div style="margin-top: 10px;">';
+            echo '<button type="button" id="validate-token-btn" class="button button-secondary">Validate Token</button>';
+            echo '<span id="validation-spinner" style="display: none; margin-left: 10px;">Validating...</span>';
+            echo '<p><em>Click to validate your token and check usage statistics.</em></p>';
+            echo '</div>';
+        }
+        
+        echo '</div>';
+
         echo '<br/><br/>';
 
         echo '<label for="similarity_threshold">Similarity Threshold (0.5-1):</label><br>';
@@ -530,7 +633,33 @@ class AI_Search {
         function aiSearchToggleApiKey() {
             var provider = document.getElementById("provider").value;
             document.getElementById("openai-key-container").style.display = (provider === "openai") ? "block" : "none";
+            document.getElementById("service-token-container").style.display = (provider === "ai_service") ? "block" : "none";
         }
+        
+        document.addEventListener("DOMContentLoaded", function() {
+            var validateBtn = document.getElementById("validate-token-btn");
+            if (validateBtn) {
+                validateBtn.addEventListener("click", function() {
+                    var spinner = document.getElementById("validation-spinner");
+                    validateBtn.disabled = true;
+                    spinner.style.display = "inline";
+                    
+                    // Create a form and submit it
+                    var form = document.createElement("form");
+                    form.method = "POST";
+                    form.action = "' . esc_url( admin_url( 'admin-post.php?action=ai_search_validate_token' ) ) . '";
+                    
+                    var nonceField = document.createElement("input");
+                    nonceField.type = "hidden";
+                    nonceField.name = "_wpnonce";
+                    nonceField.value = "' . wp_create_nonce( 'ai_search_validate_token' ) . '";
+                    
+                    form.appendChild(nonceField);
+                    document.body.appendChild(form);
+                    form.submit();
+                });
+            }
+        });
         </script>';
     }
 

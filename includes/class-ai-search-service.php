@@ -80,4 +80,42 @@ class AI_Search_Service {
 
         return false;
     }
+
+    /**
+     * Validate the current service token.
+     *
+     * @return array|false Validation result or false on failure
+     */
+    public function validate_token() {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return false;
+        }
+
+        $response = wp_remote_post( $this->service_url . 'clients/validate', [
+            'headers' => [
+                'Origin' => get_site_url(),
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => wp_json_encode([
+                'token' => $service_token,
+                'origin' => get_site_url()
+            ]),
+            'timeout' => 20,
+        ]);
+
+        if ( is_wp_error( $response ) ) {
+            // Log the error for debugging
+            error_log( 'AI Search Token Validation Error: ' . $response->get_error_message() );
+            return false;
+        }
+
+        $status_code = wp_remote_retrieve_response_code( $response );
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        
+        // Log the response for debugging
+        error_log( 'AI Search Token Validation Response: ' . wp_remote_retrieve_body( $response ) );
+        
+        return $body;
+    }
 }

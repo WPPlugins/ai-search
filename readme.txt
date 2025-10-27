@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.7.1
+Stable tag: 1.8.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
@@ -64,6 +64,15 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.8.0 =
+- **Service Token Management**: Added manual service token field in General Settings for better control and transparency
+- **Token Validation System**: New "Validate Token" button with real-time validation and detailed usage statistics
+- **Enhanced Admin Interface**: Service token field automatically shows/hides based on provider selection
+- **Comprehensive Validation Results**: Displays client ID, origin, daily/total limits, current usage, and quota status
+- **Improved Error Handling**: Better error messages for token validation failures and connection issues
+- **User Experience Improvements**: Loading spinner, button states, and clearer user guidance
+- **Debugging Enhancements**: Added error logging for better troubleshooting and API response monitoring
 
 = 1.7.0 =
 - Major Performance & UX Improvements
