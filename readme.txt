@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.9.0
+Stable tag: 1.9.1
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.

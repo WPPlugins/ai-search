@@ -121,10 +121,10 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
 
     <br/><br/>
 
-    <label for="similarity_threshold">Similarity Threshold (0.5-1):</label><br>
-    <input type="range" id="similarity_threshold" name="similarity_threshold" min="0.5" max="1" step="0.001" value="<?php echo esc_attr( $similarity_threshold ); ?>" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3); updateThresholdDemo(this.value)">
+    <label for="similarity_threshold">Similarity Threshold (0.2-1):</label><br>
+    <input type="range" id="similarity_threshold" name="similarity_threshold" min="0.2" max="1" step="0.001" value="<?php echo esc_attr( $similarity_threshold ); ?>" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3); updateThresholdDemo(this.value)">
     <output><?php echo number_format( $similarity_threshold, 3 ); ?></output>
-    <p><em>Defines how similar a post must be to appear in search results. Higher values (closer to 1.0) mean stricter, more relevant results. Values below 0.5 often return too many irrelevant matches. Default: 0.500.</em></p>
+    <p><em>Defines how similar a post must be to appear in search results. Higher values (closer to 1.0) mean stricter, more relevant results. Lower values (0.2-0.4) return more results but may include less relevant matches. Recommended: 0.3-0.5.</em></p>
     
     <!-- Interactive threshold demonstration -->
     <div class="threshold-demo" style="margin-top: 25px; padding: 25px; border: 2px solid #2271b1; border-radius: 12px; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); box-shadow: 0 4px 6px rgba(0,0,0,0.1);">

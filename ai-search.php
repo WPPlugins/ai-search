@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.9.0
+ * Version: 1.9.1
  * Author: samuelsilvapt
  * License: GPL2
  */
@@ -137,6 +137,158 @@ class AI_Search {
     }
 
     /**
+     * Get custom fields content for a post.
+     *
+     * @param int $post_id Post ID.
+     * @param string $post_type Post type.
+     *
+     * @return string Custom fields content.
+     */
+    private function get_custom_fields_content( $post_id, $post_type ) {
+        $content = '';
+
+        // Get selected custom fields for this post type
+        $selected_fields = get_option( 'ai_search_custom_fields_' . $post_type, [] );
+
+        if ( empty( $selected_fields ) || ! is_array( $selected_fields ) ) {
+            return $content;
+        }
+
+        // Get custom field values
+        foreach ( $selected_fields as $field_key ) {
+            $field_value = get_post_meta( $post_id, $field_key, true );
+
+            if ( ! empty( $field_value ) ) {
+                // Get field label (support ACF if available)
+                $field_label = $field_key;
+
+                // Try to get ACF field label
+                if ( function_exists( 'get_field_object' ) ) {
+                    $field_object = get_field_object( $field_key, $post_id );
+                    if ( $field_object && isset( $field_object['label'] ) ) {
+                        $field_label = $field_object['label'];
+                    }
+                }
+
+                // Handle different field value types
+                if ( is_array( $field_value ) ) {
+                    // Handle ACF relationship, post object, or other array fields
+                    $processed_values = [];
+                    foreach ( $field_value as $item ) {
+                        if ( is_object( $item ) && isset( $item->post_title ) ) {
+                            // ACF Post Object or Relationship field
+                            $processed_values[] = $item->post_title;
+                        } elseif ( is_string( $item ) ) {
+                            $processed_values[] = $item;
+                        } elseif ( is_array( $item ) && isset( $item['label'] ) ) {
+                            // ACF select/checkbox with labels
+                            $processed_values[] = $item['label'];
+                        } elseif ( is_array( $item ) && isset( $item['title'] ) ) {
+                            // ACF image/file field
+                            $processed_values[] = $item['title'];
+                        }
+                    }
+                    if ( ! empty( $processed_values ) ) {
+                        $field_value = implode( ' ', $processed_values );
+                    } else {
+                        continue; // Skip if we couldn't extract meaningful data
+                    }
+                } elseif ( is_object( $field_value ) ) {
+                    // Handle ACF User field or other object types
+                    if ( isset( $field_value->display_name ) ) {
+                        $field_value = $field_value->display_name;
+                    } elseif ( isset( $field_value->post_title ) ) {
+                        $field_value = $field_value->post_title;
+                    } else {
+                        continue; // Skip objects we can't process
+                    }
+                }
+
+                // Sanitize and add to content with field label
+                if ( is_string( $field_value ) ) {
+                    $content .= ' ' . sanitize_text_field( $field_label ) . ': ' . sanitize_text_field( $field_value );
+                }
+            }
+        }
+
+        // Handle WooCommerce products if applicable
+        if ( $post_type === 'product' && class_exists( 'WooCommerce' ) ) {
+            $woo_fields = get_option( 'ai_search_woocommerce_fields', [] );
+
+            if ( ! empty( $woo_fields ) && is_array( $woo_fields ) ) {
+                $product = wc_get_product( $post_id );
+
+                if ( $product ) {
+                    foreach ( $woo_fields as $woo_field ) {
+                        switch ( $woo_field ) {
+                            case 'product_description':
+                                $desc = $product->get_description();
+                                if ( ! empty( $desc ) ) {
+                                    $content .= ' product_description: ' . sanitize_textarea_field( $desc );
+                                }
+                                break;
+                            case 'product_short_description':
+                                $short_desc = $product->get_short_description();
+                                if ( ! empty( $short_desc ) ) {
+                                    $content .= ' product_short_description: ' . sanitize_textarea_field( $short_desc );
+                                }
+                                break;
+                            case 'product_sku':
+                                $sku = $product->get_sku();
+                                if ( ! empty( $sku ) ) {
+                                    $content .= ' product_sku: ' . sanitize_text_field( $sku );
+                                }
+                                break;
+                            case 'product_categories':
+                                $categories = wp_get_post_terms( $post_id, 'product_cat', [ 'fields' => 'names' ] );
+                                if ( ! is_wp_error( $categories ) && ! empty( $categories ) ) {
+                                    $content .= ' product_categories: ' . implode( ' ', array_map( 'sanitize_text_field', $categories ) );
+                                }
+                                break;
+                            case 'product_tags':
+                                $tags = wp_get_post_terms( $post_id, 'product_tag', [ 'fields' => 'names' ] );
+                                if ( ! is_wp_error( $tags ) && ! empty( $tags ) ) {
+                                    $content .= ' product_tags: ' . implode( ' ', array_map( 'sanitize_text_field', $tags ) );
+                                }
+                                break;
+                        }
+                    }
+
+                    // Handle product attributes
+                    $attributes = $product->get_attributes();
+                    foreach ( $attributes as $attribute ) {
+                        $attribute_key = 'attribute_' . $attribute->get_name();
+                        if ( in_array( $attribute_key, $woo_fields ) ) {
+                            $values = $attribute->get_options();
+                            if ( ! empty( $values ) ) {
+                                $attribute_label = wc_attribute_label( $attribute->get_name() );
+                                $attribute_values = [];
+
+                                if ( is_array( $values ) ) {
+                                    foreach ( $values as $value ) {
+                                        $term = get_term( $value );
+                                        if ( $term && ! is_wp_error( $term ) ) {
+                                            $attribute_values[] = sanitize_text_field( $term->name );
+                                        }
+                                    }
+                                } else {
+                                    $attribute_values[] = sanitize_text_field( $values );
+                                }
+
+                                if ( ! empty( $attribute_values ) ) {
+                                    $content .= ' ' . $attribute_label . ': ' . implode( ' ', $attribute_values );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return trim( $content );
+    }
+
+    /**
      * Get embedding from OpenAI.
      *
      * @param string $content Content to embed.
@@ -145,6 +297,7 @@ class AI_Search {
      */
     private function get_embedding( $content ) {
         $content = sanitize_textarea_field( $content );
+
         // Check for Cached Embedding
         $cached_embedding = get_transient( 'ai_search_embedding_' . md5( $content ) );
         if ( $cached_embedding ) {
@@ -157,7 +310,7 @@ class AI_Search {
             if ( empty( $service_token ) ) {
                 return false; // No token available, service not registered
             }
-            
+
             $embedding = $this->service_client->get_embedding( $content );
             if ( $embedding && ! empty( $embedding['embedding']) ) {
                 return $embedding['embedding'];
@@ -205,15 +358,15 @@ class AI_Search {
         }
 
         $post_type = $query->get( 'post_type' );
-    
+
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );
         $query_embedding = $this->get_embedding( $search_query );
-    
+
         if ( ! $query_embedding ) {
             return $posts;
         }
-    
+
         $similarities = [];
 
         $all_posts = get_posts([
@@ -223,7 +376,7 @@ class AI_Search {
             'meta_key'    => '_ai_search_embedding',
         ]);
 
-        
+
         foreach ( $all_posts as $post ) {
 
             $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
@@ -245,7 +398,7 @@ class AI_Search {
             // AI Search found no results, try enhanced fallback search
             return $this->enhanced_fallback_search( $search_query, $post_type, $posts );
         }
-    
+
         arsort( $similarities );
         $ordered_ids = array_keys( $similarities );
 
@@ -256,7 +409,7 @@ class AI_Search {
             'orderby'        => 'post__in',
             'posts_per_page' => -1,
         ]);
-        
+
         return $posts;
     }
 

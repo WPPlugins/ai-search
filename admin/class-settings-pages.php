@@ -303,20 +303,57 @@ class AI_Search_Settings_Pages {
      */
     public function get_custom_fields_for_post_type( $post_type ) {
         global $wpdb;
-        
+
+        $fields = [];
+
+        // Get regular custom fields (non-underscore prefixed)
         $query = $wpdb->prepare( "
             SELECT DISTINCT pm.meta_key
             FROM {$wpdb->postmeta} pm
             INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-            WHERE p.post_type = %s 
-            AND pm.meta_key NOT LIKE '\_%' 
+            WHERE p.post_type = %s
+            AND pm.meta_key NOT LIKE '\_%'
             AND pm.meta_key != 'ai_search_embedding'
             AND pm.meta_value != ''
             ORDER BY pm.meta_key
         ", $post_type );
-        
-        $results = $wpdb->get_col( $query );
-        return $results ? $results : [];
+
+        $regular_fields = $wpdb->get_col( $query );
+        if ( $regular_fields ) {
+            $fields = array_merge( $fields, $regular_fields );
+        }
+
+        // If ACF is active, get ACF field groups for this post type
+        if ( function_exists( 'acf_get_field_groups' ) ) {
+            $field_groups = acf_get_field_groups( [ 'post_type' => $post_type ] );
+
+            foreach ( $field_groups as $field_group ) {
+                $acf_fields = acf_get_fields( $field_group['key'] );
+
+                if ( $acf_fields ) {
+                    foreach ( $acf_fields as $field ) {
+                        // Only include fields that can be converted to text
+                        $searchable_types = [
+                            'text', 'textarea', 'number', 'email', 'url', 'password',
+                            'wysiwyg', 'select', 'checkbox', 'radio', 'button_group',
+                            'true_false', 'post_object', 'relationship', 'taxonomy',
+                            'user', 'date_picker', 'date_time_picker', 'time_picker',
+                            'color_picker'
+                        ];
+
+                        if ( in_array( $field['type'], $searchable_types ) ) {
+                            $fields[] = $field['name'];
+                        }
+                    }
+                }
+            }
+        }
+
+        // Remove duplicates and sort
+        $fields = array_unique( $fields );
+        sort( $fields );
+
+        return $fields;
     }
 
     /**

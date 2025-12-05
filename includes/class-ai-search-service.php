@@ -70,12 +70,36 @@ class AI_Search_Service {
             return false;
         }
 
-        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        $status_code = wp_remote_retrieve_response_code( $response );
+        $response_body = wp_remote_retrieve_body( $response );
+        $body = json_decode( $response_body, true );
 
-        if ( isset( $body['embeddings'][0]['embedding'], $body['embeddings'][0]['id'] ) ) {
-            $result = json_decode( $body['embeddings'][0]['embedding'] );
-            set_transient( $cache_key, $result, MONTH_IN_SECONDS );
-            return $result;
+        if ( $status_code !== 200 ) {
+            return false;
+        }
+
+        if ( isset( $body['embeddings'][0]['embedding'] ) ) {
+            $embedding = $body['embeddings'][0]['embedding'];
+
+            // Check if embedding is a string that needs decoding or already an array
+            if ( is_string( $embedding ) ) {
+                $result = json_decode( $embedding, true );
+            } else {
+                $result = $embedding;
+            }
+
+            if ( ! is_array( $result ) || empty( $result ) ) {
+                return false;
+            }
+
+            // Prepare the return value with both embedding and id/index
+            $return_value = [
+                'embedding' => $result,
+                'id' => isset( $body['embeddings'][0]['id'] ) ? $body['embeddings'][0]['id'] : ( isset( $body['embeddings'][0]['index'] ) ? $body['embeddings'][0]['index'] : 0 )
+            ];
+
+            set_transient( $cache_key, $return_value, MONTH_IN_SECONDS );
+            return $return_value;
         }
 
         return false;
@@ -105,17 +129,12 @@ class AI_Search_Service {
         ]);
 
         if ( is_wp_error( $response ) ) {
-            // Log the error for debugging
-            error_log( 'AI Search Token Validation Error: ' . $response->get_error_message() );
             return false;
         }
 
         $status_code = wp_remote_retrieve_response_code( $response );
         $body = json_decode( wp_remote_retrieve_body( $response ), true );
-        
-        // Log the response for debugging
-        error_log( 'AI Search Token Validation Response: ' . wp_remote_retrieve_body( $response ) );
-        
+
         return $body;
     }
 }
