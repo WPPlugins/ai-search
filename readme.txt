@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
@@ -64,6 +64,34 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.9.0 =
+- **Enhanced Fallback Search System**: Introduced intelligent 4-tier fallback mechanism for zero-result searches:
+  - WordPress default search fallback with result count display
+  - Broader semantic search with relaxed similarity thresholds
+  - Unprocessed content search for posts without embeddings
+  - Smart query suggestion system for completely failed searches
+- **User Feedback Notifications**: Real-time search feedback system with dismissible notices:
+  - Visual indicators showing which fallback method was used
+  - Search result counts for transparency
+  - Automatic cleanup of feedback transients
+  - Contextual messaging for different search scenarios
+- **Interactive Threshold Demo**: Professional threshold demonstration interface:
+  - Real-time product similarity visualization
+  - Sample clothing store dataset with summer search scenario
+  - Dynamic filtering based on threshold adjustments
+  - Performance indicators showing recall rates and precision levels
+  - Color-coded similarity scores and visual feedback
+- **Token Validation System**: Comprehensive service token management:
+  - One-click token validation with detailed usage statistics
+  - Real-time quota monitoring (daily/total limits)
+  - Client information display including origin verification
+  - Error handling for invalid or expired tokens
+- **Setup Wizard Enhancement**: Improved first-time user experience:
+  - Step-by-step configuration process
+  - Provider comparison with clear recommendations
+  - Visual progress indicators and smooth transitions
+  - Comprehensive completion flow
 
 = 1.8.0 =
 - **Service Token Management**: Added manual service token field in General Settings for better control and transparency
