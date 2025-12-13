@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 <div class="ai-search-wizard-content">
     <div style="display: flex; align-items: center; margin-bottom: 15px;">
         <div style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-right: 15px;">
-            <img src="<?php echo plugin_dir_url( dirname( dirname( __FILE__ ) ) ); ?>assets/icon.svg" style="width: 32px; height: 32px;">
+            <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" style="width: 32px; height: 32px;">
         </div>
         <div>
             <h2 style="margin: 0; color: #2271b1; font-size: 18px;">Welcome to AI Search!</h2>

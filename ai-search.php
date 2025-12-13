@@ -2,9 +2,12 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.9.1
- * Author: samuelsilvapt
+ * Version: 1.9.2
+ * Author: Samuel Silva
+ * Author URI: https://samuelsilva.pt
  * License: GPL2
+ * Text Domain: ai-search
+ * Domain Path: /languages
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -12,9 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.8.0' );
+define( 'AI_SEARCH_VERSION', '1.9.2' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
+define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
 
 // Load dependencies
 require_once AI_SEARCH_PATH . 'includes/class-ai-search-service.php';
@@ -33,7 +37,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.8.0';
+    const VERSION = '1.9.2';
 
     /**
      * OpenAI API Key.
@@ -93,16 +97,30 @@ class AI_Search {
      * Register hooks.
      */
     private function register_hooks() {
+        // Load text domain for translations
+        add_action( 'init', [ $this, 'load_textdomain' ] );
+
         // Core functionality hooks
         add_action( 'save_post', [ $this, 'generate_embedding' ] );
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
         add_action( 'wp_head', [ $this, 'add_search_feedback_notice' ] );
-        
+
         // AJAX handlers
         add_action( 'wp_ajax_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
         add_action( 'wp_ajax_nopriv_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
-        
+
         // Admin hooks are now handled by AI_Search_Admin_Manager
+    }
+
+    /**
+     * Load plugin text domain for translations.
+     */
+    public function load_textdomain() {
+        load_plugin_textdomain(
+            'ai-search',
+            false,
+            dirname( plugin_basename( __FILE__ ) ) . '/languages'
+        );
     }
 
     /**
@@ -358,6 +376,16 @@ class AI_Search {
         }
 
         $post_type = $query->get( 'post_type' );
+
+        /**
+         * Filter the post types that AI Search will search through.
+         *
+         * @since 1.9.2
+         *
+         * @param string|array $post_type The post type(s) to search. Default is the query's post_type.
+         * @param WP_Query     $query     The current WP_Query object.
+         */
+        $post_type = apply_filters( 'ai_search_searchable_post_types', $post_type, $query );
 
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );

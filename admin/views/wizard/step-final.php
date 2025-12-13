@@ -22,8 +22,8 @@ $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] )
         <div style="margin: 20px 0;">
             <label><strong>Search Similarity Threshold:</strong></label><br>
             <input type="range" name="similarity_threshold" min="0.5" max="1" step="0.001" value="0.650" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3)">
-            <output>0.650</output>
-            <p><em>Higher values = more precise results. 0.650 is a good starting point.</em></p>
+            <output>0.350</output>
+            <p><em>Higher values = more precise results. 0.350 is a good starting point.</em></p>
         </div>
 
         <?php if ( class_exists( 'WooCommerce' ) ) : ?>
@@ -47,7 +47,7 @@ $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] )
         <div class="ai-search-wizard-buttons">
             <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button">← Back</a>
             <input type="submit" class="button button-primary button-hero" value="Complete Setup">
-            <style>.button-hero:before { content: url("<?php echo plugin_dir_url( dirname( dirname( __FILE__ ) ) ); ?>assets/icon.svg"); display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; }</style>
+            <style>.button-hero:before { content: url("<?php echo AI_SEARCH_URL; ?>assets/icon.svg"); display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; }</style>
         </div>
     </form>
 </div>

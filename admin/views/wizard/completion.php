@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 <div class="wrap ai-search-wizard-success">
     <h1>
-        <img src="<?php echo plugin_dir_url( dirname( dirname( __FILE__ ) ) ); ?>assets/icon.svg" style="width: 32px; height: 32px; vertical-align: middle; margin-right: 12px;">
+        <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" style="width: 32px; height: 32px; vertical-align: middle; margin-right: 12px;">
         Setup Complete!
     </h1>
     

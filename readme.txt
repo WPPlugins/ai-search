@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, OpenAI, WordPress
 Tested up to: 6.8
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default search with an intelligent search system provided by an AI service.
@@ -65,6 +65,12 @@ https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
 
+= 1.9.2 =
+- **Version Consistency**: Fixed version mismatch between plugin header and internal constants
+- **Internationalization Ready**: Added text-domain 'ai-search' and domain path for translation support
+- **Documentation Fix**: Corrected similarity threshold range documentation (0.2-1.0)
+- **Developer Filter**: Added `ai_search_searchable_post_types` filter to customize which post types are searchable
+
 = 1.9.0 =
 - **Enhanced Fallback Search System**: Introduced intelligent 4-tier fallback mechanism for zero-result searches:
   - WordPress default search fallback with result count display
@@ -110,7 +116,7 @@ https://platform.openai.com/docs/guides/embeddings
   - Clear post meta embeddings - requires manual regeneration
   - Clear all embedding data - complete reset option
 - Enhanced Similarity Threshold**: Improved precision and range:
-  - Range changed from 0.0-1.0 to 0.5-1.0 (eliminates low-relevance results)
+  - Range changed from 0.0-1.0 to 0.2-1.0 (eliminates very low-relevance results while allowing broader searches)
   - Precision increased from 0.01 to 0.001 steps (3 decimal places)
   - Better user guidance and formatting
 - Modular Code Architecture: Refactored service registration into isolated, reusable methods for better maintainability

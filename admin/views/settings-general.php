@@ -130,7 +130,7 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     <div class="threshold-demo" style="margin-top: 25px; padding: 25px; border: 2px solid #2271b1; border-radius: 12px; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
         <div style="display: flex; align-items: center; margin-bottom: 15px;">
             <div style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-right: 15px;">
-                <img src="<?php echo plugin_dir_url( dirname( dirname( __FILE__ ) ) ); ?>assets/icon.svg" style="width: 32px; height: 32px;">
+                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" style="width: 32px; height: 32px;">
             </div>
             <div>
                 <h4 style="margin: 0; color: #2271b1; font-size: 18px;">Interactive Demo: Threshold Impact</h4>

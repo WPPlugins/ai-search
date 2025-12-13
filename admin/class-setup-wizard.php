@@ -24,6 +24,12 @@ class AI_Search_Setup_Wizard {
         if ( ! get_option( 'ai_search_show_setup_wizard', false ) ) {
             return;
         }
+        
+        // Don't show if setup was already completed
+        if ( get_option( 'ai_search_setup_completed', false ) ) {
+            delete_option( 'ai_search_show_setup_wizard' );
+            return;
+        }
 
         // Don't show on the wizard page itself
         if ( isset( $_GET['page'] ) && $_GET['page'] === 'ai-search' && isset( $_GET['setup'] ) ) {
@@ -33,7 +39,7 @@ class AI_Search_Setup_Wizard {
         $wizard_url = admin_url( 'options-general.php?page=ai-search&setup=wizard' );
         
         echo '<div class="notice notice-info is-dismissible ai-search-setup-notice">';
-        echo '<h3><img src="' . plugin_dir_url( dirname( __FILE__ ) ) . 'assets/icon.svg" style="width: 24px; height: 24px; vertical-align: middle; margin-right: 8px;"> Welcome to AI Search!</h3>';
+        echo '<h3><img src="' . AI_SEARCH_URL . 'assets/icon.svg" style="width: 24px; height: 24px; vertical-align: middle; margin-right: 8px;"> Welcome to AI Search!</h3>';
         echo '<p>Thank you for installing AI Search! Let\'s set up your intelligent search system in just a few minutes.</p>';
         echo '<p><a href="' . esc_url( $wizard_url ) . '" class="button button-primary">Start Setup Wizard</a> ';
         echo '<a href="#" class="button ai-search-dismiss-setup">Skip for Now</a></p>';
@@ -66,6 +72,7 @@ class AI_Search_Setup_Wizard {
         add_action( 'wp_ajax_ai_search_dismiss_wizard', function() {
             check_ajax_referer( 'ai_search_dismiss_wizard', 'nonce' );
             delete_option( 'ai_search_show_setup_wizard' );
+            update_option( 'ai_search_setup_completed', true );
             wp_die();
         });
     }
@@ -77,6 +84,7 @@ class AI_Search_Setup_Wizard {
         // Handle wizard completion
         if ( isset( $_GET['completed'] ) && $_GET['completed'] === 'true' ) {
             delete_option( 'ai_search_show_setup_wizard' );
+            update_option( 'ai_search_setup_completed', true );
             $this->display_completion_page();
             return;
         }
@@ -159,6 +167,9 @@ class AI_Search_Setup_Wizard {
 
         // Mark setup as complete
         delete_option( 'ai_search_show_setup_wizard' );
+        
+        // Also set a flag that setup was completed to prevent re-showing
+        update_option( 'ai_search_setup_completed', true );
 
         wp_redirect( admin_url( 'options-general.php?page=ai-search&setup=wizard&completed=true' ) );
         exit;
