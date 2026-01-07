@@ -9,6 +9,7 @@ $provider = get_option( 'ai_search_provider', 'ai_service' );
 $api_key = get_option( 'ai_search_api_key', '' );
 $service_token = get_option( 'ai_search_service_token', '' );
 $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
+$badge_public = get_option( 'ai_search_badge_public', false );
 
 // Handle token validation messages
 if ( isset( $_GET['token_validation'] ) ) {
@@ -70,6 +71,9 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     if ( isset( $_POST['service_token'] ) ) {
         update_option( 'ai_search_service_token', sanitize_text_field( wp_unslash( $_POST['service_token'] ) ) );
     }
+
+    // Save badge public visibility option
+    update_option( 'ai_search_badge_public', isset( $_POST['badge_public'] ) && $_POST['badge_public'] === '1' );
     
     // Handle AI service registration
     $service_client = new AI_Search_Service();
@@ -121,29 +125,83 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
 
     <br/><br/>
 
-    <label for="similarity_threshold">Similarity Threshold (0.2-1):</label><br>
-    <input type="range" id="similarity_threshold" name="similarity_threshold" min="0.2" max="1" step="0.001" value="<?php echo esc_attr( $similarity_threshold ); ?>" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3); updateThresholdDemo(this.value)">
-    <output><?php echo number_format( $similarity_threshold, 3 ); ?></output>
-    <p><em>Defines how similar a post must be to appear in search results. Higher values (closer to 1.0) mean stricter, more relevant results. Lower values (0.2-0.4) return more results but may include less relevant matches. Recommended: 0.3-0.5.</em></p>
-    
-    <!-- Interactive threshold demonstration -->
-    <div class="threshold-demo" style="margin-top: 25px; padding: 25px; border: 2px solid #2271b1; border-radius: 12px; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-        <div style="display: flex; align-items: center; margin-bottom: 15px;">
-            <div style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; margin-right: 15px;">
-                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" style="width: 32px; height: 32px;">
+    <label for="badge_public">
+        <input type="checkbox" id="badge_public" name="badge_public" value="1" <?php checked( $badge_public, true ); ?> />
+        <strong><?php esc_html_e( 'Display AI Search badge on frontend search results', 'ai-search' ); ?></strong>
+    </label>
+    <p><em><?php esc_html_e( 'Shows a visual badge on search results to indicate they were found using AI-powered semantic search. When enabled, all website visitors will see the badge. When disabled (default), only logged-in editors and administrators can see it - useful for testing before making it public.', 'ai-search' ); ?></em></p>
+
+    <br/><br/>
+
+    <!-- Similarity Threshold - Prominent Visual Section -->
+    <div class="ai-search-threshold-container">
+        <div class="ai-search-threshold-header">
+            <div class="ai-search-threshold-icon">
+                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="AI Search">
             </div>
             <div>
-                <h4 style="margin: 0; color: #2271b1; font-size: 18px;">Interactive Demo: Threshold Impact</h4>
-                <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;">See how threshold changes affect search results in real-time</p>
+                <h2 class="ai-search-threshold-title">Similarity Threshold</h2>
+                <p class="ai-search-threshold-subtitle">The most important setting - controls search accuracy</p>
             </div>
         </div>
-        
-        <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #2271b1;">
-            <div style="display: flex; align-items: center; margin-bottom: 10px;">
-                <span style="background: #2271b1; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-right: 10px;">SEARCH</span>
-                <span style="font-size: 16px; color: #333; font-style: italic;">"I want something to use in the summer"</span>
+
+        <div class="ai-search-threshold-content">
+            <div class="ai-search-threshold-value-row">
+                <label for="similarity_threshold">Current Value:</label>
+                <div class="ai-search-threshold-value-display">
+                    <output id="threshold_output"><?php echo round( $similarity_threshold * 100 ); ?>%</output>
+                </div>
             </div>
-            <p style="margin: 0; font-size: 12px; color: #666;">This query will match products based on summer-related keywords and context</p>
+
+            <input type="hidden" id="similarity_threshold" name="similarity_threshold" value="<?php echo esc_attr( $similarity_threshold ); ?>">
+            <input type="range" id="similarity_threshold_display" class="ai-search-threshold-slider" min="20" max="100" step="1" value="<?php echo esc_attr( round( $similarity_threshold * 100 ) ); ?>"
+                   oninput="var decimal = Number(this.value) / 100; document.getElementById('similarity_threshold').value = decimal.toFixed(3); document.getElementById('threshold_output').textContent = this.value + '%'; updateThresholdDemo(decimal); updateThresholdIndicator(decimal)">
+
+            <div class="ai-search-threshold-labels">
+                <span>20% - More Results</span>
+                <span class="recommended">30-50% Recommended</span>
+                <span>100% - Exact Match</span>
+            </div>
+
+            <div id="threshold_indicator" class="ai-search-threshold-indicator">
+                <div class="ai-search-threshold-indicator-content">
+                    <span id="indicator_icon" class="ai-search-threshold-indicator-icon">BALANCED</span>
+                    <div>
+                        <strong id="indicator_label" class="ai-search-threshold-indicator-label">Balanced Search</strong>
+                        <p id="indicator_description" class="ai-search-threshold-indicator-description">Good balance between precision and coverage - finds relevant results without being too strict.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-search-threshold-info">
+                <p>
+                    <strong>How it works:</strong> This threshold defines the minimum similarity score (0-1) required for a post to appear in search results.
+                    Higher values mean stricter matching and more precise results. Lower values return more results but may include less relevant matches.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <br/><br/>
+
+    <!-- Interactive threshold demonstration -->
+    <div class="ai-search-threshold-demo">
+        <div class="ai-search-demo-header">
+            <div class="ai-search-demo-icon">
+                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="AI Search">
+            </div>
+            <div>
+                <h4 class="ai-search-demo-title">Interactive Demo: Threshold Impact</h4>
+                <p class="ai-search-demo-subtitle">See how threshold changes affect search results in real-time</p>
+            </div>
+        </div>
+
+        <div class="ai-search-demo-query">
+            <div class="ai-search-demo-query-header">
+                <span class="ai-search-demo-query-badge">SEARCH</span>
+                <span class="ai-search-demo-query-text">"I want something to use in the summer"</span>
+            </div>
+            <p>This query will match products based on summer-related keywords and context</p>
         </div>
         
         <div id="demo-results" style="margin-top: 15px;"></div>
@@ -158,6 +216,44 @@ function aiSearchToggleApiKey() {
     var provider = document.getElementById("provider").value;
     document.getElementById("openai-key-container").style.display = (provider === "openai") ? "block" : "none";
     document.getElementById("service-token-container").style.display = (provider === "ai_service") ? "block" : "none";
+}
+
+function updateThresholdIndicator(threshold) {
+    var thresholdValue = parseFloat(threshold);
+    var icon = document.getElementById("indicator_icon");
+    var label = document.getElementById("indicator_label");
+    var description = document.getElementById("indicator_description");
+    var indicator = document.getElementById("threshold_indicator");
+
+    if (thresholdValue < 0.3) {
+        icon.textContent = "BROAD";
+        label.textContent = "Very Broad Search";
+        label.style.color = "#d63638";
+        description.textContent = "Returns many results but may include less relevant matches. Good for discovery but can be noisy.";
+        indicator.style.borderLeftColor = "#d63638";
+        indicator.style.background = "#fff5f5";
+    } else if (thresholdValue < 0.5) {
+        icon.textContent = "BALANCED";
+        label.textContent = "Balanced Search";
+        label.style.color = "#2271b1";
+        description.textContent = "Good balance between precision and coverage - finds relevant results without being too strict.";
+        indicator.style.borderLeftColor = "#2271b1";
+        indicator.style.background = "#f0f6fc";
+    } else if (thresholdValue < 0.7) {
+        icon.textContent = "PRECISE";
+        label.textContent = "Precise Search";
+        label.style.color = "#dba617";
+        description.textContent = "Returns more targeted results with higher relevance. May miss some edge cases.";
+        indicator.style.borderLeftColor = "#dba617";
+        indicator.style.background = "#fffbf0";
+    } else {
+        icon.textContent = "STRICT";
+        label.textContent = "Very Strict Matching";
+        label.style.color = "#00a32a";
+        description.textContent = "Only shows highly relevant results. May return fewer matches but with maximum precision.";
+        indicator.style.borderLeftColor = "#00a32a";
+        indicator.style.background = "#f0fdf4";
+    }
 }
 
 // Sample clothing store products with simulated similarity scores for "I want something to use in the summer"
@@ -187,7 +283,7 @@ function updateThresholdDemo(threshold) {
     // Header with threshold indicator
     var html = "<div style=\"background: white; border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);\">";
     html += "<div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #f1f1f1;\">";
-    html += "<h5 style=\"margin: 0; color: #2271b1; font-size: 16px;\">🎯 Search Results</h5>";
+    html += "<h5 style=\"margin: 0; color: #2271b1; font-size: 16px;\"> Search Results</h5>";
     
     // Threshold indicator
     var thresholdColor = thresholdValue >= 0.8 ? "#00a32a" : thresholdValue >= 0.6 ? "#dba617" : "#d63638";
@@ -200,7 +296,7 @@ function updateThresholdDemo(threshold) {
     
     if (filteredProducts.length === 0) {
         html += "<div style=\"text-align: center; padding: 40px; background: #fff2f2; border: 2px dashed #d63638; border-radius: 8px;\">";
-        html += "<div style=\"font-size: 48px; margin-bottom: 10px;\">😞</div>";
+        html += "<div style=\"font-size: 24px; font-weight: bold; color: #d63638; margin-bottom: 10px;\">NO RESULTS</div>";
         html += "<h4 style=\"color: #d63638; margin: 0;\">No Results Found</h4>";
         html += "<p style=\"color: #666; margin: 5px 0 0 0;\">Threshold too high! Try lowering it to see more results.</p>";
         html += "</div>";
@@ -209,13 +305,12 @@ function updateThresholdDemo(threshold) {
         html += "<div style=\"display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px; margin-bottom: 20px;\">";
         filteredProducts.forEach(function(product) {
             var scoreColor = product.similarity >= 0.8 ? "#00a32a" : product.similarity >= 0.7 ? "#dba617" : "#d63638";
-            var scoreIcon = product.similarity >= 0.8 ? "🟢" : product.similarity >= 0.7 ? "🟡" : "🔴";
             var scoreBg = product.similarity >= 0.8 ? "#e8f5e8" : product.similarity >= 0.7 ? "#fff8e1" : "#ffebee";
-            
+
             html += "<div style=\"padding: 15px; border: 1px solid #e1e1e1; border-radius: 8px; background: white; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid " + scoreColor + ";\">";
             html += "<div style=\"display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;\">";
             html += "<h6 style=\"margin: 0; color: #333; font-size: 14px; font-weight: bold; line-height: 1.3;\">" + product.name + "</h6>";
-            html += "<span style=\"background: " + scoreBg + "; color: " + scoreColor + "; padding: 2px 6px; border-radius: 12px; font-size: 10px; font-weight: bold; white-space: nowrap; margin-left: 8px;\">" + scoreIcon + " " + (product.similarity * 100).toFixed(0) + "%</span>";
+            html += "<span style=\"background: " + scoreBg + "; color: " + scoreColor + "; padding: 2px 6px; border-radius: 12px; font-size: 10px; font-weight: bold; white-space: nowrap; margin-left: 8px;\">" + (product.similarity * 100).toFixed(0) + "%</span>";
             html += "</div>";
             html += "<div style=\"display: inline-block; background: #f8f9fa; color: #666; padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-bottom: 8px;\">" + product.category + "</div>";
             html += "<p style=\"margin: 0; color: #555; font-size: 12px; line-height: 1.4;\">" + product.description + "</p>";
@@ -231,11 +326,11 @@ function updateThresholdDemo(threshold) {
         html += "<div>";
         html += "<strong style=\"color: #2271b1;\">Found " + resultCount + " of " + totalCount + " products</strong><br>";
         if (thresholdValue < 0.6) {
-            html += "<span style=\"color: #d63638; font-size: 12px;\">⚠️ Low threshold - may include irrelevant results</span>";
+            html += "<span style=\"color: #d63638; font-size: 12px;\">WARNING: Low threshold - may include irrelevant results</span>";
         } else if (thresholdValue > 0.85) {
-            html += "<span style=\"color: #dba617; font-size: 12px;\">ℹ️ High precision - very specific results only</span>";
+            html += "<span style=\"color: #dba617; font-size: 12px;\">INFO: High precision - very specific results only</span>";
         } else {
-            html += "<span style=\"color: #00a32a; font-size: 12px;\">✅ Optimal balance of precision and coverage</span>";
+            html += "<span style=\"color: #00a32a; font-size: 12px;\">OPTIMAL: Balance of precision and coverage</span>";
         }
         html += "</div>";
         
@@ -258,7 +353,9 @@ document.addEventListener("DOMContentLoaded", function() {
     // Initialize demo with current threshold
     var thresholdInput = document.getElementById("similarity_threshold");
     if (thresholdInput) {
-        updateThresholdDemo(thresholdInput.value);
+        var decimalValue = parseFloat(thresholdInput.value);
+        updateThresholdDemo(decimalValue);
+        updateThresholdIndicator(decimalValue);
     }
     
     var validateBtn = document.getElementById("validate-token-btn");

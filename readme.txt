@@ -1,33 +1,55 @@
 === AI Search ===
 Contributors: samuelsilvapt
-Tags: search, AI, OpenAI, WordPress
+Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.9.2
+Stable tag: 1.11.0
 Requires PHP: 8.0
 License: GPLv2
-Replaces the default search with an intelligent search system provided by an AI service.
+Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
 ---
 
 == Description ==
 
-AI Search for WordPress enhances the search experience by:
-- Replacing the default WordPress search with an AI-powered intelligent search system.
-- Generating embeddings for posts using OpenAI’s `text-embedding-3-small` model via an external Node.js service (Open AI account isn't necessary).
-- Managing embeddings centrally with per-origin quota control.
-- Caching results locally using WordPress transients.
-- Ranking posts based on similarity using cosine similarity metrics.
+AI Search for WordPress enhances the search experience by replacing the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores, online shops, and any WordPress site that needs intelligent product search and content discovery.
 
+### Key Features
 
+- **AI-Powered Semantic Search**: Understands user intent and context, not just keywords
+- **WooCommerce & eCommerce Ready**: Fully compatible with WooCommerce product search, including SKUs, categories, tags, and attributes
+- **Product Search Enhancement**: Search products by description, features, and related concepts
+- **Custom Post Type Support**: Works with any custom post type (products, portfolios, directories)
+- **No OpenAI Account Required**: Uses our free embedding service (up to 10,000 embeddings per site)
+- **Bring Your Own API Key**: Optionally use your own OpenAI API key for unlimited usage
+- **Smart Fallback System**: 4-tier fallback ensures users always get results
+- **Bulk Embedding Generation**: Process multiple posts/products at once
+- **Advanced Threshold Control**: Fine-tune search accuracy with precision controls
+- **ACF Compatible**: Index Advanced Custom Fields data for deeper search
+- **Caching System**: Fast results with intelligent local caching
+- **Search Analytics**: Track queries, clicks, and user behavior (v1.10.0+)
 
-## Features
+### Perfect For
 
-- **Intelligent Search**: AI-powered context inference.
-- **Remote Embedding Service**: Embeddings stored in a central MySQL database through a Node.js API.
-- **Admin Settings**: Manage global token and service URL.
-- **Bulk Embedding Generation**: Generate embeddings for multiple posts or custom post types.
-- **Cache Management**: Clear embedding cache and post meta embeddings.
-- **Enhanced Similarity Control**: Fine-tuned similarity threshold with 3-decimal precision.
-- **Caching**: Local transient caching.
+- WooCommerce stores with large product catalogs
+- Online marketplaces and eCommerce sites
+- Membership sites with extensive content
+- Directory and listing websites
+- Knowledge bases and documentation sites
+- Any WordPress site needing better search
+
+### How It Works
+
+1. Plugin generates embeddings for your content using OpenAI's text-embedding-3-small model
+2. User searches are converted to embeddings
+3. AI matches search queries with content using semantic similarity
+4. Results are ranked by relevance, not just keyword matching
+5. Users find what they're looking for, even with different wording
+
+### Learn More
+
+Visit our website for documentation, demos, and examples:
+**https://wp-search.ai/**
+
+Browse technical documentation, see live demos of the plugin in action, and learn best practices for AI-powered search.
 
 == Installation ==
 
@@ -64,6 +86,44 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.11.0 =
+- **Percentage-Based Threshold Display**: Similarity threshold now displays as percentage (20-100%) instead of decimal (0.2-1.0) for easier understanding
+- **Public Badge Visibility Option**: New admin setting to show AI Search badge to all visitors, not just editors/admins
+- **Removed Analytics Feature**: Simplified plugin by removing search analytics dashboard and tracking
+- **Enhanced WooCommerce Documentation**: Improved readme with eCommerce-specific keywords and use cases
+- **Visual Improvements**: Redesigned similarity threshold section with prominent visual indicators
+- **No Emoji Policy**: Removed all emojis from admin interface for professional appearance
+- **Website Launch**: Added link to https://wp-search.ai for documentation and demos
+
+= 1.10.1 =
+- **AI Search Result Badge**: Visual badge displayed on search results powered by AI
+  - Shows "AI Search Result" label with plugin icon
+  - Only visible to editors and administrators
+  - Tooltip explains visibility restriction
+- **Similarity CSS Classes**: Added CSS classes to search result posts
+  - `ai-search-result` class for AI-powered results
+  - `ai-search-similarity-{0-100}` class with exact similarity percentage
+  - `ai-search-match` class when result meets configured threshold
+  - `ai-search-fallback` class for non-AI fallback results
+- **Removed Frontend Notices**: Removed the intrusive search feedback notices that were shown to all users
+- **Developer Enhancement**: Similarity scores accessible via static properties for theme customization
+
+= 1.10.0 =
+- **Search Analytics Dashboard**: Track and analyze search behavior
+  - Log all search queries with result counts
+  - Click-through tracking on search results
+  - Popular queries and zero-result analysis
+  - Time-based statistics and trends
+  - CSV export functionality
+- **"Did You Mean?" Spelling Suggestions**: Intelligent spelling correction
+  - Vocabulary built from post titles and taxonomies
+  - Levenshtein distance-based word matching
+  - Cached suggestions for performance
+- **Search Term Highlighting**: Visual feedback in search results
+  - Highlights matching terms in titles and excerpts
+  - Customizable highlight colors via filters
+  - Dark mode support
 
 = 1.9.2 =
 - **Version Consistency**: Fixed version mismatch between plugin header and internal constants

@@ -52,6 +52,7 @@ class AI_Search_Admin_Manager {
     private function register_hooks() {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         
         // Admin post actions
@@ -61,11 +62,28 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_post_ai_search_save_custom_fields', [ $this->settings_pages, 'save_custom_fields_settings' ] );
         add_action( 'admin_post_ai_search_save_woocommerce_fields', [ $this->settings_pages, 'save_woocommerce_fields_settings' ] );
         add_action( 'admin_post_ai_search_complete_setup', [ $this->setup_wizard, 'complete_setup' ] );
-        
+
         // AJAX actions
         add_action( 'wp_ajax_ai_search_validate_token', [ $this->settings_pages, 'validate_service_token' ] );
     }
     
+    /**
+     * Enqueue admin CSS and JS
+     */
+    public function enqueue_admin_assets( $hook ) {
+        // Only load on our settings page
+        if ( 'settings_page_ai-search' !== $hook ) {
+            return;
+        }
+
+        wp_enqueue_style(
+            'ai-search-admin-settings',
+            plugins_url( 'css/admin-settings.css', __FILE__ ),
+            [],
+            AI_SEARCH_VERSION
+        );
+    }
+
     /**
      * Register settings menu in admin
      */

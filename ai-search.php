@@ -2,9 +2,10 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.9.2
+ * Version: 1.11.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
+ * Plugin URI: https://wp-search.ai
  * License: GPL2
  * Text Domain: ai-search
  * Domain Path: /languages
@@ -15,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.9.2' );
+define( 'AI_SEARCH_VERSION', '1.11.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -37,7 +38,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.9.2';
+    const VERSION = '1.11.0';
 
     /**
      * OpenAI API Key.
@@ -53,6 +54,13 @@ class AI_Search {
      * Admin manager instance.
      */
     private $admin_manager;
+
+    /**
+     * Similarity scores for current search results.
+     *
+     * @var array
+     */
+    private static $similarity_scores = [];
 
     /**
      * Initialize the plugin.
@@ -103,7 +111,13 @@ class AI_Search {
         // Core functionality hooks
         add_action( 'save_post', [ $this, 'generate_embedding' ] );
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
-        add_action( 'wp_head', [ $this, 'add_search_feedback_notice' ] );
+
+        // Add similarity class to search results
+        add_filter( 'post_class', [ $this, 'add_similarity_class' ], 10, 3 );
+
+        // Add AI Search badge to results
+        add_filter( 'the_title', [ $this, 'add_ai_search_badge' ], 10, 2 );
+        add_action( 'wp_head', [ $this, 'add_ai_search_badge_styles' ] );
 
         // AJAX handlers
         add_action( 'wp_ajax_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
@@ -430,6 +444,9 @@ class AI_Search {
         arsort( $similarities );
         $ordered_ids = array_keys( $similarities );
 
+        // Store similarity scores for post_class filter
+        self::$similarity_scores = $similarities;
+
         $posts = get_posts([
             'post_type'      => $post_type,
             'post_status'    => 'publish',
@@ -636,104 +653,6 @@ class AI_Search {
     }
 
     /**
-     * Add search feedback notice on frontend when appropriate.
-     */
-    public function add_search_feedback_notice() {
-        // Only show on search pages
-        if ( ! is_search() ) {
-            return;
-        }
-
-        $fallback_data = get_transient( 'ai_search_used_fallback' );
-        $no_results_data = get_transient( 'ai_search_no_results' );
-
-        if ( $fallback_data || $no_results_data ) {
-            echo '<script>
-                document.addEventListener("DOMContentLoaded", function() {
-                    var searchNotice = null;
-                    
-                    if (' . wp_json_encode( $fallback_data ) . ') {
-                        var fallback = ' . wp_json_encode( $fallback_data ) . ';
-                        var message = "";
-                        
-                        switch(fallback.type) {
-                            case "wordpress_default":
-                                message = "🤖 AI Search found no results, showing WordPress search results (" + fallback.count + " found)";
-                                break;
-                            case "broader_search":
-                                message = "🔍 AI Search found no results, showing broader search results (" + fallback.count + " found)";
-                                break;
-                            case "unprocessed_posts":
-                                message = "⚡ AI Search found no results, showing unprocessed content (" + fallback.count + " found)";
-                                break;
-                        }
-                        
-                        searchNotice = createSearchNotice(message, "info");
-                        
-                        // Clear the transient after showing
-                        fetch("' . admin_url( 'admin-ajax.php' ) . '", {
-                            method: "POST",
-                            headers: {"Content-Type": "application/x-www-form-urlencoded"},
-                            body: "action=ai_search_clear_feedback&nonce=' . wp_create_nonce( 'ai_search_clear_feedback' ) . '"
-                        });
-                    }
-                    
-                    if (' . wp_json_encode( $no_results_data ) . ') {
-                        var noResults = ' . wp_json_encode( $no_results_data ) . ';
-                        var suggestionText = "";
-                        
-                        if (noResults.suggestions && noResults.suggestions.length > 0) {
-                            suggestionText = "<br><strong>Try searching for:</strong> " + noResults.suggestions.slice(0, 3).join(", ");
-                        }
-                        
-                        var message = "🤖 AI Search found no results for \"" + noResults.query + "\"" + suggestionText;
-                        searchNotice = createSearchNotice(message, "warning");
-                    }
-                    
-                    function createSearchNotice(message, type) {
-                        var notice = document.createElement("div");
-                        notice.style.cssText = `
-                            background: ${type === "info" ? "#e7f3ff" : "#fff3cd"};
-                            border: 1px solid ${type === "info" ? "#bee5eb" : "#ffeaa7"};
-                            border-left: 4px solid ${type === "info" ? "#2271b1" : "#856404"};
-                            color: ${type === "info" ? "#0c5460" : "#856404"};
-                            padding: 12px 16px;
-                            margin: 10px 0;
-                            border-radius: 4px;
-                            font-size: 14px;
-                            line-height: 1.4;
-                            position: relative;
-                        `;
-                        notice.innerHTML = message + `
-                            <button onclick="this.parentNode.style.display=\'none\'" style="
-                                position: absolute; right: 8px; top: 8px; 
-                                background: none; border: none; font-size: 16px; 
-                                cursor: pointer; color: inherit; opacity: 0.7;
-                            ">&times;</button>
-                        `;
-                        
-                        // Insert after the first heading or at the top of content
-                        var contentArea = document.querySelector("main, .content, #content, .site-main") || document.body;
-                        var firstHeading = contentArea.querySelector("h1, h2");
-                        
-                        if (firstHeading) {
-                            firstHeading.parentNode.insertBefore(notice, firstHeading.nextSibling);
-                        } else {
-                            contentArea.insertBefore(notice, contentArea.firstChild);
-                        }
-                        
-                        return notice;
-                    }
-                });
-            </script>';
-
-            // Clear transients after showing
-            delete_transient( 'ai_search_used_fallback' );
-            delete_transient( 'ai_search_no_results' );
-        }
-    }
-
-    /**
      * Handle AJAX request to clear search feedback transients.
      */
     public function clear_search_feedback() {
@@ -741,12 +660,127 @@ class AI_Search {
         if ( ! wp_verify_nonce( $_POST['nonce'] ?? '', 'ai_search_clear_feedback' ) ) {
             wp_die( 'Security check failed' );
         }
-        
+
         // Clear the transients
         delete_transient( 'ai_search_used_fallback' );
         delete_transient( 'ai_search_no_results' );
-        
+
         wp_die( 'success' );
+    }
+
+    /**
+     * Add similarity score as CSS class to search result posts.
+     *
+     * @param array $classes Existing post classes.
+     * @param array $class Additional classes.
+     * @param int   $post_id Post ID.
+     * @return array Modified classes.
+     */
+    public function add_similarity_class( $classes, $class, $post_id ) {
+        if ( ! is_search() || is_admin() ) {
+            return $classes;
+        }
+
+        if ( isset( self::$similarity_scores[ $post_id ] ) ) {
+            $score = self::$similarity_scores[ $post_id ];
+            // Convert to percentage (0-100) for CSS class
+            $score_percent = round( $score * 100 );
+            $classes[] = 'ai-search-result';
+            $classes[] = 'ai-search-similarity-' . $score_percent;
+
+            // Add class based on threshold comparison
+            if ( $score >= $this->similarity_threshold ) {
+                $classes[] = 'ai-search-match';
+            } else {
+                $classes[] = 'ai-search-below-threshold';
+            }
+        } else {
+            // Not an AI search result (fallback or no embedding)
+            $classes[] = 'ai-search-fallback';
+        }
+
+        return $classes;
+    }
+
+    /**
+     * Add AI Search badge to post titles in search results.
+     *
+     * @param string $title The post title.
+     * @param int    $post_id The post ID.
+     * @return string Modified title with badge.
+     */
+    public function add_ai_search_badge( $title, $post_id = 0 ) {
+        // Only on search pages, in the loop, on frontend
+        if ( ! is_search() || is_admin() || ! in_the_loop() ) {
+            return $title;
+        }
+
+        // Check visibility permission
+        $badge_public = get_option( 'ai_search_badge_public', false );
+        if ( ! $badge_public && ! current_user_can( 'edit_posts' ) ) {
+            return $title;
+        }
+
+        // Only add badge for AI search results
+        if ( ! isset( self::$similarity_scores[ $post_id ] ) ) {
+            return $title;
+        }
+
+        $icon_url = AI_SEARCH_URL . 'assets/icon.svg';
+
+        // Show different tooltip based on visibility setting
+        if ( $badge_public ) {
+            $tooltip = __( 'This result was found using AI-powered semantic search.', 'ai-search' );
+        } else {
+            $tooltip = __( 'This badge is only visible to editors and administrators.', 'ai-search' );
+        }
+
+        $badge = sprintf(
+            '<span class="ai-search-badge" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
+            esc_attr( $tooltip ),
+            esc_url( $icon_url ),
+            esc_attr__( 'AI Search', 'ai-search' ),
+            esc_html__( 'AI Search Result', 'ai-search' )
+        );
+
+        return $badge . '<br>' . $title;
+    }
+
+    /**
+     * Add CSS styles for AI Search badge.
+     */
+    public function add_ai_search_badge_styles() {
+        if ( ! is_search() ) {
+            return;
+        }
+
+        // Check visibility permission
+        $badge_public = get_option( 'ai_search_badge_public', false );
+        if ( ! $badge_public && ! current_user_can( 'edit_posts' ) ) {
+            return;
+        }
+        ?>
+        <style id="ai-search-badge-styles">
+            .ai-search-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                background: #3a3a3a;
+                color: #fff;
+                font-size: 10px;
+                font-weight: 600;
+                padding: 6px 12px;
+                border-radius: 4px;
+                margin-bottom: 4px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+            .ai-search-badge-icon {
+                width: 14px;
+                height: 14px;
+            }
+        </style>
+        <?php
     }
 
 }
