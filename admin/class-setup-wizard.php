@@ -217,18 +217,4 @@ class AI_Search_Setup_Wizard {
         </style>';
     }
     
-    /**
-     * Plugin activation handler
-     */
-    public static function activate_plugin() {
-        // Set flag to show setup wizard
-        update_option( 'ai_search_show_setup_wizard', true );
-        
-        // Set default settings
-        add_option( 'ai_search_provider', 'ai_service' );
-        add_option( 'ai_search_similarity_threshold', 0.5 );
-        
-        // Set activation redirect flag
-        update_option( 'ai_search_activation_redirect', true );
-    }
 }

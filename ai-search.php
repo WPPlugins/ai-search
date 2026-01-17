@@ -2,10 +2,9 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.11.0
+ * Version: 1.12.0
  * Author: Samuel Silva
- * Author URI: https://samuelsilva.pt
- * Plugin URI: https://wp-search.ai
+ * Author URI: https://wp-search.ai
  * License: GPL2
  * Text Domain: ai-search
  * Domain Path: /languages
@@ -16,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.11.0' );
+define( 'AI_SEARCH_VERSION', '1.12.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -38,7 +37,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.11.0';
+    const VERSION = '1.12.0';
 
     /**
      * OpenAI API Key.
@@ -786,11 +785,60 @@ class AI_Search {
 }
 
 // Plugin activation hook
-register_activation_hook( __FILE__, function() {
+register_activation_hook( __FILE__, 'ai_search_activate_plugin' );
+
+/**
+ * Plugin activation handler.
+ */
+function ai_search_activate_plugin() {
     // Set default settings
     add_option( 'ai_search_provider', 'ai_service' );
     add_option( 'ai_search_similarity_threshold', 0.5 );
-} );
+
+    // Set flag to show setup wizard
+    update_option( 'ai_search_show_setup_wizard', true );
+
+    // Register origin with AI Search Service immediately
+    require_once plugin_dir_path( __FILE__ ) . 'includes/class-ai-search-service.php';
+    $service_client = new AI_Search_Service();
+    $service_token = $service_client->register_origin();
+    if ( $service_token ) {
+        update_option( 'ai_search_service_token', $service_token );
+    }
+
+    // Set activation redirect flag
+    set_transient( 'ai_search_activation_redirect', true, 30 );
+}
+
+// Handle activation redirect
+add_action( 'admin_init', 'ai_search_activation_redirect' );
+
+/**
+ * Redirect to setup wizard after plugin activation.
+ */
+function ai_search_activation_redirect() {
+    // Check if we should redirect
+    if ( ! get_transient( 'ai_search_activation_redirect' ) ) {
+        return;
+    }
+
+    // Delete the transient so we don't redirect again
+    delete_transient( 'ai_search_activation_redirect' );
+
+    // Don't redirect if activating multiple plugins or doing bulk action
+    if ( isset( $_GET['activate-multi'] ) || ! current_user_can( 'manage_options' ) ) {
+        return;
+    }
+
+    // Don't redirect if setup was already completed
+    if ( get_option( 'ai_search_setup_completed', false ) ) {
+        return;
+    }
+
+    // Redirect to setup wizard
+    wp_safe_redirect( admin_url( 'options-general.php?page=ai-search&setup=wizard' ) );
+    exit;
+}
 
 // Initialize the plugin.
 AI_Search::get_instance();

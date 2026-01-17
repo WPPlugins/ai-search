@@ -11,47 +11,36 @@ $service_token = get_option( 'ai_search_service_token', '' );
 $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
 $badge_public = get_option( 'ai_search_badge_public', false );
 
-// Handle token validation messages
+// Handle connection check messages
 if ( isset( $_GET['token_validation'] ) ) {
     $validation_status = sanitize_text_field( $_GET['token_validation'] );
-    
+
     if ( $validation_status === 'success' ) {
         $validation_data = get_transient( 'ai_search_validation_data' );
         if ( $validation_data ) {
-            echo '<div class="updated"><p><strong>Token Validation Successful!</strong></p>';
+            echo '<div class="notice notice-success"><p><strong>Connection successful!</strong> AI Search Service is working correctly.</p>';
             if ( isset( $validation_data['client'] ) ) {
                 $client = $validation_data['client'];
-                echo '<ul style="margin-left: 20px;">';
-                echo '<li><strong>Client ID:</strong> ' . esc_html( $client['id'] ?? 'N/A' ) . '</li>';
-                echo '<li><strong>Origin:</strong> ' . esc_html( $client['origin'] ?? 'N/A' ) . '</li>';
-                echo '<li><strong>Daily Limit:</strong> ' . esc_html( number_format( $client['daily_limit'] ?? 0 ) ) . '</li>';
-                echo '<li><strong>Total Limit:</strong> ' . esc_html( number_format( $client['total_limit'] ?? 0 ) ) . '</li>';
-                echo '<li><strong>Used Daily:</strong> ' . esc_html( number_format( $client['used_daily'] ?? 0 ) ) . '</li>';
-                echo '<li><strong>Used Total:</strong> ' . esc_html( number_format( $client['used_total'] ?? 0 ) ) . '</li>';
-                echo '<li><strong>Quotas Exceeded:</strong> ' . ( 
-                    isset( $client['quotas_exceeded']['daily'] ) && $client['quotas_exceeded']['daily'] ? 'Daily' : '' 
-                ) . ( 
-                    isset( $client['quotas_exceeded']['total'] ) && $client['quotas_exceeded']['total'] ? ' Total' : '' 
-                ) . ( 
-                    !( $client['quotas_exceeded']['daily'] ?? false ) && !( $client['quotas_exceeded']['total'] ?? false ) ? 'None' : '' 
-                ) . '</li>';
-                echo '</ul>';
+                $used_total = intval( $client['used_total'] ?? 0 );
+                $total_limit = intval( $client['total_limit'] ?? 10000 );
+                $remaining = $total_limit - $used_total;
+                echo '<p>Embeddings used: <strong>' . esc_html( number_format( $used_total ) ) . '</strong> / ' . esc_html( number_format( $total_limit ) ) . ' (' . esc_html( number_format( $remaining ) ) . ' remaining)</p>';
             }
             echo '</div>';
             delete_transient( 'ai_search_validation_data' );
         }
     } elseif ( $validation_status === 'invalid' ) {
         $error_data = get_transient( 'ai_search_validation_error' );
-        echo '<div class="error"><p><strong>Token Validation Failed!</strong></p>';
+        echo '<div class="notice notice-error"><p><strong>Connection failed!</strong></p>';
         if ( $error_data && isset( $error_data['details'] ) ) {
-            echo '<p>Error: ' . esc_html( $error_data['details'] ) . '</p>';
+            echo '<p>' . esc_html( $error_data['details'] ) . '</p>';
         }
         echo '</div>';
         delete_transient( 'ai_search_validation_error' );
     } elseif ( $validation_status === 'error' ) {
-        echo '<div class="error"><p><strong>Token Validation Error!</strong> Unable to connect to AI Search Service.</p></div>';
+        echo '<div class="notice notice-error"><p><strong>Connection failed!</strong> Unable to reach AI Search Service. Please try again later.</p></div>';
     } elseif ( $validation_status === 'no_token' ) {
-        echo '<div class="error"><p><strong>No Token Found!</strong> Please save your settings first to generate a service token.</p></div>';
+        echo '<div class="notice notice-warning"><p><strong>Not registered.</strong> Please save your settings to register with the AI Search Service.</p></div>';
     }
 }
 
@@ -67,11 +56,6 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     update_option( 'ai_search_api_key', sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) );
     update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
     
-    // Save service token if provided
-    if ( isset( $_POST['service_token'] ) ) {
-        update_option( 'ai_search_service_token', sanitize_text_field( wp_unslash( $_POST['service_token'] ) ) );
-    }
-
     // Save badge public visibility option
     update_option( 'ai_search_badge_public', isset( $_POST['badge_public'] ) && $_POST['badge_public'] === '1' );
     
@@ -110,15 +94,15 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     </div>
 
     <div id="service-token-container" style="display: <?php echo ( $provider === 'ai_service' ? 'block' : 'none' ); ?>;">
-        <label for="service_token">AI Search Service Token:</label><br>
-        <input type="text" id="service_token" name="service_token" value="<?php echo esc_attr( $service_token ); ?>" style="width: 100%; max-width: 400px;" />
-        <p><em>This token is automatically generated when you select the AI Service. You can manually update it if needed.</em></p>
-        
         <?php if ( ! empty( $service_token ) ) : ?>
-        <div style="margin-top: 10px;">
-            <button type="button" id="validate-token-btn" class="button button-secondary">Validate Token</button>
-            <span id="validation-spinner" style="display: none; margin-left: 10px;">Validating...</span>
-            <p><em>Click to validate your token and check usage statistics.</em></p>
+        <div class="ai-search-connection-status" style="background: #f0f6fc; padding: 15px; border-radius: 4px; border-left: 4px solid #2271b1;">
+            <p style="margin: 0 0 10px 0;"><strong>Status:</strong> Registered with AI Search Service</p>
+            <button type="button" id="check-connection-btn" class="button button-secondary">Check Connection</button>
+            <span id="connection-spinner" style="display: none; margin-left: 10px;">Checking...</span>
+        </div>
+        <?php else : ?>
+        <div class="ai-search-connection-status" style="background: #fff3cd; padding: 15px; border-radius: 4px; border-left: 4px solid #856404;">
+            <p style="margin: 0;"><strong>Status:</strong> Not registered. Save settings to register automatically.</p>
         </div>
         <?php endif; ?>
     </div>
@@ -358,23 +342,23 @@ document.addEventListener("DOMContentLoaded", function() {
         updateThresholdIndicator(decimalValue);
     }
     
-    var validateBtn = document.getElementById("validate-token-btn");
-    if (validateBtn) {
-        validateBtn.addEventListener("click", function() {
-            var spinner = document.getElementById("validation-spinner");
-            validateBtn.disabled = true;
+    var checkConnectionBtn = document.getElementById("check-connection-btn");
+    if (checkConnectionBtn) {
+        checkConnectionBtn.addEventListener("click", function() {
+            var spinner = document.getElementById("connection-spinner");
+            checkConnectionBtn.disabled = true;
             spinner.style.display = "inline";
-            
+
             // Create a form and submit it
             var form = document.createElement("form");
             form.method = "POST";
             form.action = "<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_validate_token' ) ); ?>";
-            
+
             var nonceField = document.createElement("input");
             nonceField.type = "hidden";
             nonceField.name = "_wpnonce";
             nonceField.value = "<?php echo wp_create_nonce( 'ai_search_validate_token' ); ?>";
-            
+
             form.appendChild(nonceField);
             document.body.appendChild(form);
             form.submit();

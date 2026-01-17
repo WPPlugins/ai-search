@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -86,6 +86,14 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.12.0 =
+- **Automatic Service Registration**: Plugin now registers with AI Search Service immediately on activation
+- **Setup Wizard Redirect**: Users are automatically redirected to the setup wizard after plugin activation
+- **Simplified Settings UI**: Removed service token field from settings - connection is now managed automatically
+- **Check Connection Button**: Replaced "Validate Token" with cleaner "Check Connection" button showing usage stats
+- **Streamlined Onboarding**: Better first-time user experience with automatic configuration
+- **Code Cleanup**: Removed unused spelling suggestions and search highlighter classes
 
 = 1.11.0 =
 - **Percentage-Based Threshold Display**: Similarity threshold now displays as percentage (20-100%) instead of decimal (0.2-1.0) for easier understanding
