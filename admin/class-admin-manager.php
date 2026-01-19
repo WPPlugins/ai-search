@@ -54,7 +54,8 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
-        
+        add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
+
         // Admin post actions
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this->settings_pages, 'generate_selected_embeddings' ] );
         add_action( 'admin_post_ai_search_clear_cache', [ $this->settings_pages, 'clear_embeddings_cache' ] );
@@ -71,8 +72,8 @@ class AI_Search_Admin_Manager {
      * Enqueue admin CSS and JS
      */
     public function enqueue_admin_assets( $hook ) {
-        // Only load on our settings page
-        if ( 'settings_page_ai-search' !== $hook ) {
+        // Only load on our settings page (now it's a top-level menu)
+        if ( 'toplevel_page_ai-search' !== $hook ) {
             return;
         }
 
@@ -88,12 +89,14 @@ class AI_Search_Admin_Manager {
      * Register settings menu in admin
      */
     public function register_settings_menu() {
-        add_options_page(
-            'AI Search Settings',
-            'AI Search',
-            'manage_options',
-            'ai-search',
-            [ $this->settings_pages, 'display_settings_page' ]
+        add_menu_page(
+            'AI Search',                                    // Page title
+            'AI Search',                                    // Menu title
+            'manage_options',                               // Capability
+            'ai-search',                                    // Menu slug
+            [ $this->settings_pages, 'display_settings_page' ], // Callback
+            AI_SEARCH_URL . 'assets/icon.svg',             // Icon
+            58                                              // Position (before Settings)
         );
     }
     
@@ -109,5 +112,19 @@ class AI_Search_Admin_Manager {
      */
     public function get_setup_wizard() {
         return $this->setup_wizard;
+    }
+
+    /**
+     * Add custom CSS for menu icon sizing
+     */
+    public function add_menu_icon_styles() {
+        ?>
+        <style>
+            #adminmenu #toplevel_page_ai-search img {
+                width: 18px;
+                height: 18px;
+            }
+        </style>
+        <?php
     }
 }

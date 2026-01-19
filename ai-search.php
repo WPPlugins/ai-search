@@ -2,9 +2,10 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.12.0
+ * Version: 1.13.0
  * Author: Samuel Silva
- * Author URI: https://wp-search.ai
+ * Author URI: https://samuelsilva.pt
+ * Plugin URI: https://wp-search.ai
  * License: GPL2
  * Text Domain: ai-search
  * Domain Path: /languages

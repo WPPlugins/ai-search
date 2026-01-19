@@ -18,29 +18,29 @@ if ( isset( $_GET['token_validation'] ) ) {
     if ( $validation_status === 'success' ) {
         $validation_data = get_transient( 'ai_search_validation_data' );
         if ( $validation_data ) {
-            echo '<div class="notice notice-success"><p><strong>Connection successful!</strong> AI Search Service is working correctly.</p>';
+            echo '<div class="notice notice-success"><p><strong>' . esc_html__( 'Connection successful!', 'ai-search' ) . '</strong> ' . esc_html__( 'AI Search Service is working correctly.', 'ai-search' ) . '</p>';
             if ( isset( $validation_data['client'] ) ) {
                 $client = $validation_data['client'];
                 $used_total = intval( $client['used_total'] ?? 0 );
                 $total_limit = intval( $client['total_limit'] ?? 10000 );
                 $remaining = $total_limit - $used_total;
-                echo '<p>Embeddings used: <strong>' . esc_html( number_format( $used_total ) ) . '</strong> / ' . esc_html( number_format( $total_limit ) ) . ' (' . esc_html( number_format( $remaining ) ) . ' remaining)</p>';
+                echo '<p>' . sprintf( esc_html__( 'Embeddings used: %1$s / %2$s (%3$s remaining)', 'ai-search' ), '<strong>' . esc_html( number_format( $used_total ) ) . '</strong>', esc_html( number_format( $total_limit ) ), esc_html( number_format( $remaining ) ) ) . '</p>';
             }
             echo '</div>';
             delete_transient( 'ai_search_validation_data' );
         }
     } elseif ( $validation_status === 'invalid' ) {
         $error_data = get_transient( 'ai_search_validation_error' );
-        echo '<div class="notice notice-error"><p><strong>Connection failed!</strong></p>';
+        echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Connection failed!', 'ai-search' ) . '</strong></p>';
         if ( $error_data && isset( $error_data['details'] ) ) {
             echo '<p>' . esc_html( $error_data['details'] ) . '</p>';
         }
         echo '</div>';
         delete_transient( 'ai_search_validation_error' );
     } elseif ( $validation_status === 'error' ) {
-        echo '<div class="notice notice-error"><p><strong>Connection failed!</strong> Unable to reach AI Search Service. Please try again later.</p></div>';
+        echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Connection failed!', 'ai-search' ) . '</strong> ' . esc_html__( 'Unable to reach AI Search Service. Please try again later.', 'ai-search' ) . '</p></div>';
     } elseif ( $validation_status === 'no_token' ) {
-        echo '<div class="notice notice-warning"><p><strong>Not registered.</strong> Please save your settings to register with the AI Search Service.</p></div>';
+        echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Not registered.', 'ai-search' ) . '</strong> ' . esc_html__( 'Please save your settings to register with the AI Search Service.', 'ai-search' ) . '</p></div>';
     }
 }
 
@@ -65,13 +65,13 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
         $service_token = $service_client->register_origin();
         if ( $service_token ) {
             update_option( 'ai_search_service_token', $service_token );
-            echo '<div class="updated"><p>Settings saved successfully! AI Search Service registered.</p></div>';
+            echo '<div class="updated"><p>' . esc_html__( 'Settings saved successfully! AI Search Service registered.', 'ai-search' ) . '</p></div>';
         } else {
             update_option( 'ai_search_provider', $current_provider );
-            echo '<div class="error"><p><strong>AI Search Service is temporarily unavailable.</strong> Please try again later or use your own OpenAI API key instead.</p></div>';
+            echo '<div class="error"><p><strong>' . esc_html__( 'AI Search Service is temporarily unavailable.', 'ai-search' ) . '</strong> ' . esc_html__( 'Please try again later or use your own OpenAI API key instead.', 'ai-search' ) . '</p></div>';
         }
     } else {
-        echo '<div class="updated"><p>Settings saved successfully!</p></div>';
+        echo '<div class="updated"><p>' . esc_html__( 'Settings saved successfully!', 'ai-search' ) . '</p></div>';
     }
 }
 ?>
@@ -79,30 +79,30 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
 <form method="post" action="">
     <?php wp_nonce_field( 'ai_search_save_settings' ); ?>
 
-    <label for="provider"><strong>AI Provider:</strong></label><br>
+    <label for="provider"><strong><?php esc_html_e( 'AI Provider:', 'ai-search' ); ?></strong></label><br>
     <select id="provider" name="provider" onchange="aiSearchToggleApiKey()">
-        <option value="ai_service"<?php selected( $provider, 'ai_service' ); ?>>AI Search Service (Free up to 10,000 embeddings/site)</option>
-        <option value="openai"<?php selected( $provider, 'openai' ); ?>>Use your own OpenAI API Key</option>
+        <option value="ai_service"<?php selected( $provider, 'ai_service' ); ?>><?php esc_html_e( 'AI Search Service (Free up to 10,000 embeddings/site)', 'ai-search' ); ?></option>
+        <option value="openai"<?php selected( $provider, 'openai' ); ?>><?php esc_html_e( 'Use your own OpenAI API Key', 'ai-search' ); ?></option>
     </select>
-    <p><em>Choose between using our external service (no API key needed) or managing embeddings yourself with an OpenAI key. No personal data is stored or used for other purposes.</em></p>
+    <p><em><?php esc_html_e( 'Choose between using our external service (no API key needed) or managing embeddings yourself with an OpenAI key. No personal data is stored or used for other purposes.', 'ai-search' ); ?></em></p>
 
     <br/><br/>
 
     <div id="openai-key-container" style="display: <?php echo ( $provider === 'openai' ? 'block' : 'none' ); ?>;">
-        <label for="api_key">OpenAI API Key:</label><br>
+        <label for="api_key"><?php esc_html_e( 'OpenAI API Key:', 'ai-search' ); ?></label><br>
         <input type="text" id="api_key" name="api_key" value="<?php echo esc_attr( $api_key ); ?>" style="width: 100%; max-width: 400px;" />
     </div>
 
     <div id="service-token-container" style="display: <?php echo ( $provider === 'ai_service' ? 'block' : 'none' ); ?>;">
         <?php if ( ! empty( $service_token ) ) : ?>
         <div class="ai-search-connection-status" style="background: #f0f6fc; padding: 15px; border-radius: 4px; border-left: 4px solid #2271b1;">
-            <p style="margin: 0 0 10px 0;"><strong>Status:</strong> Registered with AI Search Service</p>
-            <button type="button" id="check-connection-btn" class="button button-secondary">Check Connection</button>
-            <span id="connection-spinner" style="display: none; margin-left: 10px;">Checking...</span>
+            <p style="margin: 0 0 10px 0;"><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Registered with AI Search Service', 'ai-search' ); ?></p>
+            <button type="button" id="check-connection-btn" class="button button-secondary"><?php esc_html_e( 'Check Connection', 'ai-search' ); ?></button>
+            <span id="connection-spinner" style="display: none; margin-left: 10px;"><?php esc_html_e( 'Checking...', 'ai-search' ); ?></span>
         </div>
         <?php else : ?>
         <div class="ai-search-connection-status" style="background: #fff3cd; padding: 15px; border-radius: 4px; border-left: 4px solid #856404;">
-            <p style="margin: 0;"><strong>Status:</strong> Not registered. Save settings to register automatically.</p>
+            <p style="margin: 0;"><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Not registered. Save settings to register automatically.', 'ai-search' ); ?></p>
         </div>
         <?php endif; ?>
     </div>
@@ -121,17 +121,17 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     <div class="ai-search-threshold-container">
         <div class="ai-search-threshold-header">
             <div class="ai-search-threshold-icon">
-                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="AI Search">
+                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="<?php esc_attr_e( 'AI Search', 'ai-search' ); ?>">
             </div>
             <div>
-                <h2 class="ai-search-threshold-title">Similarity Threshold</h2>
-                <p class="ai-search-threshold-subtitle">The most important setting - controls search accuracy</p>
+                <h2 class="ai-search-threshold-title"><?php esc_html_e( 'Similarity Threshold', 'ai-search' ); ?></h2>
+                <p class="ai-search-threshold-subtitle"><?php esc_html_e( 'The most important setting - controls search accuracy', 'ai-search' ); ?></p>
             </div>
         </div>
 
         <div class="ai-search-threshold-content">
             <div class="ai-search-threshold-value-row">
-                <label for="similarity_threshold">Current Value:</label>
+                <label for="similarity_threshold"><?php esc_html_e( 'Current Value:', 'ai-search' ); ?></label>
                 <div class="ai-search-threshold-value-display">
                     <output id="threshold_output"><?php echo round( $similarity_threshold * 100 ); ?>%</output>
                 </div>
@@ -142,25 +142,24 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
                    oninput="var decimal = Number(this.value) / 100; document.getElementById('similarity_threshold').value = decimal.toFixed(3); document.getElementById('threshold_output').textContent = this.value + '%'; updateThresholdDemo(decimal); updateThresholdIndicator(decimal)">
 
             <div class="ai-search-threshold-labels">
-                <span>20% - More Results</span>
-                <span class="recommended">30-50% Recommended</span>
-                <span>100% - Exact Match</span>
+                <span><?php esc_html_e( '20% - More Results', 'ai-search' ); ?></span>
+                <span class="recommended"><?php esc_html_e( '30-50% Recommended', 'ai-search' ); ?></span>
+                <span><?php esc_html_e( '100% - Exact Match', 'ai-search' ); ?></span>
             </div>
 
             <div id="threshold_indicator" class="ai-search-threshold-indicator">
                 <div class="ai-search-threshold-indicator-content">
-                    <span id="indicator_icon" class="ai-search-threshold-indicator-icon">BALANCED</span>
+                    <span id="indicator_icon" class="ai-search-threshold-indicator-icon"><?php esc_html_e( 'BALANCED', 'ai-search' ); ?></span>
                     <div>
-                        <strong id="indicator_label" class="ai-search-threshold-indicator-label">Balanced Search</strong>
-                        <p id="indicator_description" class="ai-search-threshold-indicator-description">Good balance between precision and coverage - finds relevant results without being too strict.</p>
+                        <strong id="indicator_label" class="ai-search-threshold-indicator-label"><?php esc_html_e( 'Balanced Search', 'ai-search' ); ?></strong>
+                        <p id="indicator_description" class="ai-search-threshold-indicator-description"><?php esc_html_e( 'Good balance between precision and coverage - finds relevant results without being too strict.', 'ai-search' ); ?></p>
                     </div>
                 </div>
             </div>
 
             <div class="ai-search-threshold-info">
                 <p>
-                    <strong>How it works:</strong> This threshold defines the minimum similarity score (0-1) required for a post to appear in search results.
-                    Higher values mean stricter matching and more precise results. Lower values return more results but may include less relevant matches.
+                    <strong><?php esc_html_e( 'How it works:', 'ai-search' ); ?></strong> <?php esc_html_e( 'This threshold defines the minimum similarity score (0-1) required for a post to appear in search results. Higher values mean stricter matching and more precise results. Lower values return more results but may include less relevant matches.', 'ai-search' ); ?>
                 </p>
             </div>
         </div>
@@ -172,27 +171,27 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     <div class="ai-search-threshold-demo">
         <div class="ai-search-demo-header">
             <div class="ai-search-demo-icon">
-                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="AI Search">
+                <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" alt="<?php esc_attr_e( 'AI Search', 'ai-search' ); ?>">
             </div>
             <div>
-                <h4 class="ai-search-demo-title">Interactive Demo: Threshold Impact</h4>
-                <p class="ai-search-demo-subtitle">See how threshold changes affect search results in real-time</p>
+                <h4 class="ai-search-demo-title"><?php esc_html_e( 'Interactive Demo: Threshold Impact', 'ai-search' ); ?></h4>
+                <p class="ai-search-demo-subtitle"><?php esc_html_e( 'See how threshold changes affect search results in real-time', 'ai-search' ); ?></p>
             </div>
         </div>
 
         <div class="ai-search-demo-query">
             <div class="ai-search-demo-query-header">
-                <span class="ai-search-demo-query-badge">SEARCH</span>
-                <span class="ai-search-demo-query-text">"I want something to use in the summer"</span>
+                <span class="ai-search-demo-query-badge"><?php esc_html_e( 'SEARCH', 'ai-search' ); ?></span>
+                <span class="ai-search-demo-query-text"><?php esc_html_e( '"I want something to use in the summer"', 'ai-search' ); ?></span>
             </div>
-            <p>This query will match products based on summer-related keywords and context</p>
+            <p><?php esc_html_e( 'This query will match products based on summer-related keywords and context', 'ai-search' ); ?></p>
         </div>
-        
+
         <div id="demo-results" style="margin-top: 15px;"></div>
     </div>
 
     <br/><br/>
-    <input type="submit" class="button-primary" value="Save Settings" />
+    <input type="submit" class="button-primary" value="<?php esc_attr_e( 'Save Settings', 'ai-search' ); ?>" />
 </form>
 
 <script>

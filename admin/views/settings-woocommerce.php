@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! class_exists( 'WooCommerce' ) ) {
-    echo '<div class="notice notice-error"><p>WooCommerce is not active. This tab is only available when WooCommerce is installed and activated.</p></div>';
+    echo '<div class="notice notice-error"><p>' . esc_html__( 'WooCommerce is not active. This tab is only available when WooCommerce is installed and activated.', 'ai-search' ) . '</p></div>';
     return;
 }
 
@@ -19,15 +19,15 @@ $product_attributes = $this->get_product_attributes();
 ?>
 
 <div class="ai-search-woocommerce-settings">
-    <h2>WooCommerce Product Search Settings</h2>
+    <h2><?php esc_html_e( 'WooCommerce Product Search Settings', 'ai-search' ); ?></h2>
 
     <?php if ( isset( $_GET['woocommerce_fields_saved'] ) && $_GET['woocommerce_fields_saved'] === 'true' ) : ?>
         <div class="notice notice-success is-dismissible">
-            <p>WooCommerce field settings saved successfully! Remember to regenerate embeddings for products to include the new fields.</p>
+            <p><?php esc_html_e( 'WooCommerce field settings saved successfully! Remember to regenerate embeddings for products to include the new fields.', 'ai-search' ); ?></p>
         </div>
     <?php endif; ?>
 
-    <p>Select which WooCommerce product fields should be included when generating embeddings for product searches. This helps make your product search more accurate and context-aware.</p>
+    <p><?php esc_html_e( 'Select which WooCommerce product fields should be included when generating embeddings for product searches. This helps make your product search more accurate and context-aware.', 'ai-search' ); ?></p>
 
     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
         <?php wp_nonce_field( 'ai_search_save_woocommerce_fields' ); ?>
@@ -38,7 +38,7 @@ $product_attributes = $this->get_product_attributes();
                 <!-- Product Content Fields -->
                 <tr>
                     <th scope="row">
-                        <label>Product Content</label>
+                        <label><?php esc_html_e( 'Product Content', 'ai-search' ); ?></label>
                     </th>
                     <td>
                         <fieldset>
@@ -52,14 +52,14 @@ $product_attributes = $this->get_product_attributes();
                                 </label>
                             <?php endforeach; ?>
                         </fieldset>
-                        <p class="description">Product descriptions and SKU to include in embeddings.</p>
+                        <p class="description"><?php esc_html_e( 'Product descriptions and SKU to include in embeddings.', 'ai-search' ); ?></p>
                     </td>
                 </tr>
 
                 <!-- Taxonomy Fields -->
                 <tr>
                     <th scope="row">
-                        <label>Taxonomies</label>
+                        <label><?php esc_html_e( 'Taxonomies', 'ai-search' ); ?></label>
                     </th>
                     <td>
                         <fieldset>
@@ -73,7 +73,7 @@ $product_attributes = $this->get_product_attributes();
                                 </label>
                             <?php endforeach; ?>
                         </fieldset>
-                        <p class="description">Product categories and tags to include in embeddings.</p>
+                        <p class="description"><?php esc_html_e( 'Product categories and tags to include in embeddings.', 'ai-search' ); ?></p>
                     </td>
                 </tr>
 
@@ -81,7 +81,7 @@ $product_attributes = $this->get_product_attributes();
                 <?php if ( ! empty( $product_attributes ) ) : ?>
                 <tr>
                     <th scope="row">
-                        <label>Product Attributes</label>
+                        <label><?php esc_html_e( 'Product Attributes', 'ai-search' ); ?></label>
                     </th>
                     <td>
                         <fieldset>
@@ -98,7 +98,7 @@ $product_attributes = $this->get_product_attributes();
                                 </label>
                             <?php endforeach; ?>
                         </fieldset>
-                        <p class="description">Product attributes like Color, Size, etc. to include in embeddings.</p>
+                        <p class="description"><?php esc_html_e( 'Product attributes like Color, Size, etc. to include in embeddings.', 'ai-search' ); ?></p>
                     </td>
                 </tr>
                 <?php endif; ?>
@@ -106,46 +106,46 @@ $product_attributes = $this->get_product_attributes();
         </table>
 
         <p class="submit">
-            <input type="submit" name="submit" id="submit" class="button button-primary" value="Save WooCommerce Settings">
+            <input type="submit" name="submit" id="submit" class="button button-primary" value="<?php esc_attr_e( 'Save WooCommerce Settings', 'ai-search' ); ?>">
         </p>
     </form>
 
     <div class="ai-search-woocommerce-info" style="background: #e7f3ff; padding: 15px; border-left: 4px solid #2271b1; margin: 20px 0;">
-        <h4>How WooCommerce Integration Works</h4>
+        <h4><?php esc_html_e( 'How WooCommerce Integration Works', 'ai-search' ); ?></h4>
         <ul style="margin: 10px 0 10px 20px;">
-            <li><strong>Product Descriptions:</strong> Full and short descriptions provide context about your products.</li>
-            <li><strong>SKU:</strong> Helps customers find products by their SKU codes.</li>
-            <li><strong>Categories & Tags:</strong> Improves search relevance by understanding product classification.</li>
-            <li><strong>Attributes:</strong> Color, size, material, etc. make searches more specific and accurate.</li>
-            <li><strong>After Saving:</strong> Go to the "Generate Embeddings" tab and regenerate embeddings for the "product" post type.</li>
+            <li><strong><?php esc_html_e( 'Product Descriptions:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Full and short descriptions provide context about your products.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'SKU:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Helps customers find products by their SKU codes.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'Categories & Tags:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Improves search relevance by understanding product classification.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'Attributes:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Color, size, material, etc. make searches more specific and accurate.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'After Saving:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Go to the "Generate Embeddings" tab and regenerate embeddings for the "product" post type.', 'ai-search' ); ?></li>
         </ul>
     </div>
 
     <div class="ai-search-woocommerce-example" style="background: #fff; padding: 15px; border: 1px solid #ccc; border-radius: 4px; margin: 20px 0;">
-        <h4>Example Use Cases</h4>
+        <h4><?php esc_html_e( 'Example Use Cases', 'ai-search' ); ?></h4>
         <table class="widefat">
             <thead>
                 <tr>
-                    <th>Customer Search</th>
-                    <th>Relevant Fields</th>
-                    <th>Why It Helps</th>
+                    <th><?php esc_html_e( 'Customer Search', 'ai-search' ); ?></th>
+                    <th><?php esc_html_e( 'Relevant Fields', 'ai-search' ); ?></th>
+                    <th><?php esc_html_e( 'Why It Helps', 'ai-search' ); ?></th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td>"red summer dress"</td>
-                    <td>Categories, Attributes (Color), Description</td>
-                    <td>Finds dresses by color and season context</td>
+                    <td><?php esc_html_e( '"red summer dress"', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Categories, Attributes (Color), Description', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Finds dresses by color and season context', 'ai-search' ); ?></td>
                 </tr>
                 <tr>
-                    <td>Product SKU search</td>
-                    <td>Product SKU</td>
-                    <td>Direct lookup for known product codes</td>
+                    <td><?php esc_html_e( 'Product SKU search', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Product SKU', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Direct lookup for known product codes', 'ai-search' ); ?></td>
                 </tr>
                 <tr>
-                    <td>"organic cotton shirt"</td>
-                    <td>Description, Tags, Attributes (Material)</td>
-                    <td>Matches based on material and product type</td>
+                    <td><?php esc_html_e( '"organic cotton shirt"', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Description, Tags, Attributes (Material)', 'ai-search' ); ?></td>
+                    <td><?php esc_html_e( 'Matches based on material and product type', 'ai-search' ); ?></td>
                 </tr>
             </tbody>
         </table>
