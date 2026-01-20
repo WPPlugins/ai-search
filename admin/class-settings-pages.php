@@ -10,17 +10,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class AI_Search_Settings_Pages {
-    
+
     /**
      * @var AI_Search_Service
      */
     private $service_client;
-    
+
+    /**
+     * @var AI_Search_Quota_Manager
+     */
+    private $quota_manager;
+
     /**
      * Initialize settings pages
      */
     public function __construct() {
         $this->service_client = new AI_Search_Service();
+
+        // Load quota manager
+        require_once plugin_dir_path( __FILE__ ) . 'class-quota-manager.php';
+        $this->quota_manager = new AI_Search_Quota_Manager();
     }
     
     /**
@@ -51,14 +60,15 @@ class AI_Search_Settings_Pages {
     private function display_tab_navigation( $active_tab ) {
         echo '<h2 class="nav-tab-wrapper">';
         echo '<a href="?page=ai-search&tab=general" class="nav-tab ' . ( $active_tab == 'general' ? 'nav-tab-active' : '' ) . '">General Settings</a>';
+        echo '<a href="?page=ai-search&tab=quota" class="nav-tab ' . ( $active_tab == 'quota' ? 'nav-tab-active' : '' ) . '">Quota</a>';
         echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">Generate Embeddings</a>';
         echo '<a href="?page=ai-search&tab=custom-fields" class="nav-tab ' . ( $active_tab == 'custom-fields' ? 'nav-tab-active' : '' ) . '">Custom Fields</a>';
-        
+
         // Add WooCommerce tab if WooCommerce is active
         if ( class_exists( 'WooCommerce' ) ) {
             echo '<a href="?page=ai-search&tab=woocommerce" class="nav-tab ' . ( $active_tab == 'woocommerce' ? 'nav-tab-active' : '' ) . '">WooCommerce</a>';
         }
-        
+
         echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">Cache Management</a>';
         echo '</h2>';
     }
@@ -70,6 +80,9 @@ class AI_Search_Settings_Pages {
         switch ( $active_tab ) {
             case 'general':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-general.php';
+                break;
+            case 'quota':
+                include plugin_dir_path( __FILE__ ) . 'views/settings-quota.php';
                 break;
             case 'embeddings':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-embeddings.php';
@@ -393,5 +406,53 @@ class AI_Search_Settings_Pages {
             'product_categories',
             'product_tags'
         ];
+    }
+
+    /**
+     * Refresh quota data from AI Search Service.
+     *
+     * This method will be called when the user clicks the "Refresh Quota" button.
+     * Forces a fresh API call and updates the cache.
+     */
+    public function refresh_quota_data() {
+        // Security checks
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_refresh_quota', 'ai_search_quota_nonce' );
+
+        // Force refresh from API
+        $quota_data = $this->quota_manager->get_quota_data( true );
+
+        if ( $quota_data !== null ) {
+            // Successfully fetched and cached
+            wp_redirect( admin_url( 'admin.php?page=ai-search&tab=quota&quota_refreshed=success' ) );
+        } else {
+            // Failed to fetch quota data - store error in transient for display
+            $error_message = $this->get_last_quota_error();
+            if ( $error_message ) {
+                set_transient( 'ai_search_quota_error', $error_message, 60 );
+            }
+            wp_redirect( admin_url( 'admin.php?page=ai-search&tab=quota&quota_refreshed=error' ) );
+        }
+
+        exit;
+    }
+
+    /**
+     * Get the last quota API error from error log or return generic message.
+     *
+     * @return string Error message
+     */
+    private function get_last_quota_error() {
+        // Try to get error from transient (we'll set this in the service class)
+        $error = get_transient( 'ai_search_quota_api_error' );
+        if ( $error ) {
+            delete_transient( 'ai_search_quota_api_error' );
+            return $error;
+        }
+
+        return __( 'Unable to connect to AI Search Service. Please check your connection and try again.', 'ai-search' );
     }
 }

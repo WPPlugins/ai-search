@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.13.0
+Stable tag: 1.14.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -25,7 +25,7 @@ AI Search for WordPress enhances the search experience by replacing the default 
 - **Advanced Threshold Control**: Fine-tune search accuracy with precision controls
 - **ACF Compatible**: Index Advanced Custom Fields data for deeper search
 - **Caching System**: Fast results with intelligent local caching
-- **Search Analytics**: Track queries, clicks, and user behavior (v1.10.0+)
+- **Quota Management**: Real-time monitoring of AI service usage and limits (v1.14.0+)
 
 ### Perfect For
 
@@ -86,6 +86,17 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.14.0 =
+- **Quota Management Tab**: New dedicated tab showing real-time usage statistics from AI Search Service
+- **Usage Monitoring**: Visual progress bars displaying total embeddings and daily usage against limits
+- **Quota Status Indicators**: Clear status badges showing if quotas are active or exceeded
+- **Manual Refresh**: On-demand quota data refresh with intelligent 6-hour caching
+- **Detailed Error Messages**: Enhanced error handling with specific API error messages
+- **Last Updated Timestamp**: Human-readable "last updated X ago" display for quota data
+- **Quota Manager Class**: New dedicated controller class for quota management (separation of concerns)
+- **API Integration**: Direct integration with `/clients/quota` endpoint using Bearer token authentication
+- **Internationalization**: All new quota strings fully translatable
 
 = 1.13.0 =
 - **Top-Level Admin Menu**: AI Search moved from Settings submenu to main WordPress admin menu (position 58, before Settings)

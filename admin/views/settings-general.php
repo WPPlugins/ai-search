@@ -81,8 +81,8 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
 
     <label for="provider"><strong><?php esc_html_e( 'AI Provider:', 'ai-search' ); ?></strong></label><br>
     <select id="provider" name="provider" onchange="aiSearchToggleApiKey()">
-        <option value="ai_service"<?php selected( $provider, 'ai_service' ); ?>><?php esc_html_e( 'AI Search Service (Free up to 10,000 embeddings/site)', 'ai-search' ); ?></option>
-        <option value="openai"<?php selected( $provider, 'openai' ); ?>><?php esc_html_e( 'Use your own OpenAI API Key', 'ai-search' ); ?></option>
+        <option value="ai_service"<?php selected( $provider, 'ai_service' ); ?>><?php esc_html_e( 'AI Search Service', 'ai-search' ); ?></option>
+        <option value="openai"<?php selected( $provider, 'openai' ); ?>><?php esc_html_e( 'Your own OpenAI API Key', 'ai-search' ); ?></option>
     </select>
     <p><em><?php esc_html_e( 'Choose between using our external service (no API key needed) or managing embeddings yourself with an OpenAI key. No personal data is stored or used for other purposes.', 'ai-search' ); ?></em></p>
 

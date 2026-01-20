@@ -137,4 +137,94 @@ class AI_Search_Service {
 
         return $body;
     }
+
+    /**
+     * Get quota information from AI Search Service.
+     *
+     * @return array|false Quota data or false on failure
+     */
+    public function get_quota_info() {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            $error = __( 'No service token found. Please register your site first.', 'ai-search' );
+            set_transient( 'ai_search_quota_api_error', $error, 60 );
+            error_log( 'AI Search: ' . $error );
+            return false;
+        }
+
+        $response = wp_remote_get( $this->service_url . 'clients/quota', [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+            ],
+            'timeout' => 20,
+        ]);
+
+        if ( is_wp_error( $response ) ) {
+            $error = sprintf(
+                /* translators: %s: error message */
+                __( 'Connection error: %s', 'ai-search' ),
+                $response->get_error_message()
+            );
+            set_transient( 'ai_search_quota_api_error', $error, 60 );
+            error_log( 'AI Search: Quota API error - ' . $response->get_error_message() );
+            return false;
+        }
+
+        $status_code = wp_remote_retrieve_response_code( $response );
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( $status_code !== 200 ) {
+            // Try to get error message from response body
+            $error_message = '';
+            if ( isset( $body['error'] ) ) {
+                $error_message = $body['error'];
+            } elseif ( isset( $body['message'] ) ) {
+                $error_message = $body['message'];
+            } else {
+                $error_message = sprintf(
+                    /* translators: %d: HTTP status code */
+                    __( 'API returned status code %d', 'ai-search' ),
+                    $status_code
+                );
+            }
+
+            $error = sprintf(
+                /* translators: 1: HTTP status code, 2: error message */
+                __( 'API Error (Status %1$d): %2$s', 'ai-search' ),
+                $status_code,
+                $error_message
+            );
+
+            set_transient( 'ai_search_quota_api_error', $error, 60 );
+            error_log( 'AI Search: Quota API returned status ' . $status_code . ' - ' . $error_message );
+            return false;
+        }
+
+        // Validate and normalize the response
+        if ( ! is_array( $body ) ) {
+            $error = __( 'Invalid response format from API', 'ai-search' );
+            set_transient( 'ai_search_quota_api_error', $error, 60 );
+            error_log( 'AI Search: ' . $error );
+            return false;
+        }
+
+        // Transform API response to expected format
+        // API Response structure:
+        // {
+        //     "limits": { "daily": 1000, "total": 100000 },
+        //     "usage": { "daily": 1, "total": 1001 },
+        //     "remaining": { "daily": 999, "total": 98999 },
+        //     "last_reset": "2026-01-20T17:05:03.000Z",
+        //     "quotas_exceeded": { "daily": false, "total": false }
+        // }
+        return [
+            'total_embeddings_used'  => isset( $body['usage']['total'] ) ? intval( $body['usage']['total'] ) : 0,
+            'total_embeddings_limit' => isset( $body['limits']['total'] ) ? intval( $body['limits']['total'] ) : 10000,
+            'daily_usage'            => isset( $body['usage']['daily'] ) ? intval( $body['usage']['daily'] ) : 0,
+            'daily_limit'            => isset( $body['limits']['daily'] ) ? intval( $body['limits']['daily'] ) : 1000,
+            'daily_quota_exceeded'   => isset( $body['quotas_exceeded']['daily'] ) ? (bool) $body['quotas_exceeded']['daily'] : false,
+            'total_quota_exceeded'   => isset( $body['quotas_exceeded']['total'] ) ? (bool) $body['quotas_exceeded']['total'] : false,
+        ];
+    }
 }
