@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.14.0
+Stable tag: 1.15.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -86,6 +86,18 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.15.0 =
+- **Enhanced Setup Wizard**: Expanded from 3 to 4 steps with new custom fields configuration
+- **Custom Fields Step**: New dedicated wizard step for choosing searchable content
+- **Content Richness Emphasis**: Added messaging that "richer content = better search results"
+- **Post Type Selection**: Choose which post types (posts, pages, custom types) are searchable during setup
+- **WooCommerce Field Configuration**: Configure product fields (SKU, categories, tags, attributes) in wizard
+- **Streamlined Admin Menu**: Simplified submenu to General Settings, Setup Wizard, and Support Forum link
+- **Direct Support Access**: Added WordPress.org support forum link directly in admin menu
+- **Improved Quota Display**: Quota tab now shows relevant message for users with their own OpenAI API key
+- **Better Onboarding Flow**: Setup wizard now guides users to configure content before generating embeddings
+- **Brazilian Portuguese Translation**: Added pt_BR translation file for readme
 
 = 1.14.0 =
 - **Quota Management Tab**: New dedicated tab showing real-time usage statistics from AI Search Service

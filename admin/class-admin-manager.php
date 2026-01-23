@@ -78,6 +78,10 @@ class AI_Search_Admin_Manager {
             return;
         }
 
+        // Enqueue WordPress pointer for compatibility with other plugins
+        wp_enqueue_script( 'wp-pointer' );
+        wp_enqueue_style( 'wp-pointer' );
+
         wp_enqueue_style(
             'ai-search-admin-settings',
             plugins_url( 'css/admin-settings.css', __FILE__ ),
@@ -90,6 +94,7 @@ class AI_Search_Admin_Manager {
      * Register settings menu in admin
      */
     public function register_settings_menu() {
+        // Main menu page
         add_menu_page(
             'AI Search',                                    // Page title
             'AI Search',                                    // Menu title
@@ -98,6 +103,34 @@ class AI_Search_Admin_Manager {
             [ $this->settings_pages, 'display_settings_page' ], // Callback
             AI_SEARCH_URL . 'assets/icon.svg',             // Icon
             58                                              // Position (before Settings)
+        );
+
+        // Submenu pages
+        add_submenu_page(
+            'ai-search',                                    // Parent slug
+            'General Settings',                             // Page title
+            'General Settings',                             // Menu title
+            'manage_options',                               // Capability
+            'ai-search',                                    // Menu slug (same as parent for first item)
+            [ $this->settings_pages, 'display_settings_page' ] // Callback
+        );
+
+        add_submenu_page(
+            'ai-search',
+            'Setup Wizard',
+            'Setup Wizard',
+            'manage_options',
+            'ai-search&setup=wizard',
+            [ $this->settings_pages, 'display_settings_page' ]
+        );
+
+        add_submenu_page(
+            'ai-search',
+            'Support Forum',
+            'Support Forum',
+            'manage_options',
+            'https://wordpress.org/support/plugin/ai-search/',
+            ''
         );
     }
     

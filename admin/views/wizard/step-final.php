@@ -4,9 +4,11 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-// Carry forward provider selection
+// Carry forward provider selection and custom fields configuration
 $provider = isset( $_POST['provider'] ) ? sanitize_text_field( $_POST['provider'] ) : 'ai_service';
 $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] ) : '';
+$post_types = isset( $_POST['post_types'] ) ? $_POST['post_types'] : [ 'post', 'page' ];
+$woocommerce_fields = isset( $_POST['woocommerce_fields'] ) ? $_POST['woocommerce_fields'] : [];
 ?>
 
 <div class="ai-search-wizard-content">
@@ -19,6 +21,14 @@ $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] )
         <input type="hidden" name="provider" value="<?php echo esc_attr( $provider ); ?>">
         <input type="hidden" name="api_key" value="<?php echo esc_attr( $api_key ); ?>">
 
+        <?php foreach ( $post_types as $post_type ) : ?>
+        <input type="hidden" name="post_types[]" value="<?php echo esc_attr( $post_type ); ?>">
+        <?php endforeach; ?>
+
+        <?php foreach ( $woocommerce_fields as $field ) : ?>
+        <input type="hidden" name="woocommerce_fields[]" value="<?php echo esc_attr( $field ); ?>">
+        <?php endforeach; ?>
+
         <div style="margin: 20px 0;">
             <label><strong>Search Similarity Threshold:</strong></label><br>
             <input type="range" name="similarity_threshold" min="0.5" max="1" step="0.001" value="0.650" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3)">
@@ -26,15 +36,6 @@ $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] )
             <p><em>Higher values = more precise results. 0.350 is a good starting point.</em></p>
         </div>
 
-        <?php if ( class_exists( 'WooCommerce' ) ) : ?>
-        <div style="margin: 20px 0;">
-            <label>
-                <input type="checkbox" name="enable_woocommerce" value="1" checked> 
-                <strong>Enable WooCommerce Integration</strong>
-            </label>
-            <p><em>Include product descriptions, categories, and attributes in search.</em></p>
-        </div>
-        <?php endif; ?>
 
         <div style="margin: 20px 0;">
             <label>
@@ -45,7 +46,7 @@ $api_key = isset( $_POST['api_key'] ) ? sanitize_text_field( $_POST['api_key'] )
         </div>
 
         <div class="ai-search-wizard-buttons">
-            <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button">← Back</a>
+            <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=3' ); ?>" class="button">← Back</a>
             <input type="submit" class="button button-primary button-hero" value="Complete Setup">
             <style>.button-hero:before { content: url("<?php echo AI_SEARCH_URL; ?>assets/icon.svg"); display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; }</style>
         </div>

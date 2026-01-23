@@ -97,9 +97,9 @@ class AI_Search_Setup_Wizard {
         // Progress indicator
         echo '<div class="ai-search-progress">';
         echo '<div class="ai-search-progress-bar">';
-        echo '<div class="ai-search-progress-fill" style="width: ' . ( ( $step / 3 ) * 100 ) . '%"></div>';
+        echo '<div class="ai-search-progress-fill" style="width: ' . ( ( $step / 4 ) * 100 ) . '%"></div>';
         echo '</div>';
-        echo '<p>Step ' . $step . ' of 3</p>';
+        echo '<p>Step ' . $step . ' of 4</p>';
         echo '</div>';
 
         if ( $step === 1 ) {
@@ -107,6 +107,8 @@ class AI_Search_Setup_Wizard {
         } elseif ( $step === 2 ) {
             include plugin_dir_path( __FILE__ ) . 'views/wizard/step-provider.php';
         } elseif ( $step === 3 ) {
+            include plugin_dir_path( __FILE__ ) . 'views/wizard/step-custom-fields.php';
+        } elseif ( $step === 4 ) {
             include plugin_dir_path( __FILE__ ) . 'views/wizard/step-final.php';
         }
 
@@ -136,7 +138,7 @@ class AI_Search_Setup_Wizard {
         $provider = sanitize_text_field( $_POST['provider'] ?? 'ai_service' );
         $api_key = sanitize_text_field( $_POST['api_key'] ?? '' );
         $similarity_threshold = floatval( $_POST['similarity_threshold'] ?? 0.65 );
-        
+
         update_option( 'ai_search_provider', $provider );
         update_option( 'ai_search_api_key', $api_key );
         update_option( 'ai_search_similarity_threshold', $similarity_threshold );
@@ -150,14 +152,16 @@ class AI_Search_Setup_Wizard {
             }
         }
 
-        // Setup WooCommerce if enabled
-        if ( isset( $_POST['enable_woocommerce'] ) && class_exists( 'WooCommerce' ) ) {
-            update_option( 'ai_search_woocommerce_fields', [
-                'product_description',
-                'product_short_description',
-                'product_categories',
-                'product_tags'
-            ]);
+        // Save searchable post types
+        if ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) {
+            $searchable_types = array_map( 'sanitize_text_field', $_POST['post_types'] );
+            update_option( 'ai_search_searchable_post_types', $searchable_types );
+        }
+
+        // Setup WooCommerce fields if configured
+        if ( isset( $_POST['woocommerce_fields'] ) && is_array( $_POST['woocommerce_fields'] ) && class_exists( 'WooCommerce' ) ) {
+            $wc_fields = array_map( 'sanitize_text_field', $_POST['woocommerce_fields'] );
+            update_option( 'ai_search_woocommerce_fields', $wc_fields );
         }
 
         // Generate initial embeddings if requested
