@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -75,6 +75,36 @@ The plugin uses OpenAI’s `text-embedding-3-small` model to generate embeddings
 ### What happens if the OpenAI API fails?
 The plugin handles API errors by logging them and reverting to the default search query.
 
+### Does this work with WooCommerce products?
+Yes! AI Search has full WooCommerce integration. You can index product descriptions, SKUs, categories, tags, and attributes for intelligent product search.
+
+### When are embeddings generated?
+Embeddings are automatically generated when you publish a post, page, or custom post type. You can also regenerate them manually from the post editor or bulk generate them from the settings page.
+
+### Will this slow down my website?
+No. Embeddings are generated in the background when content is published, not during searches. Search results are fast because they use pre-computed embeddings stored in your database.
+
+### How many embeddings can I create with the free service?
+The free AI Search Service provides 10,000 embeddings per site. For unlimited usage, you can use your own OpenAI API key.
+
+### Does this work with custom post types?
+Yes! AI Search works with any public custom post type. You can select which post types to make searchable in the setup wizard or settings page.
+
+### Can I index custom fields (ACF, meta boxes)?
+Yes! You can configure custom post meta fields to be included in the search index. This is perfect for ACF fields, custom taxonomies, and other metadata.
+
+### What is the similarity threshold?
+The similarity threshold (0.5-1.0) determines how closely search results must match the query. Higher values (0.7-0.8) give more precise results, while lower values (0.5-0.6) return broader matches.
+
+### What happens if AI Search finds no results?
+AI Search has a smart 4-tier fallback system that ensures users always get results, falling back to WordPress default search if needed.
+
+### How do I change my AI provider?
+Go to AI Search > General Settings and switch between the free AI Search Service or your own OpenAI API key.
+
+### Is my search data private?
+Yes. Search queries are processed through the embedding API but are not stored externally. All search results and embeddings are stored in your WordPress database.
+
 == External Service ==
 
 This plugin connects with:
@@ -86,6 +116,21 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.16.0 =
+- **Automatic Embedding Generation on Publish**: Embeddings now generated automatically when posts/pages/custom post types are published
+- **Improved Performance**: Removed automatic embedding generation on every save - now only triggers on publish status transition
+- **Universal CPT Support**: Automatic embedding generation works seamlessly for all post types without additional configuration
+- **Post Meta Box Enhancement**: Content quality indicator and embedding preview available for published posts only
+- **Better Resource Management**: Reduced API calls by only generating embeddings when content is ready for public viewing
+- **Setup Wizard Updates**: Final step now includes similarity threshold configuration with better default value (0.65)
+- **Admin Interface Improvements**: Post Meta Box now provides clear status messages for unpublished posts
+- **Case-Insensitive Search**: All content and search queries converted to lowercase for consistent matching
+- **Enhanced Similarity Display**: AI Search badges now show percentage similarity scores on search results (editors/admins only)
+- **Fallback Search Improvements**: Fallback results now calculate and display actual similarity scores instead of showing 0%
+- **Threshold Filtering on Fallback**: All fallback search strategies now respect the similarity threshold setting
+- **CSS Classes for Results**: Added `ai-search-similarity-{percentage}` CSS classes to all search results for custom styling
+- **Frontend Threshold Slider**: Admins can test different threshold values directly on search results pages
 
 = 1.15.0 =
 - **Enhanced Setup Wizard**: Expanded from 3 to 4 steps with new custom fields configuration

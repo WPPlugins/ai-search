@@ -30,10 +30,15 @@ $woocommerce_fields = isset( $_POST['woocommerce_fields'] ) ? $_POST['woocommerc
         <?php endforeach; ?>
 
         <div style="margin: 20px 0;">
-            <label><strong>Search Similarity Threshold:</strong></label><br>
-            <input type="range" name="similarity_threshold" min="0.5" max="1" step="0.001" value="0.650" oninput="this.nextElementSibling.value = Number(this.value).toFixed(3)">
-            <output>0.350</output>
-            <p><em>Higher values = more precise results. 0.350 is a good starting point.</em></p>
+            <label><strong>Search Similarity Threshold:</strong></label>
+            <?php
+            // Preserve threshold if coming back from a later step, otherwise use saved option or default
+            $current_value = isset( $_POST['similarity_threshold'] )
+                ? floatval( $_POST['similarity_threshold'] )
+                : get_option( 'ai_search_similarity_threshold', 0.65 );
+            $context = 'wizard';
+            include plugin_dir_path( dirname( __FILE__ ) ) . 'components/threshold-slider.php';
+            ?>
         </div>
 
 

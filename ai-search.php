@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.15.0
+ * Version: 1.16.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.15.0' );
+define( 'AI_SEARCH_VERSION', '1.16.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -38,7 +38,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.14.0';
+    const VERSION = '1.16.0';
 
     /**
      * OpenAI API Key.
@@ -67,7 +67,7 @@ class AI_Search {
      */
     private function __construct() {
         $this->api_key = get_option( 'ai_search_api_key', '' );
-        $this->similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
+        $this->similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
         $this->provider = get_option( 'ai_search_provider', 'ai_service' );
         $this->service_token = get_option( 'ai_search_service_token', '' );
         $this->service_client = new AI_Search_Service();
@@ -109,7 +109,8 @@ class AI_Search {
         add_action( 'init', [ $this, 'load_textdomain' ] );
 
         // Core functionality hooks
-        add_action( 'save_post', [ $this, 'generate_embedding' ] );
+        // Generate embedding automatically when post is published
+        add_action( 'transition_post_status', [ $this, 'generate_embedding_on_publish' ], 10, 3 );
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
 
         // Add similarity class to search results
@@ -119,9 +120,13 @@ class AI_Search {
         add_filter( 'the_title', [ $this, 'add_ai_search_badge' ], 10, 2 );
         add_action( 'wp_head', [ $this, 'add_ai_search_badge_styles' ] );
 
+        // Frontend threshold slider for admins
+        add_action( 'wp_footer', [ $this, 'add_frontend_threshold_slider' ] );
+
         // AJAX handlers
         add_action( 'wp_ajax_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
         add_action( 'wp_ajax_nopriv_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
+        add_action( 'wp_ajax_ai_search_update_threshold', [ $this, 'ajax_update_threshold' ] );
 
         // Admin hooks are now handled by AI_Search_Admin_Manager
     }
@@ -138,6 +143,28 @@ class AI_Search {
     }
 
     /**
+     * Generate embedding when post transitions to publish status
+     *
+     * @param string $new_status New post status.
+     * @param string $old_status Old post status.
+     * @param WP_Post $post Post object.
+     */
+    public function generate_embedding_on_publish( $new_status, $old_status, $post ) {
+        // Only generate when transitioning TO publish status
+        if ( 'publish' !== $new_status ) {
+            return;
+        }
+
+        // Don't generate for revisions or auto-saves
+        if ( wp_is_post_revision( $post->ID ) || wp_is_post_autosave( $post->ID ) ) {
+            return;
+        }
+
+        // Generate the embedding
+        $this->generate_embedding( $post->ID );
+    }
+
+    /**
      * Generate embedding for a post and save it to post meta.
      *
      * @param int $post_id Post ID.
@@ -148,19 +175,24 @@ class AI_Search {
         }
 
         $post = get_post( $post_id );
-        if ( 'publish' !== $post->post_status ) {
+        if ( ! $post || 'publish' !== $post->post_status ) {
             return;
         }
 
         // Sanitize post title and content
         $post_title = sanitize_text_field( $post->post_title );
-        $post_content = sanitize_textarea_field( $post->post_content );
+
+        // Extract plain text from content (remove HTML, shortcodes, etc.)
+        $post_content = wp_strip_all_tags( strip_shortcodes( $post->post_content ) );
+        // Remove extra whitespace and normalize
+        $post_content = preg_replace( '/\s+/', ' ', trim( $post_content ) );
 
         // Get custom fields for this post type
         $custom_fields_content = $this->get_custom_fields_content( $post_id, $post->post_type );
 
-        // Combine context with content for embedding
+        // Combine context with content for embedding and convert to lowercase for case-insensitive search
         $content = $post_title . ' ' . $post_content . ' ' . $custom_fields_content;
+        $content = strtolower( $content );
         $embedding = $this->get_embedding( $content );
 
         if ( $embedding ) {
@@ -236,9 +268,15 @@ class AI_Search {
                     }
                 }
 
-                // Sanitize and add to content with field label
+                // Sanitize and add to content (without field label)
                 if ( is_string( $field_value ) ) {
-                    $content .= ' ' . sanitize_text_field( $field_label ) . ': ' . sanitize_text_field( $field_value );
+                    // Strip HTML and shortcodes from field value
+                    $clean_value = wp_strip_all_tags( strip_shortcodes( $field_value ) );
+                    $clean_value = preg_replace( '/\s+/', ' ', trim( $clean_value ) );
+
+                    if ( ! empty( $clean_value ) ) {
+                        $content .= ' ' . $clean_value;
+                    }
                 }
             }
         }
@@ -256,31 +294,41 @@ class AI_Search {
                             case 'product_description':
                                 $desc = $product->get_description();
                                 if ( ! empty( $desc ) ) {
-                                    $content .= ' product_description: ' . sanitize_textarea_field( $desc );
+                                    // Strip HTML and shortcodes from description
+                                    $desc = wp_strip_all_tags( strip_shortcodes( $desc ) );
+                                    $desc = preg_replace( '/\s+/', ' ', trim( $desc ) );
+                                    if ( ! empty( $desc ) ) {
+                                        $content .= ' ' . $desc;
+                                    }
                                 }
                                 break;
                             case 'product_short_description':
                                 $short_desc = $product->get_short_description();
                                 if ( ! empty( $short_desc ) ) {
-                                    $content .= ' product_short_description: ' . sanitize_textarea_field( $short_desc );
+                                    // Strip HTML and shortcodes from short description
+                                    $short_desc = wp_strip_all_tags( strip_shortcodes( $short_desc ) );
+                                    $short_desc = preg_replace( '/\s+/', ' ', trim( $short_desc ) );
+                                    if ( ! empty( $short_desc ) ) {
+                                        $content .= ' ' . $short_desc;
+                                    }
                                 }
                                 break;
                             case 'product_sku':
                                 $sku = $product->get_sku();
                                 if ( ! empty( $sku ) ) {
-                                    $content .= ' product_sku: ' . sanitize_text_field( $sku );
+                                    $content .= ' ' . sanitize_text_field( $sku );
                                 }
                                 break;
                             case 'product_categories':
                                 $categories = wp_get_post_terms( $post_id, 'product_cat', [ 'fields' => 'names' ] );
                                 if ( ! is_wp_error( $categories ) && ! empty( $categories ) ) {
-                                    $content .= ' product_categories: ' . implode( ' ', array_map( 'sanitize_text_field', $categories ) );
+                                    $content .= ' ' . implode( ' ', array_map( 'sanitize_text_field', $categories ) );
                                 }
                                 break;
                             case 'product_tags':
                                 $tags = wp_get_post_terms( $post_id, 'product_tag', [ 'fields' => 'names' ] );
                                 if ( ! is_wp_error( $tags ) && ! empty( $tags ) ) {
-                                    $content .= ' product_tags: ' . implode( ' ', array_map( 'sanitize_text_field', $tags ) );
+                                    $content .= ' ' . implode( ' ', array_map( 'sanitize_text_field', $tags ) );
                                 }
                                 break;
                         }
@@ -293,7 +341,6 @@ class AI_Search {
                         if ( in_array( $attribute_key, $woo_fields ) ) {
                             $values = $attribute->get_options();
                             if ( ! empty( $values ) ) {
-                                $attribute_label = wc_attribute_label( $attribute->get_name() );
                                 $attribute_values = [];
 
                                 if ( is_array( $values ) ) {
@@ -308,7 +355,7 @@ class AI_Search {
                                 }
 
                                 if ( ! empty( $attribute_values ) ) {
-                                    $content .= ' ' . $attribute_label . ': ' . implode( ' ', $attribute_values );
+                                    $content .= ' ' . implode( ' ', $attribute_values );
                                 }
                             }
                         }
@@ -391,22 +438,37 @@ class AI_Search {
 
         $post_type = $query->get( 'post_type' );
 
+        // If no post type is specified, search all public post types
+        if ( empty( $post_type ) ) {
+            $post_type = get_post_types( [ 'public' => true ], 'names' );
+            // Remove attachments from the list
+            unset( $post_type['attachment'] );
+        }
+
         /**
          * Filter the post types that AI Search will search through.
          *
          * @since 1.9.2
          *
-         * @param string|array $post_type The post type(s) to search. Default is the query's post_type.
+         * @param string|array $post_type The post type(s) to search. Default is all public post types.
          * @param WP_Query     $query     The current WP_Query object.
          */
         $post_type = apply_filters( 'ai_search_searchable_post_types', $post_type, $query );
 
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );
+        $search_query = strtolower( $search_query );
         $query_embedding = $this->get_embedding( $search_query );
 
         if ( ! $query_embedding ) {
             return $posts;
+        }
+
+        // Allow admins to temporarily override threshold for testing
+        $threshold = $this->similarity_threshold;
+        if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
+            $threshold = floatval( $_GET['ai_threshold'] );
+            $threshold = max( 0.5, min( 1.0, $threshold ) ); // Clamp between 0.5 and 1.0
         }
 
         $similarities = [];
@@ -431,7 +493,7 @@ class AI_Search {
                 $embedding = $embedding['embedding'];
             }
             $similarity = $this->calculate_similarity( $query_embedding, $embedding );
-            if ( $similarity >= $this->similarity_threshold ) {
+            if ( $similarity >= $threshold ) {
                 $similarities[ $post->ID ] = $similarity;
             }
         }
@@ -500,40 +562,140 @@ class AI_Search {
      * @return array Enhanced search results or informative fallback.
      */
     private function enhanced_fallback_search( $search_query, $post_type, $original_posts ) {
+        // Get query embedding for similarity calculation
+        $query_embedding = $this->get_embedding( $search_query );
+
+        // Get current threshold (with admin override support)
+        $threshold = $this->similarity_threshold;
+        if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
+            $threshold = floatval( $_GET['ai_threshold'] );
+            $threshold = max( 0.5, min( 1.0, $threshold ) );
+        }
+
         // Strategy 1: If original WordPress search found results, use them
         if ( ! empty( $original_posts ) ) {
-            // Add a transient to indicate fallback was used
-            set_transient( 'ai_search_used_fallback', [
-                'query' => $search_query,
-                'type' => 'wordpress_default',
-                'count' => count( $original_posts )
-            ], 300 ); // 5 minutes
-            
-            return $original_posts;
+            $filtered_posts = [];
+
+            // Calculate similarity scores for fallback results that have embeddings
+            if ( $query_embedding ) {
+                foreach ( $original_posts as $post ) {
+                    $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
+                    if ( ! empty( $embedding_json ) ) {
+                        $embedding = json_decode( $embedding_json, true );
+                        if ( ! empty( $embedding['embedding'] ) ) {
+                            $embedding = $embedding['embedding'];
+                        }
+                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
+                        self::$similarity_scores[ $post->ID ] = $similarity;
+
+                        // Only include posts that meet the threshold
+                        if ( $similarity >= $threshold ) {
+                            $filtered_posts[] = $post;
+                        }
+                    } else {
+                        // Post has no embedding, include it anyway (WordPress default behavior)
+                        $filtered_posts[] = $post;
+                    }
+                }
+            } else {
+                $filtered_posts = $original_posts;
+            }
+
+            // If we have filtered results, return them
+            if ( ! empty( $filtered_posts ) ) {
+                // Add a transient to indicate fallback was used
+                set_transient( 'ai_search_used_fallback', [
+                    'query' => $search_query,
+                    'type' => 'wordpress_default',
+                    'count' => count( $filtered_posts )
+                ], 300 ); // 5 minutes
+
+                return $filtered_posts;
+            }
         }
         
         // Strategy 2: Try broader WordPress search with partial matching
         $broader_results = $this->perform_broader_search( $search_query, $post_type );
         if ( ! empty( $broader_results ) ) {
-            set_transient( 'ai_search_used_fallback', [
-                'query' => $search_query,
-                'type' => 'broader_search',
-                'count' => count( $broader_results )
-            ], 300 );
-            
-            return $broader_results;
+            $filtered_broader = [];
+
+            // Calculate similarity scores for broader results that have embeddings
+            if ( $query_embedding ) {
+                foreach ( $broader_results as $post ) {
+                    $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
+                    if ( ! empty( $embedding_json ) ) {
+                        $embedding = json_decode( $embedding_json, true );
+                        if ( ! empty( $embedding['embedding'] ) ) {
+                            $embedding = $embedding['embedding'];
+                        }
+                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
+                        self::$similarity_scores[ $post->ID ] = $similarity;
+
+                        // Only include posts that meet the threshold
+                        if ( $similarity >= $threshold ) {
+                            $filtered_broader[] = $post;
+                        }
+                    } else {
+                        // Post has no embedding, include it anyway
+                        $filtered_broader[] = $post;
+                    }
+                }
+            } else {
+                $filtered_broader = $broader_results;
+            }
+
+            // If we have filtered results, return them
+            if ( ! empty( $filtered_broader ) ) {
+                set_transient( 'ai_search_used_fallback', [
+                    'query' => $search_query,
+                    'type' => 'broader_search',
+                    'count' => count( $filtered_broader )
+                ], 300 );
+
+                return $filtered_broader;
+            }
         }
-        
+
         // Strategy 3: Try searching posts without embeddings (not yet processed)
         $unprocessed_results = $this->search_unprocessed_posts( $search_query, $post_type );
         if ( ! empty( $unprocessed_results ) ) {
-            set_transient( 'ai_search_used_fallback', [
-                'query' => $search_query,
-                'type' => 'unprocessed_posts',
-                'count' => count( $unprocessed_results )
-            ], 300 );
-            
-            return $unprocessed_results;
+            $filtered_unprocessed = [];
+
+            // Calculate similarity scores for unprocessed results that have embeddings
+            if ( $query_embedding ) {
+                foreach ( $unprocessed_results as $post ) {
+                    $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
+                    if ( ! empty( $embedding_json ) ) {
+                        $embedding = json_decode( $embedding_json, true );
+                        if ( ! empty( $embedding['embedding'] ) ) {
+                            $embedding = $embedding['embedding'];
+                        }
+                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
+                        self::$similarity_scores[ $post->ID ] = $similarity;
+
+                        // Only include posts that meet the threshold
+                        if ( $similarity >= $threshold ) {
+                            $filtered_unprocessed[] = $post;
+                        }
+                    } else {
+                        // Post has no embedding, include it anyway
+                        $filtered_unprocessed[] = $post;
+                    }
+                }
+            } else {
+                $filtered_unprocessed = $unprocessed_results;
+            }
+
+            // If we have filtered results, return them
+            if ( ! empty( $filtered_unprocessed ) ) {
+                set_transient( 'ai_search_used_fallback', [
+                    'query' => $search_query,
+                    'type' => 'unprocessed_posts',
+                    'count' => count( $filtered_unprocessed )
+                ], 300 );
+
+                return $filtered_unprocessed;
+            }
         }
         
         // Strategy 4: No results found anywhere, store info for user feedback
@@ -683,8 +845,8 @@ class AI_Search {
 
         if ( isset( self::$similarity_scores[ $post_id ] ) ) {
             $score = self::$similarity_scores[ $post_id ];
-            // Convert to percentage (0-100) for CSS class
-            $score_percent = round( $score * 100 );
+            // Convert to percentage (0-100) for CSS class, clamped to 0-100 range
+            $score_percent = max( 0, min( 100, round( $score * 100 ) ) );
             $classes[] = 'ai-search-result';
             $classes[] = 'ai-search-similarity-' . $score_percent;
 
@@ -697,6 +859,7 @@ class AI_Search {
         } else {
             // Not an AI search result (fallback or no embedding)
             $classes[] = 'ai-search-fallback';
+            $classes[] = 'ai-search-similarity-0';
         }
 
         return $classes;
@@ -721,27 +884,46 @@ class AI_Search {
             return $title;
         }
 
-        // Only add badge for AI search results
-        if ( ! isset( self::$similarity_scores[ $post_id ] ) ) {
-            return $title;
-        }
-
         $icon_url = AI_SEARCH_URL . 'assets/icon.svg';
+        $is_ai_result = isset( self::$similarity_scores[ $post_id ] );
 
-        // Show different tooltip based on visibility setting
-        if ( $badge_public ) {
-            $tooltip = __( 'This result was found using AI-powered semantic search.', 'ai-search' );
+        if ( $is_ai_result ) {
+            // AI Search result with similarity score
+            $score = self::$similarity_scores[ $post_id ];
+            // Clamp score percentage to 0-100 range
+            $score_percent = max( 0, min( 100, round( $score * 100 ) ) );
+
+            // Show different tooltip based on visibility setting
+            if ( $badge_public ) {
+                $tooltip = __( 'This result was found using AI-powered semantic search.', 'ai-search' );
+            } else {
+                $tooltip = __( 'This badge is only visible to editors and administrators.', 'ai-search' );
+            }
+
+            $badge = sprintf(
+                '<span class="ai-search-badge" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s <span class="ai-search-badge-score">%d%%</span></span>',
+                esc_attr( $tooltip ),
+                esc_url( $icon_url ),
+                esc_attr__( 'AI Search', 'ai-search' ),
+                esc_html__( 'AI Search Result', 'ai-search' ),
+                $score_percent
+            );
         } else {
-            $tooltip = __( 'This badge is only visible to editors and administrators.', 'ai-search' );
-        }
+            // Fallback result (no AI similarity score)
+            if ( $badge_public ) {
+                $tooltip = __( 'This result was found using fallback search (no AI embedding available).', 'ai-search' );
+            } else {
+                $tooltip = __( 'Fallback result - This badge is only visible to editors and administrators.', 'ai-search' );
+            }
 
-        $badge = sprintf(
-            '<span class="ai-search-badge" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
-            esc_attr( $tooltip ),
-            esc_url( $icon_url ),
-            esc_attr__( 'AI Search', 'ai-search' ),
-            esc_html__( 'AI Search Result', 'ai-search' )
-        );
+            $badge = sprintf(
+                '<span class="ai-search-badge ai-search-badge-fallback" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
+                esc_attr( $tooltip ),
+                esc_url( $icon_url ),
+                esc_attr__( 'AI Search', 'ai-search' ),
+                esc_html__( 'Fallback Result', 'ai-search' )
+            );
+        }
 
         return $badge . '<br>' . $title;
     }
@@ -779,8 +961,217 @@ class AI_Search {
                 width: 14px;
                 height: 14px;
             }
+            .ai-search-badge-score {
+                margin-left: 4px;
+                font-size: 11px;
+                font-weight: 700;
+                background: rgba(255,255,255,0.2);
+                padding: 2px 6px;
+                border-radius: 3px;
+            }
+            .ai-search-badge-fallback {
+                background: #dc3545;
+                opacity: 0.85;
+            }
         </style>
         <?php
+    }
+
+    /**
+     * Add frontend threshold slider for admins on search results pages.
+     */
+    public function add_frontend_threshold_slider() {
+        // Only show on search results pages for admins
+        if ( ! is_search() || ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        $current_threshold = $this->similarity_threshold;
+
+        // Use override value if set
+        if ( isset( $_GET['ai_threshold'] ) ) {
+            $current_threshold = floatval( $_GET['ai_threshold'] );
+            $current_threshold = max( 0.5, min( 1.0, $current_threshold ) );
+        }
+
+        $current_percent = round( $current_threshold * 100 );
+        $search_query = get_search_query();
+        ?>
+        <div id="ai-search-frontend-slider" style="position: fixed; bottom: 20px; right: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; width: 320px; max-width: calc(100vw - 40px);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <strong style="font-size: 14px;">AI Search Threshold</strong>
+                <button id="ai-search-close-slider" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 12px; color: #666;">Current Value:</span>
+                    <output id="ai-search-frontend-output" style="font-size: 16px; font-weight: 600; color: #2271b1;"><?php echo $current_percent; ?>%</output>
+                </div>
+                <input type="range"
+                       id="ai-search-frontend-threshold"
+                       min="50"
+                       max="100"
+                       step="1"
+                       value="<?php echo esc_attr( $current_percent ); ?>"
+                       style="width: 100%; margin: 10px 0;">
+                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666; margin-bottom: 10px;">
+                    <span>50% - Broad</span>
+                    <span>100% - Exact</span>
+                </div>
+            </div>
+
+            <div id="ai-search-frontend-indicator" style="padding: 12px; border-left: 3px solid #2271b1; background: #f0f6fc; border-radius: 4px; margin-bottom: 15px;">
+                <div style="font-size: 11px; font-weight: 600; color: #2271b1; margin-bottom: 3px;">Balanced Search</div>
+                <div style="font-size: 11px; color: #495057;">Good balance between precision and coverage.</div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <button id="ai-search-test-threshold" class="ai-search-btn-test" style="flex: 1; background: #2271b1; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;">Test</button>
+                <button id="ai-search-save-threshold" class="ai-search-btn-save" style="flex: 1; background: #00a32a; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;">Save</button>
+            </div>
+
+            <div id="ai-search-message" style="margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 11px; display: none;"></div>
+        </div>
+
+        <script>
+        (function() {
+            var slider = document.getElementById('ai-search-frontend-threshold');
+            var output = document.getElementById('ai-search-frontend-output');
+            var indicator = document.getElementById('ai-search-frontend-indicator');
+            var testBtn = document.getElementById('ai-search-test-threshold');
+            var saveBtn = document.getElementById('ai-search-save-threshold');
+            var closeBtn = document.getElementById('ai-search-close-slider');
+            var message = document.getElementById('ai-search-message');
+            var container = document.getElementById('ai-search-frontend-slider');
+
+            slider.oninput = function() {
+                var percent = this.value;
+                var decimal = (percent / 100).toFixed(2);
+                output.textContent = percent + '%';
+                updateIndicator(parseFloat(decimal));
+            };
+
+            function updateIndicator(threshold) {
+                var label, description, color, bg;
+
+                if (threshold < 0.60) {
+                    label = 'Broad Search';
+                    description = 'Many results including loosely related content.';
+                    color = '#d63638';
+                    bg = '#fff5f5';
+                } else if (threshold < 0.70) {
+                    label = 'Balanced Search';
+                    description = 'Good balance between precision and coverage.';
+                    color = '#2271b1';
+                    bg = '#f0f6fc';
+                } else if (threshold < 0.80) {
+                    label = 'Precise Search';
+                    description = 'More targeted results with higher relevance.';
+                    color = '#dba617';
+                    bg = '#fffbf0';
+                } else {
+                    label = 'Very Strict Matching';
+                    description = 'Only highly similar results.';
+                    color = '#00a32a';
+                    bg = '#f0fdf4';
+                }
+
+                indicator.style.borderLeftColor = color;
+                indicator.style.background = bg;
+                indicator.innerHTML = '<div style="font-size: 11px; font-weight: 600; color: ' + color + '; margin-bottom: 3px;">' + label + '</div>' +
+                                    '<div style="font-size: 11px; color: #495057;">' + description + '</div>';
+            }
+
+            testBtn.onclick = function() {
+                var percent = slider.value;
+                var decimal = (percent / 100).toFixed(2);
+                var url = new URL(window.location.href);
+                url.searchParams.set('ai_threshold', decimal);
+                window.location.href = url.toString();
+            };
+
+            saveBtn.onclick = function() {
+                var percent = slider.value;
+                var decimal = (percent / 100).toFixed(2);
+
+                saveBtn.textContent = 'Saving...';
+                saveBtn.disabled = true;
+
+                var formData = new FormData();
+                formData.append('action', 'ai_search_update_threshold');
+                formData.append('nonce', '<?php echo wp_create_nonce( "ai_search_update_threshold" ); ?>');
+                formData.append('threshold', decimal);
+
+                fetch('<?php echo admin_url( "admin-ajax.php" ); ?>', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showMessage('Threshold saved successfully!', 'success');
+                        saveBtn.textContent = 'Save';
+                        saveBtn.disabled = false;
+
+                        // Remove override parameter and reload
+                        setTimeout(function() {
+                            var url = new URL(window.location.href);
+                            url.searchParams.delete('ai_threshold');
+                            window.location.href = url.toString();
+                        }, 1000);
+                    } else {
+                        showMessage('Failed to save threshold.', 'error');
+                        saveBtn.textContent = 'Save';
+                        saveBtn.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    showMessage('Error: ' + error.message, 'error');
+                    saveBtn.textContent = 'Save';
+                    saveBtn.disabled = false;
+                });
+            };
+
+            closeBtn.onclick = function() {
+                container.style.display = 'none';
+            };
+
+            function showMessage(text, type) {
+                message.textContent = text;
+                message.style.display = 'block';
+                message.style.background = type === 'success' ? '#d4edda' : '#f8d7da';
+                message.style.color = type === 'success' ? '#155724' : '#721c24';
+                message.style.border = '1px solid ' + (type === 'success' ? '#c3e6cb' : '#f5c6cb');
+
+                setTimeout(function() {
+                    message.style.display = 'none';
+                }, 3000);
+            }
+
+            // Initialize indicator
+            updateIndicator(<?php echo $current_threshold; ?>);
+        })();
+        </script>
+        <?php
+    }
+
+    /**
+     * AJAX handler to update threshold setting.
+     */
+    public function ajax_update_threshold() {
+        check_ajax_referer( 'ai_search_update_threshold', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => 'Unauthorized' ] );
+        }
+
+        $threshold = isset( $_POST['threshold'] ) ? floatval( $_POST['threshold'] ) : 0.65;
+        $threshold = max( 0.5, min( 1.0, $threshold ) );
+
+        update_option( 'ai_search_similarity_threshold', $threshold );
+
+        wp_send_json_success( [ 'threshold' => $threshold ] );
     }
 
 }
@@ -794,7 +1185,7 @@ register_activation_hook( __FILE__, 'ai_search_activate_plugin' );
 function ai_search_activate_plugin() {
     // Set default settings
     add_option( 'ai_search_provider', 'ai_service' );
-    add_option( 'ai_search_similarity_threshold', 0.5 );
+    add_option( 'ai_search_similarity_threshold', 0.65 );
 
     // Set flag to show setup wizard
     update_option( 'ai_search_show_setup_wizard', true );

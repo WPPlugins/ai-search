@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 $provider = get_option( 'ai_search_provider', 'ai_service' );
 $api_key = get_option( 'ai_search_api_key', '' );
 $service_token = get_option( 'ai_search_service_token', '' );
-$similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.5 );
+$similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
 $badge_public = get_option( 'ai_search_badge_public', false );
 
 // Handle connection check messages
@@ -47,18 +47,18 @@ if ( isset( $_GET['token_validation'] ) ) {
 // Handle form submission
 if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'] ) ) {
     check_admin_referer( 'ai_search_save_settings' );
-    
+
     $new_provider = sanitize_text_field( $_POST['provider'] );
     $current_provider = get_option( 'ai_search_provider', '' );
-    
+
     // Save the basic settings
     update_option( 'ai_search_provider', $new_provider );
     update_option( 'ai_search_api_key', sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) );
     update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
-    
+
     // Save badge public visibility option
     update_option( 'ai_search_badge_public', isset( $_POST['badge_public'] ) && $_POST['badge_public'] === '1' );
-    
+
     // Handle AI service registration
     $service_client = new AI_Search_Service();
     if ( $new_provider === 'ai_service' && empty( get_option( 'ai_search_service_token', '' ) ) ) {
@@ -73,6 +73,13 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
     } else {
         echo '<div class="updated"><p>' . esc_html__( 'Settings saved successfully!', 'ai-search' ) . '</p></div>';
     }
+
+    // Reload settings to display updated values
+    $provider = get_option( 'ai_search_provider', 'ai_service' );
+    $api_key = get_option( 'ai_search_api_key', '' );
+    $service_token = get_option( 'ai_search_service_token', '' );
+    $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
+    $badge_public = get_option( 'ai_search_badge_public', false );
 }
 ?>
 
@@ -130,38 +137,11 @@ if ( isset( $_POST['provider'], $_POST['api_key'], $_POST['similarity_threshold'
         </div>
 
         <div class="ai-search-threshold-content">
-            <div class="ai-search-threshold-value-row">
-                <label for="similarity_threshold"><?php esc_html_e( 'Current Value:', 'ai-search' ); ?></label>
-                <div class="ai-search-threshold-value-display">
-                    <output id="threshold_output"><?php echo round( $similarity_threshold * 100 ); ?>%</output>
-                </div>
-            </div>
-
-            <input type="hidden" id="similarity_threshold" name="similarity_threshold" value="<?php echo esc_attr( $similarity_threshold ); ?>">
-            <input type="range" id="similarity_threshold_display" class="ai-search-threshold-slider" min="20" max="100" step="1" value="<?php echo esc_attr( round( $similarity_threshold * 100 ) ); ?>"
-                   oninput="var decimal = Number(this.value) / 100; document.getElementById('similarity_threshold').value = decimal.toFixed(3); document.getElementById('threshold_output').textContent = this.value + '%'; updateThresholdDemo(decimal); updateThresholdIndicator(decimal)">
-
-            <div class="ai-search-threshold-labels">
-                <span><?php esc_html_e( '20% - More Results', 'ai-search' ); ?></span>
-                <span class="recommended"><?php esc_html_e( '30-50% Recommended', 'ai-search' ); ?></span>
-                <span><?php esc_html_e( '100% - Exact Match', 'ai-search' ); ?></span>
-            </div>
-
-            <div id="threshold_indicator" class="ai-search-threshold-indicator">
-                <div class="ai-search-threshold-indicator-content">
-                    <span id="indicator_icon" class="ai-search-threshold-indicator-icon"><?php esc_html_e( 'BALANCED', 'ai-search' ); ?></span>
-                    <div>
-                        <strong id="indicator_label" class="ai-search-threshold-indicator-label"><?php esc_html_e( 'Balanced Search', 'ai-search' ); ?></strong>
-                        <p id="indicator_description" class="ai-search-threshold-indicator-description"><?php esc_html_e( 'Good balance between precision and coverage - finds relevant results without being too strict.', 'ai-search' ); ?></p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ai-search-threshold-info">
-                <p>
-                    <strong><?php esc_html_e( 'How it works:', 'ai-search' ); ?></strong> <?php esc_html_e( 'This threshold defines the minimum similarity score (0-1) required for a post to appear in search results. Higher values mean stricter matching and more precise results. Lower values return more results but may include less relevant matches.', 'ai-search' ); ?>
-                </p>
-            </div>
+            <?php
+            $current_value = $similarity_threshold;
+            $context = 'settings';
+            include plugin_dir_path( __FILE__ ) . 'components/threshold-slider.php';
+            ?>
         </div>
     </div>
 
@@ -199,44 +179,6 @@ function aiSearchToggleApiKey() {
     var provider = document.getElementById("provider").value;
     document.getElementById("openai-key-container").style.display = (provider === "openai") ? "block" : "none";
     document.getElementById("service-token-container").style.display = (provider === "ai_service") ? "block" : "none";
-}
-
-function updateThresholdIndicator(threshold) {
-    var thresholdValue = parseFloat(threshold);
-    var icon = document.getElementById("indicator_icon");
-    var label = document.getElementById("indicator_label");
-    var description = document.getElementById("indicator_description");
-    var indicator = document.getElementById("threshold_indicator");
-
-    if (thresholdValue < 0.3) {
-        icon.textContent = "BROAD";
-        label.textContent = "Very Broad Search";
-        label.style.color = "#d63638";
-        description.textContent = "Returns many results but may include less relevant matches. Good for discovery but can be noisy.";
-        indicator.style.borderLeftColor = "#d63638";
-        indicator.style.background = "#fff5f5";
-    } else if (thresholdValue < 0.5) {
-        icon.textContent = "BALANCED";
-        label.textContent = "Balanced Search";
-        label.style.color = "#2271b1";
-        description.textContent = "Good balance between precision and coverage - finds relevant results without being too strict.";
-        indicator.style.borderLeftColor = "#2271b1";
-        indicator.style.background = "#f0f6fc";
-    } else if (thresholdValue < 0.7) {
-        icon.textContent = "PRECISE";
-        label.textContent = "Precise Search";
-        label.style.color = "#dba617";
-        description.textContent = "Returns more targeted results with higher relevance. May miss some edge cases.";
-        indicator.style.borderLeftColor = "#dba617";
-        indicator.style.background = "#fffbf0";
-    } else {
-        icon.textContent = "STRICT";
-        label.textContent = "Very Strict Matching";
-        label.style.color = "#00a32a";
-        description.textContent = "Only shows highly relevant results. May return fewer matches but with maximum precision.";
-        indicator.style.borderLeftColor = "#00a32a";
-        indicator.style.background = "#f0fdf4";
-    }
 }
 
 // Sample clothing store products with simulated similarity scores for "I want something to use in the summer"

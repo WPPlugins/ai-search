@@ -17,10 +17,15 @@ class AI_Search_Admin_Manager {
     private $settings_pages;
     
     /**
-     * @var AI_Search_Setup_Wizard  
+     * @var AI_Search_Setup_Wizard
      */
     private $setup_wizard;
-    
+
+    /**
+     * @var AI_Search_Post_Meta_Box
+     */
+    private $post_meta_box;
+
     /**
      * Initialize admin manager
      */
@@ -29,21 +34,23 @@ class AI_Search_Admin_Manager {
         $this->init_components();
         $this->register_hooks();
     }
-    
+
     /**
      * Load required files
      */
     private function load_dependencies() {
         require_once plugin_dir_path( __FILE__ ) . 'class-settings-pages.php';
         require_once plugin_dir_path( __FILE__ ) . 'class-setup-wizard.php';
+        require_once plugin_dir_path( __FILE__ ) . 'class-post-meta-box.php';
     }
-    
+
     /**
      * Initialize components
      */
     private function init_components() {
         $this->settings_pages = new AI_Search_Settings_Pages();
         $this->setup_wizard = new AI_Search_Setup_Wizard();
+        $this->post_meta_box = new AI_Search_Post_Meta_Box();
     }
     
     /**
