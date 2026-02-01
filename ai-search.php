@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.16.0
+ * Version: 1.17.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.16.0' );
+define( 'AI_SEARCH_VERSION', '1.17.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -56,11 +56,36 @@ class AI_Search {
     private $admin_manager;
 
     /**
+     * AI provider (ai_service or openai).
+     */
+    private $provider;
+
+    /**
+     * AI Search Service token.
+     */
+    private $service_token;
+
+    /**
+     * AI Search Service client.
+     */
+    private $service_client;
+
+    /**
      * Similarity scores for current search results.
      *
      * @var array
      */
     private static $similarity_scores = [];
+
+    /**
+     * Whether hybrid search is enabled.
+     */
+    private $hybrid_enabled;
+
+    /**
+     * Hybrid search balance (0-100, where 0 = 100% semantic, 100 = 100% keyword).
+     */
+    private $hybrid_balance;
 
     /**
      * Initialize the plugin.
@@ -71,6 +96,8 @@ class AI_Search {
         $this->provider = get_option( 'ai_search_provider', 'ai_service' );
         $this->service_token = get_option( 'ai_search_service_token', '' );
         $this->service_client = new AI_Search_Service();
+        $this->hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
+        $this->hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 
         $this->register_hooks();
         
@@ -391,7 +418,9 @@ class AI_Search {
             }
 
             $embedding = $this->service_client->get_embedding( $content );
-            if ( $embedding && ! empty( $embedding['embedding']) ) {
+            if ( $embedding && ! empty( $embedding['embedding'] ) ) {
+                // Cache the embedding
+                set_transient( 'ai_search_embedding_' . md5( $content ), $embedding['embedding'], MONTH_IN_SECONDS );
                 return $embedding['embedding'];
             }
             return false; // Service failed, don't fallback to OpenAI without user consent
@@ -492,9 +521,18 @@ class AI_Search {
             if ( ! empty( $embedding['embedding'] ) ) {
                 $embedding = $embedding['embedding'];
             }
-            $similarity = $this->calculate_similarity( $query_embedding, $embedding );
-            if ( $similarity >= $threshold ) {
-                $similarities[ $post->ID ] = $similarity;
+            $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
+
+            // Calculate hybrid score if enabled
+            if ( $this->hybrid_enabled ) {
+                $keyword_score = $this->calculate_keyword_score( $post, $search_query );
+                $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
+            } else {
+                $final_score = $semantic_score;
+            }
+
+            if ( $final_score >= $threshold ) {
+                $similarities[ $post->ID ] = $final_score;
             }
         }
 
@@ -554,6 +592,170 @@ class AI_Search {
     }
 
     /**
+     * Calculate keyword match score for a post.
+     *
+     * @param WP_Post $post The post to score.
+     * @param string $search_query The search query (already lowercase).
+     * @return float Keyword match score (0-1).
+     */
+    private function calculate_keyword_score( $post, $search_query ) {
+        $score = 0.0;
+        $search_words = array_filter( explode( ' ', $search_query ) );
+
+        if ( empty( $search_words ) ) {
+            return 0.0;
+        }
+
+        $title = strtolower( $post->post_title );
+        $content = strtolower( wp_strip_all_tags( $post->post_content ) );
+
+        // Check each search word
+        $title_matches = 0;
+        $content_matches = 0;
+        $custom_field_matches = 0;
+
+        foreach ( $search_words as $word ) {
+            if ( strlen( $word ) < 2 ) {
+                continue; // Skip very short words
+            }
+
+            // Exact word match in title (highest priority)
+            if ( preg_match( '/\b' . preg_quote( $word, '/' ) . '\b/i', $title ) ) {
+                $title_matches++;
+            }
+
+            // Word match in content
+            if ( preg_match( '/\b' . preg_quote( $word, '/' ) . '\b/i', $content ) ) {
+                $content_matches++;
+            }
+        }
+
+        $total_words = count( array_filter( $search_words, function( $w ) { return strlen( $w ) >= 2; } ) );
+
+        if ( $total_words === 0 ) {
+            return 0.0;
+        }
+
+        // Calculate title score (0-1)
+        $title_score = $title_matches / $total_words;
+
+        // Calculate content score (0-1)
+        $content_score = $content_matches / $total_words;
+
+        // Check categories and tags
+        $taxonomy_score = 0.0;
+        $taxonomies = get_object_taxonomies( $post->post_type, 'names' );
+
+        foreach ( $taxonomies as $taxonomy ) {
+            $terms = wp_get_post_terms( $post->ID, $taxonomy, [ 'fields' => 'names' ] );
+            if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
+                $terms_string = strtolower( implode( ' ', $terms ) );
+                foreach ( $search_words as $word ) {
+                    if ( strlen( $word ) >= 2 && strpos( $terms_string, $word ) !== false ) {
+                        $taxonomy_score = max( $taxonomy_score, 0.4 );
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        // Check custom fields configured in settings
+        $custom_fields = get_option( 'ai_search_custom_fields_' . $post->post_type, [] );
+        $custom_field_content = '';
+
+        if ( ! empty( $custom_fields ) ) {
+            foreach ( $custom_fields as $field_key ) {
+                $field_value = get_post_meta( $post->ID, $field_key, true );
+                if ( ! empty( $field_value ) ) {
+                    if ( is_array( $field_value ) ) {
+                        $custom_field_content .= ' ' . implode( ' ', array_map( 'strval', $field_value ) );
+                    } else {
+                        $custom_field_content .= ' ' . strval( $field_value );
+                    }
+                }
+            }
+        }
+
+        // Check WooCommerce fields for products
+        if ( $post->post_type === 'product' && class_exists( 'WooCommerce' ) ) {
+            $woo_fields = get_option( 'ai_search_woocommerce_fields', [] );
+            $product = wc_get_product( $post->ID );
+
+            if ( $product ) {
+                // SKU
+                if ( in_array( 'sku', $woo_fields, true ) ) {
+                    $sku = $product->get_sku();
+                    if ( ! empty( $sku ) ) {
+                        $custom_field_content .= ' ' . $sku;
+                    }
+                }
+
+                // Short description
+                if ( in_array( 'short_description', $woo_fields, true ) ) {
+                    $short_desc = $product->get_short_description();
+                    if ( ! empty( $short_desc ) ) {
+                        $custom_field_content .= ' ' . wp_strip_all_tags( $short_desc );
+                    }
+                }
+
+                // Product attributes
+                if ( in_array( 'attributes', $woo_fields, true ) ) {
+                    $attributes = $product->get_attributes();
+                    if ( ! empty( $attributes ) ) {
+                        foreach ( $attributes as $attribute ) {
+                            if ( is_object( $attribute ) && method_exists( $attribute, 'get_options' ) ) {
+                                $options = $attribute->get_options();
+                                if ( ! empty( $options ) ) {
+                                    $custom_field_content .= ' ' . implode( ' ', $options );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Calculate custom field score
+        $custom_field_score = 0.0;
+        if ( ! empty( $custom_field_content ) ) {
+            $custom_field_content = strtolower( $custom_field_content );
+            foreach ( $search_words as $word ) {
+                if ( strlen( $word ) >= 2 && preg_match( '/\b' . preg_quote( $word, '/' ) . '\b/i', $custom_field_content ) ) {
+                    $custom_field_matches++;
+                }
+            }
+            $custom_field_score = $custom_field_matches / $total_words;
+        }
+
+        // Weighted combination: title (1.0), content (0.5), taxonomy (0.4), custom fields (0.6)
+        $score = ( $title_score * 1.0 ) + ( $content_score * 0.5 ) + $taxonomy_score + ( $custom_field_score * 0.6 );
+
+        // Normalize to 0-1 range (max possible is now 2.5: 1.0 + 0.5 + 0.4 + 0.6)
+        $score = min( 1.0, $score / 2.5 );
+
+        return $score;
+    }
+
+    /**
+     * Calculate hybrid score combining semantic and keyword scores.
+     *
+     * @param float $semantic_score Cosine similarity score (0-1).
+     * @param float $keyword_score Keyword match score (0-1).
+     * @return float Combined hybrid score (0-1).
+     */
+    private function calculate_hybrid_score( $semantic_score, $keyword_score ) {
+        if ( ! $this->hybrid_enabled ) {
+            return $semantic_score;
+        }
+
+        // Balance: 0 = 100% semantic, 100 = 100% keyword
+        $keyword_weight = $this->hybrid_balance / 100;
+        $semantic_weight = 1 - $keyword_weight;
+
+        return ( $semantic_score * $semantic_weight ) + ( $keyword_score * $keyword_weight );
+    }
+
+    /**
      * Enhanced fallback search when AI search finds no results.
      *
      * @param string $search_query The original search query.
@@ -585,11 +787,20 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
-                        self::$similarity_scores[ $post->ID ] = $similarity;
+                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
+
+                        // Calculate hybrid score if enabled
+                        if ( $this->hybrid_enabled ) {
+                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
+                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
+                        } else {
+                            $final_score = $semantic_score;
+                        }
+
+                        self::$similarity_scores[ $post->ID ] = $final_score;
 
                         // Only include posts that meet the threshold
-                        if ( $similarity >= $threshold ) {
+                        if ( $final_score >= $threshold ) {
                             $filtered_posts[] = $post;
                         }
                     } else {
@@ -628,11 +839,20 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
-                        self::$similarity_scores[ $post->ID ] = $similarity;
+                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
+
+                        // Calculate hybrid score if enabled
+                        if ( $this->hybrid_enabled ) {
+                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
+                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
+                        } else {
+                            $final_score = $semantic_score;
+                        }
+
+                        self::$similarity_scores[ $post->ID ] = $final_score;
 
                         // Only include posts that meet the threshold
-                        if ( $similarity >= $threshold ) {
+                        if ( $final_score >= $threshold ) {
                             $filtered_broader[] = $post;
                         }
                     } else {
@@ -670,11 +890,20 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $similarity = $this->calculate_similarity( $query_embedding, $embedding );
-                        self::$similarity_scores[ $post->ID ] = $similarity;
+                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
+
+                        // Calculate hybrid score if enabled
+                        if ( $this->hybrid_enabled ) {
+                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
+                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
+                        } else {
+                            $final_score = $semantic_score;
+                        }
+
+                        self::$similarity_scores[ $post->ID ] = $final_score;
 
                         // Only include posts that meet the threshold
-                        if ( $similarity >= $threshold ) {
+                        if ( $final_score >= $threshold ) {
                             $filtered_unprocessed[] = $post;
                         }
                     } else {

@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.16.0
+Stable tag: 1.17.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -105,6 +105,11 @@ Go to AI Search > General Settings and switch between the free AI Search Service
 ### Is my search data private?
 Yes. Search queries are processed through the embedding API but are not stored externally. All search results and embeddings are stored in your WordPress database.
 
+== Screenshots ==
+
+1. AI Search Dashboard - Configure search settings, similarity threshold, and hybrid search balance
+2. AI Search results on the frontend - Badge showing similarity score (visible to admins only by default)
+
 == External Service ==
 
 This plugin connects with:
@@ -116,6 +121,14 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.17.0 =
+- **Hybrid Search**: New feature combining AI semantic search with traditional keyword matching for improved accuracy
+- **Search Configuration Tab**: Dedicated settings tab for fine-tuning search behavior (similarity threshold and hybrid search)
+- **Configurable Balance Slider**: Adjust the weight between AI semantic search (0-100%) and keyword matching
+- **Enhanced Keyword Matching**: Keyword scoring now includes custom fields and WooCommerce fields configured in settings
+- **Reusable UI Components**: New slider components for threshold and hybrid balance configuration
+- **Improved Search Accuracy**: Better ranking when exact keyword matches are important alongside semantic understanding
 
 = 1.16.0 =
 - **Automatic Embedding Generation on Publish**: Embeddings now generated automatically when posts/pages/custom post types are published

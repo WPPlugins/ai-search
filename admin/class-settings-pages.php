@@ -59,17 +59,18 @@ class AI_Search_Settings_Pages {
      */
     private function display_tab_navigation( $active_tab ) {
         echo '<h2 class="nav-tab-wrapper">';
-        echo '<a href="?page=ai-search&tab=general" class="nav-tab ' . ( $active_tab == 'general' ? 'nav-tab-active' : '' ) . '">General Settings</a>';
-        echo '<a href="?page=ai-search&tab=quota" class="nav-tab ' . ( $active_tab == 'quota' ? 'nav-tab-active' : '' ) . '">Quota</a>';
-        echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">Generate Embeddings</a>';
-        echo '<a href="?page=ai-search&tab=custom-fields" class="nav-tab ' . ( $active_tab == 'custom-fields' ? 'nav-tab-active' : '' ) . '">Custom Fields</a>';
+        echo '<a href="?page=ai-search&tab=general" class="nav-tab ' . ( $active_tab == 'general' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'General', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=search-config" class="nav-tab ' . ( $active_tab == 'search-config' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Search Configuration', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=quota" class="nav-tab ' . ( $active_tab == 'quota' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Quota', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Generate Embeddings', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=custom-fields" class="nav-tab ' . ( $active_tab == 'custom-fields' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Custom Fields', 'ai-search' ) . '</a>';
 
         // Add WooCommerce tab if WooCommerce is active
         if ( class_exists( 'WooCommerce' ) ) {
-            echo '<a href="?page=ai-search&tab=woocommerce" class="nav-tab ' . ( $active_tab == 'woocommerce' ? 'nav-tab-active' : '' ) . '">WooCommerce</a>';
+            echo '<a href="?page=ai-search&tab=woocommerce" class="nav-tab ' . ( $active_tab == 'woocommerce' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'WooCommerce', 'ai-search' ) . '</a>';
         }
 
-        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">Cache Management</a>';
+        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Cache', 'ai-search' ) . '</a>';
         echo '</h2>';
     }
     
@@ -80,6 +81,9 @@ class AI_Search_Settings_Pages {
         switch ( $active_tab ) {
             case 'general':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-general.php';
+                break;
+            case 'search-config':
+                include plugin_dir_path( __FILE__ ) . 'views/settings-search-config.php';
                 break;
             case 'quota':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-quota.php';
