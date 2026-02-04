@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.17.0
+ * Version: 1.18.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,13 +16,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.17.0' );
+define( 'AI_SEARCH_VERSION', '1.18.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
 
 // Load dependencies
 require_once AI_SEARCH_PATH . 'includes/class-ai-search-service.php';
+require_once AI_SEARCH_PATH . 'includes/class-rest-api.php';
 require_once AI_SEARCH_PATH . 'admin/class-admin-manager.php';
 
 
@@ -38,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.16.0';
+    const VERSION = '1.18.0';
 
     /**
      * OpenAI API Key.
@@ -100,7 +101,10 @@ class AI_Search {
         $this->hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 
         $this->register_hooks();
-        
+
+        // Initialize REST API
+        new AI_Search_REST_API();
+
         // Initialize admin interface if in admin area
         if ( is_admin() ) {
             $this->admin_manager = new AI_Search_Admin_Manager();
@@ -433,7 +437,7 @@ class AI_Search {
             ],
             'body'    => wp_json_encode([
                 'input' => $content,
-                'model' => 'text-embedding-ada-002',
+                'model' => get_option( 'ai_search_openai_model', 'text-embedding-3-small' ),
             ]),
         ]);
 
@@ -497,7 +501,7 @@ class AI_Search {
         $threshold = $this->similarity_threshold;
         if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
             $threshold = floatval( $_GET['ai_threshold'] );
-            $threshold = max( 0.5, min( 1.0, $threshold ) ); // Clamp between 0.5 and 1.0
+            $threshold = max( 0.1, min( 1.0, $threshold ) ); // Clamp between 0.5 and 1.0
         }
 
         $similarities = [];
@@ -771,7 +775,7 @@ class AI_Search {
         $threshold = $this->similarity_threshold;
         if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
             $threshold = floatval( $_GET['ai_threshold'] );
-            $threshold = max( 0.5, min( 1.0, $threshold ) );
+            $threshold = max( 0.1, min( 1.0, $threshold ) );
         }
 
         // Strategy 1: If original WordPress search found results, use them
@@ -1220,7 +1224,7 @@ class AI_Search {
         // Use override value if set
         if ( isset( $_GET['ai_threshold'] ) ) {
             $current_threshold = floatval( $_GET['ai_threshold'] );
-            $current_threshold = max( 0.5, min( 1.0, $current_threshold ) );
+            $current_threshold = max( 0.1, min( 1.0, $current_threshold ) );
         }
 
         $current_percent = round( $current_threshold * 100 );
@@ -1239,13 +1243,13 @@ class AI_Search {
                 </div>
                 <input type="range"
                        id="ai-search-frontend-threshold"
-                       min="50"
+                       min="10"
                        max="100"
                        step="1"
                        value="<?php echo esc_attr( $current_percent ); ?>"
                        style="width: 100%; margin: 10px 0;">
                 <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666; margin-bottom: 10px;">
-                    <span>50% - Broad</span>
+                    <span>10% - Very Broad</span>
                     <span>100% - Exact</span>
                 </div>
             </div>
@@ -1284,7 +1288,12 @@ class AI_Search {
             function updateIndicator(threshold) {
                 var label, description, color, bg;
 
-                if (threshold < 0.60) {
+                if (threshold < 0.30) {
+                    label = 'Very Broad Search';
+                    description = 'Returns almost everything, even loosely related content.';
+                    color = '#8B0000';
+                    bg = '#fff0f0';
+                } else if (threshold < 0.60) {
                     label = 'Broad Search';
                     description = 'Many results including loosely related content.';
                     color = '#d63638';
@@ -1396,7 +1405,7 @@ class AI_Search {
         }
 
         $threshold = isset( $_POST['threshold'] ) ? floatval( $_POST['threshold'] ) : 0.65;
-        $threshold = max( 0.5, min( 1.0, $threshold ) );
+        $threshold = max( 0.1, min( 1.0, $threshold ) );
 
         update_option( 'ai_search_similarity_threshold', $threshold );
 

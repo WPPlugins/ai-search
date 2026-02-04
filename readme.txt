@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.17.0
+Stable tag: 1.18.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -121,6 +121,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.18.0 =
+- **REST API Settings Endpoint**: New public endpoint at `/wp-json/ai-search/v1/settings` exposing plugin configuration for debugging (no sensitive data)
+- **OpenAI Model Selection**: Choose between `text-embedding-3-small` (default, recommended) and `text-embedding-3-large` when using your own OpenAI API key
+- **Extended Threshold Range**: Similarity threshold now supports 10-100% (previously 50-100%) for broader search flexibility
+- **Updated Default Model**: OpenAI embeddings now use `text-embedding-3-small` instead of the older `text-embedding-ada-002`
 
 = 1.17.0 =
 - **Hybrid Search**: New feature combining AI semantic search with traditional keyword matching for improved accuracy

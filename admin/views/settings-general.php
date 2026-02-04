@@ -9,6 +9,7 @@ $provider = get_option( 'ai_search_provider', 'ai_service' );
 $api_key = get_option( 'ai_search_api_key', '' );
 $service_token = get_option( 'ai_search_service_token', '' );
 $badge_public = get_option( 'ai_search_badge_public', false );
+$openai_model = get_option( 'ai_search_openai_model', 'text-embedding-3-small' );
 
 // Handle connection check messages
 if ( isset( $_GET['token_validation'] ) ) {
@@ -57,6 +58,13 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
     // Save badge public visibility option
     update_option( 'ai_search_badge_public', isset( $_POST['badge_public'] ) && $_POST['badge_public'] === '1' );
 
+    // Save OpenAI model selection
+    $allowed_models = [ 'text-embedding-3-small', 'text-embedding-3-large' ];
+    $selected_model = isset( $_POST['openai_model'] ) ? sanitize_text_field( $_POST['openai_model'] ) : 'text-embedding-3-small';
+    if ( in_array( $selected_model, $allowed_models, true ) ) {
+        update_option( 'ai_search_openai_model', $selected_model );
+    }
+
     // Handle AI service registration
     $service_client = new AI_Search_Service();
     if ( $new_provider === 'ai_service' && empty( get_option( 'ai_search_service_token', '' ) ) ) {
@@ -77,6 +85,7 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
     $api_key = get_option( 'ai_search_api_key', '' );
     $service_token = get_option( 'ai_search_service_token', '' );
     $badge_public = get_option( 'ai_search_badge_public', false );
+    $openai_model = get_option( 'ai_search_openai_model', 'text-embedding-3-small' );
 }
 ?>
 
@@ -104,6 +113,19 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
             <td>
                 <input type="text" id="api_key" name="api_key" value="<?php echo esc_attr( $api_key ); ?>" class="regular-text" />
                 <p class="description"><?php esc_html_e( 'Enter your OpenAI API key to use your own account for embeddings.', 'ai-search' ); ?></p>
+            </td>
+        </tr>
+
+        <tr id="openai-model-row" style="display: <?php echo ( $provider === 'openai' ? 'table-row' : 'none' ); ?>;">
+            <th scope="row">
+                <label for="openai_model"><?php esc_html_e( 'Embedding Model', 'ai-search' ); ?></label>
+            </th>
+            <td>
+                <select id="openai_model" name="openai_model">
+                    <option value="text-embedding-3-small" <?php selected( $openai_model, 'text-embedding-3-small' ); ?>><?php esc_html_e( 'text-embedding-3-small (Recommended)', 'ai-search' ); ?></option>
+                    <option value="text-embedding-3-large" <?php selected( $openai_model, 'text-embedding-3-large' ); ?>><?php esc_html_e( 'text-embedding-3-large (Higher quality)', 'ai-search' ); ?></option>
+                </select>
+                <p class="description"><?php esc_html_e( 'The small model offers great performance at lower cost. The large model provides higher accuracy but costs more. Changing model requires regenerating all embeddings.', 'ai-search' ); ?></p>
             </td>
         </tr>
 
@@ -144,7 +166,9 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
 <script>
 function aiSearchToggleApiKey() {
     var provider = document.getElementById("provider").value;
-    document.getElementById("openai-key-row").style.display = (provider === "openai") ? "table-row" : "none";
+    var isOpenAI = provider === "openai";
+    document.getElementById("openai-key-row").style.display = isOpenAI ? "table-row" : "none";
+    document.getElementById("openai-model-row").style.display = isOpenAI ? "table-row" : "none";
     document.getElementById("service-status-row").style.display = (provider === "ai_service") ? "table-row" : "none";
 }
 

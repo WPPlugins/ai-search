@@ -2,7 +2,7 @@
 /**
  * Reusable Similarity Threshold Slider Component
  *
- * @param float $current_value Current threshold value (0.5-1.0)
+ * @param float $current_value Current threshold value (0.1-1.0)
  * @param string $context 'wizard' or 'settings' - determines styling and features
  */
 
@@ -30,14 +30,14 @@ $context = isset( $context ) ? $context : 'settings';
     <input type="range"
            id="similarity_threshold_display"
            class="ai-search-threshold-slider"
-           min="50"
+           min="10"
            max="100"
            step="1"
            value="<?php echo esc_attr( $threshold_percent ); ?>"
            oninput="aiSearchUpdateThreshold(this.value)">
 
     <div class="ai-search-threshold-labels">
-        <span><?php esc_html_e( '50% - Broad', 'ai-search' ); ?></span>
+        <span><?php esc_html_e( '10% - Very Broad', 'ai-search' ); ?></span>
         <span class="recommended"><?php esc_html_e( '65% Recommended', 'ai-search' ); ?></span>
         <span><?php esc_html_e( '100% - Exact Match', 'ai-search' ); ?></span>
     </div>
@@ -61,7 +61,7 @@ $context = isset( $context ) ? $context : 'settings';
     <div class="ai-search-threshold-info">
         <p>
             <strong><?php esc_html_e( 'Guidelines:', 'ai-search' ); ?></strong>
-            <?php esc_html_e( '50-60% (Broad) | 60-70% (Balanced) | 70-80% (Precise) | 80%+ (Very Strict)', 'ai-search' ); ?>
+            <?php esc_html_e( '10-30% (Very Broad) | 30-60% (Broad) | 60-70% (Balanced) | 70-80% (Precise) | 80%+ (Very Strict)', 'ai-search' ); ?>
         </p>
         <p style="font-size: 12px; color: #666;">
             <?php esc_html_e( 'This threshold controls how closely results must match your search query. Higher values mean more precise results but fewer matches. Lower values return more results but may include less relevant content.', 'ai-search' ); ?>
@@ -93,7 +93,14 @@ function aiSearchUpdateThresholdIndicator(threshold) {
 
     if (!icon || !label || !description || !indicator) return;
 
-    if (thresholdValue < 0.60) {
+    if (thresholdValue < 0.30) {
+        icon.textContent = "<?php esc_html_e( 'VERY BROAD', 'ai-search' ); ?>";
+        label.textContent = "<?php esc_html_e( 'Very Broad Search', 'ai-search' ); ?>";
+        label.style.color = "#8B0000";
+        description.textContent = "<?php esc_html_e( 'Returns almost everything, even loosely related content. Useful when semantic scores are generally low.', 'ai-search' ); ?>";
+        indicator.style.borderLeftColor = "#8B0000";
+        indicator.style.background = "#fff0f0";
+    } else if (thresholdValue < 0.60) {
         icon.textContent = "<?php esc_html_e( 'BROAD', 'ai-search' ); ?>";
         label.textContent = "<?php esc_html_e( 'Broad Search', 'ai-search' ); ?>";
         label.style.color = "#d63638";
