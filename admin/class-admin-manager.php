@@ -62,6 +62,8 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
+        add_filter( 'parent_file', [ $this, 'fix_admin_parent_file' ] );
+        add_filter( 'submenu_file', [ $this, 'fix_admin_submenu_file' ] );
 
         // Admin post actions
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this->settings_pages, 'generate_selected_embeddings' ] );
@@ -139,6 +141,15 @@ class AI_Search_Admin_Manager {
             'https://wordpress.org/support/plugin/ai-search/',
             ''
         );
+
+        add_submenu_page(
+            'ai-search',
+            'Contact the Author',
+            'Contact the Author',
+            'manage_options',
+            'https://samuelsilva.pt/lets-talk',
+            ''
+        );
     }
     
     /**
@@ -167,5 +178,43 @@ class AI_Search_Admin_Manager {
             }
         </style>
         <?php
+    }
+
+    /**
+     * Fix parent file highlight for AI Search pages
+     *
+     * @param string $parent_file The parent file.
+     * @return string
+     */
+    public function fix_admin_parent_file( $parent_file ) {
+        global $pagenow;
+
+        // Ensure AI Search menu is highlighted when on our pages
+        if ( $pagenow === 'admin.php' && isset( $_GET['page'] ) && strpos( $_GET['page'], 'ai-search' ) === 0 ) {
+            return 'ai-search';
+        }
+
+        return $parent_file;
+    }
+
+    /**
+     * Fix submenu file highlight for AI Search pages
+     *
+     * @param string $submenu_file The submenu file.
+     * @return string
+     */
+    public function fix_admin_submenu_file( $submenu_file ) {
+        global $pagenow;
+
+        if ( $pagenow === 'admin.php' && isset( $_GET['page'] ) && $_GET['page'] === 'ai-search' ) {
+            // If we're on the wizard, highlight the wizard submenu
+            if ( isset( $_GET['setup'] ) && $_GET['setup'] === 'wizard' ) {
+                return 'ai-search&setup=wizard';
+            }
+            // Otherwise highlight the main settings
+            return 'ai-search';
+        }
+
+        return $submenu_file;
     }
 }

@@ -36,7 +36,7 @@ class AI_Search_Setup_Wizard {
             return;
         }
 
-        $wizard_url = admin_url( 'options-general.php?page=ai-search&setup=wizard' );
+        $wizard_url = admin_url( 'admin.php?page=ai-search&setup=wizard' );
         
         echo '<div class="notice notice-info is-dismissible ai-search-setup-notice">';
         echo '<h3><img src="' . AI_SEARCH_URL . 'assets/icon.svg" style="width: 24px; height: 24px; vertical-align: middle; margin-right: 8px;"> Welcome to AI Search!</h3>';
@@ -175,7 +175,7 @@ class AI_Search_Setup_Wizard {
         // Also set a flag that setup was completed to prevent re-showing
         update_option( 'ai_search_setup_completed', true );
 
-        wp_redirect( admin_url( 'options-general.php?page=ai-search&setup=wizard&completed=true' ) );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&setup=wizard&completed=true' ) );
         exit;
     }
     

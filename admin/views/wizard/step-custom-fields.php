@@ -20,7 +20,7 @@ $searchable_types = apply_filters( 'ai_search_searchable_post_types', [ 'post', 
         Including more fields gives the AI more context to understand what users are looking for.
     </p>
 
-    <form method="post" action="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=4' ); ?>">
+    <form method="post" action="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=4' ); ?>">
         <?php wp_nonce_field( 'ai_search_wizard_step3' ); ?>
 
         <input type="hidden" name="provider" value="<?php echo esc_attr( $provider ); ?>">
@@ -85,7 +85,7 @@ $searchable_types = apply_filters( 'ai_search_searchable_post_types', [ 'post', 
         </div>
 
         <div class="ai-search-wizard-buttons">
-            <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button">← Back</a>
+            <a href="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button">← Back</a>
             <input type="submit" class="button button-primary" value="Continue →">
         </div>
     </form>

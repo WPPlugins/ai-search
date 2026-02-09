@@ -28,20 +28,20 @@ if ( ! defined( 'ABSPATH' ) ) exit;
             <div class="ai-search-step-card">
                 <h3>1. Generate Embeddings</h3>
                 <p>Create AI embeddings for your existing content to make it searchable.</p>
-                <a href="<?php echo admin_url( 'options-general.php?page=ai-search&tab=embeddings' ); ?>" class="button button-primary">Generate Embeddings</a>
+                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=embeddings' ); ?>" class="button button-primary">Generate Embeddings</a>
             </div>
 
             <div class="ai-search-step-card">
                 <h3>2. Configure Custom Fields</h3>
                 <p>Select which custom fields to include in your search embeddings.</p>
-                <a href="<?php echo admin_url( 'options-general.php?page=ai-search&tab=custom-fields' ); ?>" class="button button-secondary">Setup Custom Fields</a>
+                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=custom-fields' ); ?>" class="button button-secondary">Setup Custom Fields</a>
             </div>
 
             <?php if ( class_exists( 'WooCommerce' ) ) : ?>
             <div class="ai-search-step-card">
                 <h3>3. WooCommerce Settings</h3>
                 <p>Configure product fields and attributes for enhanced product search.</p>
-                <a href="<?php echo admin_url( 'options-general.php?page=ai-search&tab=woocommerce' ); ?>" class="button button-secondary">Setup WooCommerce</a>
+                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=woocommerce' ); ?>" class="button button-secondary">Setup WooCommerce</a>
             </div>
             <?php endif; ?>
             

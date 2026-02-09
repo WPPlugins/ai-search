@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.18.0
+Stable tag: 1.19.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -121,6 +121,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.19.0 =
+- **Dedicated Admin Menu**: AI Search now has its own top-level menu in WordPress admin (no longer under Settings)
+- **Improved Menu Navigation**: Settings pages and Setup Wizard now correctly highlight the AI Search menu
+- **Contact the Author**: New submenu link to contact the plugin author directly
+- **URL Structure Update**: All admin URLs now use `admin.php?page=ai-search` for better WordPress integration
 
 = 1.18.0 =
 - **REST API Settings Endpoint**: New public endpoint at `/wp-json/ai-search/v1/settings` exposing plugin configuration for debugging (no sensitive data)

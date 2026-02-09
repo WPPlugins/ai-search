@@ -137,7 +137,7 @@ class AI_Search_Settings_Pages {
         }
 
         set_transient( 'ai_search_processed_titles', $processed_titles, MINUTE_IN_SECONDS );
-        wp_redirect( admin_url( 'options-general.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
         exit;
     }
 
@@ -163,7 +163,7 @@ class AI_Search_Settings_Pages {
         }
 
         $message = $cache_type === 'all' ? 'all_cache_cleared' : $cache_type . '_cleared';
-        wp_redirect( admin_url( 'options-general.php?page=ai-search&cache_cleared=' . $message . '&count=' . $cleared_count . '&tab=cache' ) );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&cache_cleared=' . $message . '&count=' . $cleared_count . '&tab=cache' ) );
         exit;
     }
 
@@ -179,20 +179,20 @@ class AI_Search_Settings_Pages {
 
         $service_token = get_option( 'ai_search_service_token', '' );
         if ( empty( $service_token ) ) {
-            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=no_token&tab=general' ) );
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_validation=no_token&tab=general' ) );
             exit;
         }
 
         $validation_result = $this->service_client->validate_token();
         
         if ( $validation_result === false ) {
-            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=error&tab=general' ) );
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_validation=error&tab=general' ) );
         } elseif ( isset( $validation_result['valid'] ) && $validation_result['valid'] === true ) {
             set_transient( 'ai_search_validation_data', $validation_result, 300 );
-            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=success&tab=general' ) );
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_validation=success&tab=general' ) );
         } else {
             set_transient( 'ai_search_validation_error', $validation_result, 300 );
-            wp_redirect( admin_url( 'options-general.php?page=ai-search&token_validation=invalid&tab=general' ) );
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_validation=invalid&tab=general' ) );
         }
         
         exit;
@@ -220,7 +220,7 @@ class AI_Search_Settings_Pages {
             }
         }
 
-        wp_redirect( admin_url( 'options-general.php?page=ai-search&custom_fields_saved=true&tab=custom-fields' ) );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&custom_fields_saved=true&tab=custom-fields' ) );
         exit;
     }
 
@@ -243,7 +243,7 @@ class AI_Search_Settings_Pages {
             delete_option( 'ai_search_woocommerce_fields' );
         }
 
-        wp_redirect( admin_url( 'options-general.php?page=ai-search&woocommerce_fields_saved=true&tab=woocommerce' ) );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&woocommerce_fields_saved=true&tab=woocommerce' ) );
         exit;
     }
 

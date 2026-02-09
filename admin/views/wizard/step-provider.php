@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
     <h2>Choose Your AI Provider</h2>
     <p>Select how you want to generate AI embeddings for your content:</p>
 
-    <form method="post" action="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=3' ); ?>">
+    <form method="post" action="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=3' ); ?>">
         <?php wp_nonce_field( 'ai_search_wizard_step2' ); ?>
 
         <div class="ai-search-provider-option selected" data-provider="ai_service">
@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
         </div>
 
         <div class="ai-search-wizard-buttons">
-            <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=1' ); ?>" class="button">← Back</a>
+            <a href="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=1' ); ?>" class="button">← Back</a>
             <input type="submit" class="button button-primary" value="Continue →">
         </div>
     </form>

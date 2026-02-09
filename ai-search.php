@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.18.0
+ * Version: 1.19.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.18.0' );
+define( 'AI_SEARCH_VERSION', '1.19.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -1466,7 +1466,7 @@ function ai_search_activation_redirect() {
     }
 
     // Redirect to setup wizard
-    wp_safe_redirect( admin_url( 'options-general.php?page=ai-search&setup=wizard' ) );
+    wp_safe_redirect( admin_url( 'admin.php?page=ai-search&setup=wizard' ) );
     exit;
 }
 

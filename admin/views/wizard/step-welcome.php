@@ -38,6 +38,6 @@ if ( ! defined( 'ABSPATH' ) ) exit;
     </div>
 
     <div class="ai-search-wizard-buttons">
-        <a href="<?php echo admin_url( 'options-general.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button button-primary button-hero">Get Started</a>
+        <a href="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=2' ); ?>" class="button button-primary button-hero">Get Started</a>
     </div>
 </div>
