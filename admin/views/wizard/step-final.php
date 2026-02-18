@@ -35,7 +35,7 @@ $woocommerce_fields = isset( $_POST['woocommerce_fields'] ) ? $_POST['woocommerc
             // Preserve threshold if coming back from a later step, otherwise use saved option or default
             $current_value = isset( $_POST['similarity_threshold'] )
                 ? floatval( $_POST['similarity_threshold'] )
-                : get_option( 'ai_search_similarity_threshold', 0.65 );
+                : get_option( 'ai_search_similarity_threshold', 0.30 );
             $context = 'wizard';
             include plugin_dir_path( dirname( __FILE__ ) ) . 'components/threshold-slider.php';
             ?>

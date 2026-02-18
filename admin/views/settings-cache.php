@@ -33,6 +33,10 @@ $cache_stats = $this->get_cache_statistics();
                 /* translators: %d: number of items removed */
                 $message = sprintf( __( 'All embedding data cleared successfully. %d items removed.', 'ai-search' ), $count );
                 break;
+            case 'post_meta_filtered_cleared':
+                /* translators: %d: number of items removed */
+                $message = sprintf( __( 'Post meta embeddings cleared for selected posts. %d items removed.', 'ai-search' ), $count );
+                break;
         }
         ?>
         <div class="notice notice-success is-dismissible">
@@ -81,13 +85,30 @@ $cache_stats = $this->get_cache_statistics();
         </div>
 
         <div style="margin: 20px 0; border-top: 1px solid #ddd; padding-top: 20px;">
-            <h4><?php esc_html_e( 'Clear Post Meta Embeddings', 'ai-search' ); ?></h4>
+            <h4><?php esc_html_e( 'Clear Post Meta Embeddings (All)', 'ai-search' ); ?></h4>
             <p><?php esc_html_e( 'This will remove all stored embeddings from post metadata.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings manually after this.', 'ai-search' ); ?></strong></p>
             <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 10px 0;" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings after clearing.', 'ai-search' ) ); ?>');">
                 <?php wp_nonce_field( 'ai_search_clear_cache' ); ?>
                 <input type="hidden" name="action" value="ai_search_clear_cache">
                 <input type="hidden" name="cache_type" value="post_meta">
-                <button type="submit" class="button button-secondary"><?php esc_html_e( 'Clear Post Meta Embeddings', 'ai-search' ); ?></button>
+                <button type="submit" class="button button-secondary"><?php esc_html_e( 'Clear All Post Meta Embeddings', 'ai-search' ); ?></button>
+            </form>
+        </div>
+
+        <div style="margin: 20px 0; border-top: 1px solid #ddd; padding-top: 20px;">
+            <h4><?php esc_html_e( 'Clear Post Meta Embeddings (By Post Type / Taxonomy)', 'ai-search' ); ?></h4>
+            <p><?php esc_html_e( 'Select a post type and optionally filter by taxonomy to clear embeddings only for specific posts.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ); ?></strong></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache_filtered' ) ); ?>" id="ai-search-clear-filtered-form" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ) ); ?>');">
+                <?php wp_nonce_field( 'ai_search_clear_cache_filtered' ); ?>
+                <?php
+                $form_id = 'ai-search-clear-filtered';
+                $nonce_action = 'ai_search_clear_cache_filtered';
+                $button_text = __( 'Clear Embeddings for Selected', 'ai-search' );
+                $button_loading_text = __( 'Clearing...', 'ai-search' );
+                $show_limit = false;
+                $button_class = 'button-secondary';
+                include plugin_dir_path( __FILE__ ) . 'components/cpt-taxonomy-selector.php';
+                ?>
             </form>
         </div>
 

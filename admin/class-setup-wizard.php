@@ -137,7 +137,7 @@ class AI_Search_Setup_Wizard {
         // Save settings
         $provider = sanitize_text_field( $_POST['provider'] ?? 'ai_service' );
         $api_key = sanitize_text_field( $_POST['api_key'] ?? '' );
-        $similarity_threshold = floatval( $_POST['similarity_threshold'] ?? 0.65 );
+        $similarity_threshold = floatval( $_POST['similarity_threshold'] ?? 0.30 );
 
         update_option( 'ai_search_provider', $provider );
         update_option( 'ai_search_api_key', $api_key );

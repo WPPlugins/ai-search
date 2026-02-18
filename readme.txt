@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.20.0
+Stable tag: 1.21.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -121,6 +121,25 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.21.0 =
+- **Reusable CPT/Taxonomy Selector Component**: New shared UI component for Post Type, Taxonomy, and Term selection
+- **Clear Embeddings by Post Type/Taxonomy**: Delete embeddings for specific post types or taxonomy terms (not just all at once)
+- **Improved Cache & Clean Tab**: Added filtered clearing option alongside existing "Clear All" functionality
+- **UI Component Architecture**: Introduced `components/` folder for reusable admin UI elements
+- **Code Refactoring**: Reduced code duplication between Generate Embeddings and Cache & Clean tabs
+- **Taxonomy/Category Filter for Embeddings**: Generate embeddings filtered by specific categories or taxonomies (not just post types)
+- **Dynamic Taxonomy Loading**: Taxonomies and terms load dynamically via AJAX based on selected post type
+- **Improved Generate Embeddings UI**: Cleaner form layout with loading states and better UX
+
+= 1.20.0 =
+- **Performance Optimization for Large Sites**: Major improvements for sites with thousands of posts
+- **Batched Processing**: Posts are now processed in batches of 100 for optimal memory usage
+- **Search Results Caching**: Results are cached for 5 minutes to speed up repeated queries
+- **Direct Database Queries**: Optimized queries that fetch only necessary data
+- **Memory Management**: Automatic cleanup between batches to prevent memory exhaustion
+- **New Default Threshold**: Changed default similarity threshold from 65% to 30% for better out-of-box results
+- **Improved Threshold Guidelines**: Updated slider recommendations (30% now recommended as starting point)
 
 = 1.19.0 =
 - **Dedicated Admin Menu**: AI Search now has its own top-level menu in WordPress admin (no longer under Settings)

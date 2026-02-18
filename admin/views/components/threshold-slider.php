@@ -10,8 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-// Default to 0.65 if not provided
-$threshold_value = isset( $current_value ) ? floatval( $current_value ) : 0.65;
+// Default to 0.30 if not provided
+$threshold_value = isset( $current_value ) ? floatval( $current_value ) : 0.30;
 $threshold_percent = round( $threshold_value * 100 );
 $context = isset( $context ) ? $context : 'settings';
 ?>
@@ -38,7 +38,7 @@ $context = isset( $context ) ? $context : 'settings';
 
     <div class="ai-search-threshold-labels">
         <span><?php esc_html_e( '10% - Very Broad', 'ai-search' ); ?></span>
-        <span class="recommended"><?php esc_html_e( '65% Recommended', 'ai-search' ); ?></span>
+        <span class="recommended"><?php esc_html_e( '30% Recommended', 'ai-search' ); ?></span>
         <span><?php esc_html_e( '100% - Exact Match', 'ai-search' ); ?></span>
     </div>
 
@@ -50,10 +50,10 @@ $context = isset( $context ) ? $context : 'settings';
 
     <div id="threshold_indicator" class="ai-search-threshold-indicator">
         <div class="ai-search-threshold-indicator-content">
-            <span id="indicator_icon" class="ai-search-threshold-indicator-icon"><?php esc_html_e( 'BALANCED', 'ai-search' ); ?></span>
+            <span id="indicator_icon" class="ai-search-threshold-indicator-icon"><?php esc_html_e( 'RECOMMENDED', 'ai-search' ); ?></span>
             <div>
-                <strong id="indicator_label" class="ai-search-threshold-indicator-label"><?php esc_html_e( 'Balanced Search', 'ai-search' ); ?></strong>
-                <p id="indicator_description" class="ai-search-threshold-indicator-description"><?php esc_html_e( 'Recommended setting. Good balance between precision and coverage - finds relevant results without being too strict.', 'ai-search' ); ?></p>
+                <strong id="indicator_label" class="ai-search-threshold-indicator-label"><?php esc_html_e( 'Recommended Starting Point', 'ai-search' ); ?></strong>
+                <p id="indicator_description" class="ai-search-threshold-indicator-description"><?php esc_html_e( 'Good starting point for most sites. Returns relevant results with broad coverage. Adjust higher if you want stricter matching.', 'ai-search' ); ?></p>
             </div>
         </div>
     </div>
@@ -61,10 +61,10 @@ $context = isset( $context ) ? $context : 'settings';
     <div class="ai-search-threshold-info">
         <p>
             <strong><?php esc_html_e( 'Guidelines:', 'ai-search' ); ?></strong>
-            <?php esc_html_e( '10-30% (Very Broad) | 30-60% (Broad) | 60-70% (Balanced) | 70-80% (Precise) | 80%+ (Very Strict)', 'ai-search' ); ?>
+            <?php esc_html_e( '10-20% (Very Broad) | 20-40% (Recommended) | 40-60% (Balanced) | 60-80% (Precise) | 80%+ (Very Strict)', 'ai-search' ); ?>
         </p>
         <p style="font-size: 12px; color: #666;">
-            <?php esc_html_e( 'This threshold controls how closely results must match your search query. Higher values mean more precise results but fewer matches. Lower values return more results but may include less relevant content.', 'ai-search' ); ?>
+            <?php esc_html_e( 'Start at 30% and adjust based on your results. Lower values return more results (broader search), higher values return fewer but more precise matches.', 'ai-search' ); ?>
         </p>
     </div>
 </div>
@@ -93,41 +93,41 @@ function aiSearchUpdateThresholdIndicator(threshold) {
 
     if (!icon || !label || !description || !indicator) return;
 
-    if (thresholdValue < 0.30) {
+    if (thresholdValue < 0.20) {
         icon.textContent = "<?php esc_html_e( 'VERY BROAD', 'ai-search' ); ?>";
         label.textContent = "<?php esc_html_e( 'Very Broad Search', 'ai-search' ); ?>";
         label.style.color = "#8B0000";
-        description.textContent = "<?php esc_html_e( 'Returns almost everything, even loosely related content. Useful when semantic scores are generally low.', 'ai-search' ); ?>";
+        description.textContent = "<?php esc_html_e( 'Returns almost everything, even loosely related content. May include irrelevant results.', 'ai-search' ); ?>";
         indicator.style.borderLeftColor = "#8B0000";
         indicator.style.background = "#fff0f0";
+    } else if (thresholdValue < 0.40) {
+        icon.textContent = "<?php esc_html_e( 'RECOMMENDED', 'ai-search' ); ?>";
+        label.textContent = "<?php esc_html_e( 'Recommended Starting Point', 'ai-search' ); ?>";
+        label.style.color = "#00a32a";
+        description.textContent = "<?php esc_html_e( 'Good starting point for most sites. Returns relevant results with broad coverage. Adjust higher if you want stricter matching.', 'ai-search' ); ?>";
+        indicator.style.borderLeftColor = "#00a32a";
+        indicator.style.background = "#f0fdf4";
     } else if (thresholdValue < 0.60) {
-        icon.textContent = "<?php esc_html_e( 'BROAD', 'ai-search' ); ?>";
-        label.textContent = "<?php esc_html_e( 'Broad Search', 'ai-search' ); ?>";
-        label.style.color = "#d63638";
-        description.textContent = "<?php esc_html_e( 'Returns many results including loosely related content. Good for exploratory search but may include less relevant matches.', 'ai-search' ); ?>";
-        indicator.style.borderLeftColor = "#d63638";
-        indicator.style.background = "#fff5f5";
-    } else if (thresholdValue < 0.70) {
         icon.textContent = "<?php esc_html_e( 'BALANCED', 'ai-search' ); ?>";
         label.textContent = "<?php esc_html_e( 'Balanced Search', 'ai-search' ); ?>";
         label.style.color = "#2271b1";
-        description.textContent = "<?php esc_html_e( 'Recommended setting. Good balance between precision and coverage - finds relevant results without being too strict.', 'ai-search' ); ?>";
+        description.textContent = "<?php esc_html_e( 'Good balance between precision and coverage. Filters out loosely related content while keeping relevant results.', 'ai-search' ); ?>";
         indicator.style.borderLeftColor = "#2271b1";
         indicator.style.background = "#f0f6fc";
     } else if (thresholdValue < 0.80) {
         icon.textContent = "<?php esc_html_e( 'PRECISE', 'ai-search' ); ?>";
         label.textContent = "<?php esc_html_e( 'Precise Search', 'ai-search' ); ?>";
         label.style.color = "#dba617";
-        description.textContent = "<?php esc_html_e( 'Returns more targeted results with higher relevance. Good for specific searches where precision matters.', 'ai-search' ); ?>";
+        description.textContent = "<?php esc_html_e( 'Returns more targeted results with higher relevance. May miss some related content but reduces noise.', 'ai-search' ); ?>";
         indicator.style.borderLeftColor = "#dba617";
         indicator.style.background = "#fffbf0";
     } else {
         icon.textContent = "<?php esc_html_e( 'STRICT', 'ai-search' ); ?>";
         label.textContent = "<?php esc_html_e( 'Very Strict Matching', 'ai-search' ); ?>";
-        label.style.color = "#00a32a";
-        description.textContent = "<?php esc_html_e( 'Only shows highly similar results. May return fewer matches but with maximum precision. Best for exact searches.', 'ai-search' ); ?>";
-        indicator.style.borderLeftColor = "#00a32a";
-        indicator.style.background = "#f0fdf4";
+        label.style.color = "#d63638";
+        description.textContent = "<?php esc_html_e( 'Only shows highly similar results. May return very few or no matches. Use with caution.', 'ai-search' ); ?>";
+        indicator.style.borderLeftColor = "#d63638";
+        indicator.style.background = "#fff5f5";
     }
 }
 

@@ -70,7 +70,7 @@ class AI_Search_Settings_Pages {
             echo '<a href="?page=ai-search&tab=woocommerce" class="nav-tab ' . ( $active_tab == 'woocommerce' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'WooCommerce', 'ai-search' ) . '</a>';
         }
 
-        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Cache', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Cache & Clean', 'ai-search' ) . '</a>';
         echo '</h2>';
     }
     
@@ -109,8 +109,19 @@ class AI_Search_Settings_Pages {
      * Generate embedding for selected custom post type.
      */
     public function generate_selected_embeddings() {
-        if ( ! current_user_can( 'manage_options' ) || ! isset( $_POST['cpt'] ) ) {
+        if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_generate_embeddings' );
+
+        if ( ! isset( $_POST['cpt'] ) ) {
+            wp_die( __( 'No post type selected', 'ai-search' ) );
+        }
+
+        // Increase execution time for large batches
+        if ( function_exists( 'set_time_limit' ) ) {
+            @set_time_limit( 300 ); // 5 minutes
         }
 
         $cpt = sanitize_text_field( $_POST['cpt'] );
@@ -118,7 +129,8 @@ class AI_Search_Settings_Pages {
         $limit = min( max( $limit, 1 ), 1000 );
         $processed_titles = [];
 
-        $posts = get_posts([
+        // Build query args
+        $query_args = [
             'numberposts' => $limit,
             'post_type'   => $cpt,
             'post_status' => 'publish',
@@ -128,7 +140,23 @@ class AI_Search_Settings_Pages {
                     'compare' => 'NOT EXISTS'
                 ]
             ]
-        ]);
+        ];
+
+        // Add taxonomy filter if specified
+        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( $_POST['taxonomy'] ) : '';
+        $term_id = isset( $_POST['term'] ) ? intval( $_POST['term'] ) : 0;
+
+        if ( ! empty( $taxonomy ) && taxonomy_exists( $taxonomy ) && $term_id > 0 ) {
+            $query_args['tax_query'] = [
+                [
+                    'taxonomy' => $taxonomy,
+                    'field'    => 'term_id',
+                    'terms'    => $term_id,
+                ]
+            ];
+        }
+
+        $posts = get_posts( $query_args );
 
         $ai_search = AI_Search::get_instance();
         foreach ( $posts as $post ) {
@@ -277,15 +305,73 @@ class AI_Search_Settings_Pages {
      */
     private function clear_post_meta_embeddings() {
         global $wpdb;
-        
-        $result = $wpdb->query( 
-            $wpdb->prepare( 
+
+        $result = $wpdb->query(
+            $wpdb->prepare(
                 "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s",
                 '_ai_search_embedding'
             )
         );
 
         return $result;
+    }
+
+    /**
+     * Clear post meta embeddings filtered by post type and optionally taxonomy/term.
+     */
+    public function clear_embeddings_cache_filtered() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_clear_cache_filtered' );
+
+        if ( ! isset( $_POST['cpt'] ) ) {
+            wp_die( __( 'No post type selected', 'ai-search' ) );
+        }
+
+        $cpt = sanitize_text_field( $_POST['cpt'] );
+        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( $_POST['taxonomy'] ) : '';
+        $term_id = isset( $_POST['term'] ) ? intval( $_POST['term'] ) : 0;
+
+        // Build query args to get post IDs
+        $query_args = [
+            'numberposts' => -1,
+            'post_type'   => $cpt,
+            'post_status' => 'any',
+            'fields'      => 'ids',
+            'meta_query'  => [
+                [
+                    'key'     => '_ai_search_embedding',
+                    'compare' => 'EXISTS'
+                ]
+            ]
+        ];
+
+        // Add taxonomy filter if specified
+        if ( ! empty( $taxonomy ) && taxonomy_exists( $taxonomy ) && $term_id > 0 ) {
+            $query_args['tax_query'] = [
+                [
+                    'taxonomy' => $taxonomy,
+                    'field'    => 'term_id',
+                    'terms'    => $term_id,
+                ]
+            ];
+        }
+
+        $post_ids = get_posts( $query_args );
+        $cleared_count = 0;
+
+        if ( ! empty( $post_ids ) ) {
+            foreach ( $post_ids as $post_id ) {
+                if ( delete_post_meta( $post_id, '_ai_search_embedding' ) ) {
+                    $cleared_count++;
+                }
+            }
+        }
+
+        wp_redirect( admin_url( 'admin.php?page=ai-search&cache_cleared=post_meta_filtered_cleared&count=' . $cleared_count . '&tab=cache' ) );
+        exit;
     }
 
     /**

@@ -5,7 +5,7 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 // Get current settings
-$similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
+$similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
 $hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
 $hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 
@@ -20,7 +20,7 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
     echo '<div class="updated"><p>' . esc_html__( 'Search configuration saved successfully!', 'ai-search' ) . '</p></div>';
 
     // Reload settings
-    $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
+    $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
     $hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
     $hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 }
@@ -63,6 +63,7 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
             $balance = $hybrid_balance;
             include plugin_dir_path( __FILE__ ) . 'components/hybrid-balance-slider.php';
             ?>
+
         </div>
     </div>
 

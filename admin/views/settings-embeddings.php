@@ -16,28 +16,30 @@ if ( isset( $_GET['embeddings_generated'] ) ) {
         delete_transient( 'ai_search_processed_titles' );
     }
 }
-
-$post_types = get_post_types( [ 'public' => true ], 'objects' );
 ?>
 
 <h2><?php esc_html_e( 'Generate Embeddings for Selected CPT', 'ai-search' ); ?></h2>
-<p><?php esc_html_e( 'Select a custom post type and click the button to generate embeddings for posts that do not yet have them.', 'ai-search' ); ?></p>
+<p><?php esc_html_e( 'Select a custom post type and optionally filter by taxonomy/category to generate embeddings for posts that do not yet have them.', 'ai-search' ); ?></p>
+<p class="description" style="background: #fff8e1; border-left: 4px solid #ffb300; padding: 10px 12px; margin: 10px 0 20px;">
+    <strong><?php esc_html_e( 'Note:', 'ai-search' ); ?></strong>
+    <?php
+    printf(
+        /* translators: %s: link to Cache tab */
+        esc_html__( 'This only generates embeddings for posts that don\'t have them yet. To regenerate existing embeddings, first delete them in the %s tab.', 'ai-search' ),
+        '<a href="' . esc_url( admin_url( 'admin.php?page=ai-search&tab=cache' ) ) . '">' . esc_html__( 'Cache & Clean', 'ai-search' ) . '</a>'
+    );
+    ?>
+</p>
 
-<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_generate_embeddings' ) ); ?>">
-    <label for="cpt"><?php esc_html_e( 'Select Custom Post Type:', 'ai-search' ); ?></label><br>
-    <select name="cpt" id="cpt">
-        <?php foreach ( $post_types as $post_type ) : ?>
-            <option value="<?php echo esc_attr( $post_type->name ); ?>"><?php echo esc_html( $post_type->label ); ?></option>
-        <?php endforeach; ?>
-    </select><br><br>
-
-    <label for="limit"><?php esc_html_e( 'How many posts?', 'ai-search' ); ?></label><br>
-    <select name="limit" id="limit">
-        <?php foreach ( [50, 100, 200, 400, 600, 1000] as $count ) : ?>
-            <option value="<?php echo $count; ?>"><?php echo $count; ?></option>
-        <?php endforeach; ?>
-    </select>
-    <p><strong><?php esc_html_e( 'Note:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Selecting higher values (e.g., 400 or more) may cause timeouts or crash the server depending on your hosting limits. Use with caution.', 'ai-search' ); ?></p><br><br>
-
-    <input type="submit" class="button button-secondary" value="<?php esc_attr_e( 'Generate Embeddings', 'ai-search' ); ?>" />
+<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_generate_embeddings' ) ); ?>" id="ai-search-generate-form">
+    <?php wp_nonce_field( 'ai_search_generate_embeddings' ); ?>
+    <?php
+    $form_id = 'ai-search-generate';
+    $nonce_action = 'ai_search_generate_embeddings';
+    $button_text = __( 'Generate Embeddings', 'ai-search' );
+    $button_loading_text = __( 'Generating...', 'ai-search' );
+    $show_limit = true;
+    $button_class = 'button-primary';
+    include plugin_dir_path( __FILE__ ) . 'components/cpt-taxonomy-selector.php';
+    ?>
 </form>

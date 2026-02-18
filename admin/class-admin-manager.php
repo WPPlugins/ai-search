@@ -68,6 +68,7 @@ class AI_Search_Admin_Manager {
         // Admin post actions
         add_action( 'admin_post_ai_search_generate_embeddings', [ $this->settings_pages, 'generate_selected_embeddings' ] );
         add_action( 'admin_post_ai_search_clear_cache', [ $this->settings_pages, 'clear_embeddings_cache' ] );
+        add_action( 'admin_post_ai_search_clear_cache_filtered', [ $this->settings_pages, 'clear_embeddings_cache_filtered' ] );
         add_action( 'admin_post_ai_search_validate_token', [ $this->settings_pages, 'validate_service_token' ] );
         add_action( 'admin_post_ai_search_save_custom_fields', [ $this->settings_pages, 'save_custom_fields_settings' ] );
         add_action( 'admin_post_ai_search_save_woocommerce_fields', [ $this->settings_pages, 'save_woocommerce_fields_settings' ] );
@@ -76,6 +77,73 @@ class AI_Search_Admin_Manager {
 
         // AJAX actions
         add_action( 'wp_ajax_ai_search_validate_token', [ $this->settings_pages, 'validate_service_token' ] );
+        add_action( 'wp_ajax_ai_search_get_taxonomies', [ $this, 'ajax_get_taxonomies' ] );
+        add_action( 'wp_ajax_ai_search_get_terms', [ $this, 'ajax_get_terms' ] );
+    }
+
+    /**
+     * AJAX handler to get taxonomies for a post type.
+     */
+    public function ajax_get_taxonomies() {
+        check_ajax_referer( 'ai_search_ajax' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized' );
+        }
+
+        $post_type = isset( $_POST['post_type'] ) ? sanitize_text_field( $_POST['post_type'] ) : 'post';
+        $taxonomies = get_object_taxonomies( $post_type, 'objects' );
+
+        $result = [];
+        foreach ( $taxonomies as $taxonomy ) {
+            if ( $taxonomy->public && $taxonomy->show_ui ) {
+                $result[ $taxonomy->name ] = [
+                    'label' => $taxonomy->label,
+                    'name'  => $taxonomy->name,
+                ];
+            }
+        }
+
+        wp_send_json_success( $result );
+    }
+
+    /**
+     * AJAX handler to get terms for a taxonomy.
+     */
+    public function ajax_get_terms() {
+        check_ajax_referer( 'ai_search_ajax' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized' );
+        }
+
+        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( $_POST['taxonomy'] ) : '';
+
+        if ( empty( $taxonomy ) || ! taxonomy_exists( $taxonomy ) ) {
+            wp_send_json_error( 'Invalid taxonomy' );
+        }
+
+        $terms = get_terms( [
+            'taxonomy'   => $taxonomy,
+            'hide_empty' => false,
+            'number'     => 100,
+        ] );
+
+        if ( is_wp_error( $terms ) ) {
+            wp_send_json_error( $terms->get_error_message() );
+        }
+
+        $result = [];
+        foreach ( $terms as $term ) {
+            $result[] = [
+                'id'    => $term->term_id,
+                'name'  => $term->name,
+                'slug'  => $term->slug,
+                'count' => $term->count,
+            ];
+        }
+
+        wp_send_json_success( $result );
     }
     
     /**

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.20.0
+ * Version: 1.21.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.19.0' );
+define( 'AI_SEARCH_VERSION', '1.22.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.18.0';
+    const VERSION = '1.21.0';
 
     /**
      * OpenAI API Key.
@@ -89,11 +89,21 @@ class AI_Search {
     private $hybrid_balance;
 
     /**
+     * Maximum posts to process per search (for performance on large sites).
+     */
+    private $max_posts_to_process = 2000;
+
+    /**
+     * Batch size for processing posts (memory optimization).
+     */
+    private $batch_size = 100;
+
+    /**
      * Initialize the plugin.
      */
     private function __construct() {
         $this->api_key = get_option( 'ai_search_api_key', '' );
-        $this->similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.65 );
+        $this->similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
         $this->provider = get_option( 'ai_search_provider', 'ai_service' );
         $this->service_token = get_option( 'ai_search_service_token', '' );
         $this->service_client = new AI_Search_Service();
@@ -491,54 +501,30 @@ class AI_Search {
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );
         $search_query = strtolower( $search_query );
+
+        // Allow admins to temporarily override threshold for testing
+        $threshold = $this->similarity_threshold;
+        if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
+            $threshold = floatval( $_GET['ai_threshold'] );
+            $threshold = max( 0.1, min( 1.0, $threshold ) );
+        }
+
+        // Check cache first
+        $cache_key = 'ai_search_results_' . md5( $search_query . serialize( $post_type ) . $threshold );
+        $cached_results = get_transient( $cache_key );
+        if ( $cached_results !== false ) {
+            self::$similarity_scores = $cached_results['scores'];
+            return $cached_results['posts'];
+        }
+
         $query_embedding = $this->get_embedding( $search_query );
 
         if ( ! $query_embedding ) {
             return $posts;
         }
 
-        // Allow admins to temporarily override threshold for testing
-        $threshold = $this->similarity_threshold;
-        if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
-            $threshold = floatval( $_GET['ai_threshold'] );
-            $threshold = max( 0.1, min( 1.0, $threshold ) ); // Clamp between 0.5 and 1.0
-        }
-
-        $similarities = [];
-
-        $all_posts = get_posts([
-            'numberposts' => -1,
-            'post_type'   => $post_type,
-            'post_status' => 'publish',
-            'meta_key'    => '_ai_search_embedding',
-        ]);
-
-
-        foreach ( $all_posts as $post ) {
-
-            $embedding_json = get_post_meta( $post->ID, '_ai_search_embedding', true );
-            if ( empty( $embedding_json ) ) {
-                continue;
-            }
-
-            $embedding = json_decode( $embedding_json, true );
-            if ( ! empty( $embedding['embedding'] ) ) {
-                $embedding = $embedding['embedding'];
-            }
-            $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
-
-            // Calculate hybrid score if enabled
-            if ( $this->hybrid_enabled ) {
-                $keyword_score = $this->calculate_keyword_score( $post, $search_query );
-                $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
-            } else {
-                $final_score = $semantic_score;
-            }
-
-            if ( $final_score >= $threshold ) {
-                $similarities[ $post->ID ] = $final_score;
-            }
-        }
+        // Process posts in batches for better memory management
+        $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
 
         if ( empty( $similarities ) ) {
             // AI Search found no results, try enhanced fallback search
@@ -559,7 +545,96 @@ class AI_Search {
             'posts_per_page' => -1,
         ]);
 
+        // Cache results for 5 minutes
+        set_transient( $cache_key, [
+            'posts'  => $posts,
+            'scores' => $similarities,
+        ], 5 * MINUTE_IN_SECONDS );
+
         return $posts;
+    }
+
+    /**
+     * Process posts in batches to avoid memory issues on large sites.
+     *
+     * @param array        $query_embedding The search query embedding.
+     * @param string       $search_query    The search query string.
+     * @param string|array $post_type       Post types to search.
+     * @param float        $threshold       Similarity threshold.
+     * @return array Associative array of post IDs => similarity scores.
+     */
+    private function process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold ) {
+        global $wpdb;
+
+        $similarities = [];
+        $offset = 0;
+        $total_processed = 0;
+        $max_posts = $this->max_posts_to_process;
+        $batch_size = $this->batch_size;
+
+        // Get total count of posts with embeddings
+        $post_type_sql = is_array( $post_type )
+            ? "'" . implode( "','", array_map( 'esc_sql', $post_type ) ) . "'"
+            : "'" . esc_sql( $post_type ) . "'";
+
+        while ( $total_processed < $max_posts ) {
+            // Fetch batch of post IDs with embeddings
+            $batch_posts = $wpdb->get_results( $wpdb->prepare(
+                "SELECT p.ID, pm.meta_value as embedding_json
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                 WHERE p.post_type IN ({$post_type_sql})
+                 AND p.post_status = 'publish'
+                 AND pm.meta_key = '_ai_search_embedding'
+                 ORDER BY p.post_date DESC
+                 LIMIT %d OFFSET %d",
+                $batch_size,
+                $offset
+            ) );
+
+            if ( empty( $batch_posts ) ) {
+                break; // No more posts to process
+            }
+
+            foreach ( $batch_posts as $row ) {
+                $embedding = json_decode( $row->embedding_json, true );
+                if ( ! empty( $embedding['embedding'] ) ) {
+                    $embedding = $embedding['embedding'];
+                }
+
+                if ( empty( $embedding ) || ! is_array( $embedding ) ) {
+                    continue;
+                }
+
+                $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
+
+                // Calculate hybrid score if enabled
+                if ( $this->hybrid_enabled ) {
+                    $post = get_post( $row->ID );
+                    if ( $post ) {
+                        $keyword_score = $this->calculate_keyword_score( $post, $search_query );
+                        $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
+                    } else {
+                        $final_score = $semantic_score;
+                    }
+                } else {
+                    $final_score = $semantic_score;
+                }
+
+                if ( $final_score >= $threshold ) {
+                    $similarities[ $row->ID ] = $final_score;
+                }
+
+                $total_processed++;
+            }
+
+            $offset += $batch_size;
+
+            // Free memory
+            unset( $batch_posts );
+        }
+
+        return $similarities;
     }
 
     /**
@@ -1404,7 +1479,7 @@ class AI_Search {
             wp_send_json_error( [ 'message' => 'Unauthorized' ] );
         }
 
-        $threshold = isset( $_POST['threshold'] ) ? floatval( $_POST['threshold'] ) : 0.65;
+        $threshold = isset( $_POST['threshold'] ) ? floatval( $_POST['threshold'] ) : 0.30;
         $threshold = max( 0.1, min( 1.0, $threshold ) );
 
         update_option( 'ai_search_similarity_threshold', $threshold );
@@ -1423,7 +1498,7 @@ register_activation_hook( __FILE__, 'ai_search_activate_plugin' );
 function ai_search_activate_plugin() {
     // Set default settings
     add_option( 'ai_search_provider', 'ai_service' );
-    add_option( 'ai_search_similarity_threshold', 0.65 );
+    add_option( 'ai_search_similarity_threshold', 0.30 );
 
     // Set flag to show setup wizard
     update_option( 'ai_search_show_setup_wizard', true );
