@@ -59,6 +59,7 @@ class AI_Search_Admin_Manager {
     private function register_hooks() {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
+        add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
@@ -74,6 +75,7 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_post_ai_search_save_woocommerce_fields', [ $this->settings_pages, 'save_woocommerce_fields_settings' ] );
         add_action( 'admin_post_ai_search_refresh_quota', [ $this->settings_pages, 'refresh_quota_data' ] );
         add_action( 'admin_post_ai_search_complete_setup', [ $this->setup_wizard, 'complete_setup' ] );
+        add_action( 'admin_post_ai_search_reconnect_service', [ $this, 'reconnect_service' ] );
 
         // AJAX actions
         add_action( 'wp_ajax_ai_search_validate_token', [ $this->settings_pages, 'validate_service_token' ] );
@@ -284,5 +286,115 @@ class AI_Search_Admin_Manager {
         }
 
         return $submenu_file;
+    }
+
+    /**
+     * Show admin notice when domain doesn't match registered origin.
+     */
+    public function show_domain_mismatch_notice() {
+        // Only show to admins
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        // Only check if using AI Search Service (not OpenAI)
+        $provider = get_option( 'ai_search_provider', 'ai_service' );
+        if ( $provider !== 'ai_service' ) {
+            return;
+        }
+
+        // Check if token exists
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return;
+        }
+
+        // Check if reconnection was successful
+        if ( isset( $_GET['ai_search_reconnected'] ) && $_GET['ai_search_reconnected'] === 'success' ) {
+            ?>
+            <div class="notice notice-success is-dismissible">
+                <p>
+                    <strong><?php esc_html_e( 'AI Search', 'ai-search' ); ?>:</strong>
+                    <?php esc_html_e( 'Successfully reconnected to AI Search Service with the new domain.', 'ai-search' ); ?>
+                </p>
+            </div>
+            <?php
+            return;
+        }
+
+        if ( isset( $_GET['ai_search_reconnected'] ) && $_GET['ai_search_reconnected'] === 'error' ) {
+            ?>
+            <div class="notice notice-error is-dismissible">
+                <p>
+                    <strong><?php esc_html_e( 'AI Search', 'ai-search' ); ?>:</strong>
+                    <?php esc_html_e( 'Failed to reconnect to AI Search Service. Please try again or contact support.', 'ai-search' ); ?>
+                </p>
+            </div>
+            <?php
+            return;
+        }
+
+        $service = new AI_Search_Service();
+        if ( $service->check_origin_match() ) {
+            return;
+        }
+
+        $registered_origin = $service->get_registered_origin();
+        $current_origin = get_site_url();
+        $reconnect_url = wp_nonce_url(
+            admin_url( 'admin-post.php?action=ai_search_reconnect_service' ),
+            'ai_search_reconnect_service'
+        );
+        ?>
+        <div class="notice notice-warning">
+            <p>
+                <strong><?php esc_html_e( 'AI Search - Domain Mismatch Detected', 'ai-search' ); ?></strong>
+            </p>
+            <p>
+                <?php
+                printf(
+                    /* translators: 1: registered domain, 2: current domain */
+                    esc_html__( 'Your AI Search Service token was registered for %1$s but your site is now running on %2$s. This may cause the search to fail.', 'ai-search' ),
+                    '<code>' . esc_html( $registered_origin ) . '</code>',
+                    '<code>' . esc_html( $current_origin ) . '</code>'
+                );
+                ?>
+            </p>
+            <p>
+                <a href="<?php echo esc_url( $reconnect_url ); ?>" class="button button-primary">
+                    <?php esc_html_e( 'Reconnect with Current Domain', 'ai-search' ); ?>
+                </a>
+                <span class="description" style="margin-left: 10px;">
+                    <?php esc_html_e( 'This will register a new token for the current domain.', 'ai-search' ); ?>
+                </span>
+            </p>
+        </div>
+        <?php
+    }
+
+    /**
+     * Handle service reconnection.
+     */
+    public function reconnect_service() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_reconnect_service' );
+
+        // Clear old token and origin
+        delete_option( 'ai_search_service_token' );
+        delete_option( 'ai_search_registered_origin' );
+
+        // Register new token
+        $service = new AI_Search_Service();
+        $new_token = $service->register_origin();
+
+        if ( $new_token ) {
+            wp_redirect( admin_url( 'admin.php?page=ai-search&ai_search_reconnected=success' ) );
+        } else {
+            wp_redirect( admin_url( 'admin.php?page=ai-search&ai_search_reconnected=error' ) );
+        }
+        exit;
     }
 }

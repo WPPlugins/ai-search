@@ -32,10 +32,53 @@ class AI_Search_Service {
 
         if ( isset( $body['api_token'] ) ) {
             update_option( 'ai_search_service_token', sanitize_text_field( $body['api_token'] ) );
+            // Store the registered origin for mismatch detection
+            update_option( 'ai_search_registered_origin', get_site_url() );
             return $body['api_token'];
         }
 
         return false;
+    }
+
+    /**
+     * Check if the current site URL matches the registered origin.
+     *
+     * @return bool True if origins match or no token exists, false if mismatch
+     */
+    public function check_origin_match() {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return true; // No token, no mismatch
+        }
+
+        $registered_origin = get_option( 'ai_search_registered_origin', '' );
+        if ( empty( $registered_origin ) ) {
+            // Legacy: token exists but no stored origin, validate via API
+            $validation = $this->validate_token();
+            if ( $validation && isset( $validation['origin'] ) ) {
+                update_option( 'ai_search_registered_origin', $validation['origin'] );
+                $registered_origin = $validation['origin'];
+            } else {
+                return true; // Can't determine, assume OK
+            }
+        }
+
+        $current_origin = get_site_url();
+
+        // Normalize URLs for comparison (remove trailing slashes, compare hosts)
+        $registered_host = wp_parse_url( $registered_origin, PHP_URL_HOST );
+        $current_host = wp_parse_url( $current_origin, PHP_URL_HOST );
+
+        return $registered_host === $current_host;
+    }
+
+    /**
+     * Get the registered origin.
+     *
+     * @return string The registered origin URL
+     */
+    public function get_registered_origin() {
+        return get_option( 'ai_search_registered_origin', '' );
     }
 
     /**

@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: AI Search
+ * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.21.0
+ * Version: 1.22.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai

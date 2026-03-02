@@ -1,8 +1,8 @@
-=== AI Search ===
+=== AI Search - Intelligent Search for WooCommerce and WordPress ===
 Contributors: samuelsilvapt
 Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
 Tested up to: 6.8
-Stable tag: 1.21.0
+Stable tag: 1.22.0
 Requires PHP: 8.0
 License: GPLv2
 Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
@@ -121,6 +121,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.22.0 =
+- **Domain Mismatch Detection**: Admin warning when site domain differs from the registered AI Search Service domain
+- **One-Click Reconnect**: Button to easily reconnect and get a new token for the current domain
+- **Automatic Origin Tracking**: Plugin now stores the registered origin for future mismatch detection
+- **Improved Migration Support**: Better handling when moving sites between domains (staging to production, domain changes)
 
 = 1.21.0 =
 - **Reusable CPT/Taxonomy Selector Component**: New shared UI component for Post Type, Taxonomy, and Term selection
