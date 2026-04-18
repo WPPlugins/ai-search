@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.22.0
+ * Version: 1.23.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.22.0' );
+define( 'AI_SEARCH_VERSION', '1.23.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.21.0';
+    const VERSION = '1.23.0';
 
     /**
      * OpenAI API Key.
@@ -663,7 +663,10 @@ class AI_Search {
             return $x ** 2;
         }, $b ) ) );
 
-        if ( $magnitude_a === 0 || $magnitude_b === 0 ) {
+        // Loose comparison: sqrt() returns float 0.0, which is not === int 0.
+        // Strict comparison here would let a zero-magnitude vector through to
+        // the division below, causing a DivisionByZeroError on PHP 8+.
+        if ( $magnitude_a == 0 || $magnitude_b == 0 ) {
             return 0;
         }
 
@@ -1545,5 +1548,8 @@ function ai_search_activation_redirect() {
     exit;
 }
 
-// Initialize the plugin.
-AI_Search::get_instance();
+// Initialize the plugin (skipped during unit tests — the test bootstrap
+// wires up its own stubs and instantiates the class without side effects).
+if ( ! defined( 'AI_SEARCH_SKIP_BOOTSTRAP' ) ) {
+    AI_Search::get_instance();
+}

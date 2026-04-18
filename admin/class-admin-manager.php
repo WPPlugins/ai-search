@@ -60,6 +60,7 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
+        add_action( 'admin_notices', [ $this, 'show_woocommerce_welcome_notice' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
@@ -81,6 +82,8 @@ class AI_Search_Admin_Manager {
         add_action( 'wp_ajax_ai_search_validate_token', [ $this->settings_pages, 'validate_service_token' ] );
         add_action( 'wp_ajax_ai_search_get_taxonomies', [ $this, 'ajax_get_taxonomies' ] );
         add_action( 'wp_ajax_ai_search_get_terms', [ $this, 'ajax_get_terms' ] );
+        add_action( 'wp_ajax_ai_search_dismiss_woo_welcome', [ $this, 'ajax_dismiss_woo_welcome' ] );
+        add_action( 'wp_ajax_ai_search_wizard_generate_batch', [ $this->setup_wizard, 'ajax_generate_batch' ] );
     }
 
     /**
@@ -396,5 +399,67 @@ class AI_Search_Admin_Manager {
             wp_redirect( admin_url( 'admin.php?page=ai-search&ai_search_reconnected=error' ) );
         }
         exit;
+    }
+
+    /**
+     * Show a one-time welcome notice when WooCommerce is active.
+     */
+    public function show_woocommerce_welcome_notice() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            return;
+        }
+
+        if ( ! get_option( 'ai_search_setup_completed', false ) ) {
+            return;
+        }
+
+        if ( get_option( 'ai_search_woo_welcome_dismissed', false ) ) {
+            return;
+        }
+
+        $settings_url = admin_url( 'admin.php?page=ai-search&tab=woocommerce' );
+        $nonce        = wp_create_nonce( 'ai_search_dismiss_woo_welcome' );
+        ?>
+        <div class="notice notice-info is-dismissible ai-search-woo-welcome-notice" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+            <p>
+                <strong><?php esc_html_e( 'AI Search', 'ai-search' ); ?>:</strong>
+                <?php esc_html_e( 'WooCommerce detected. The plugin has been pre-configured with product-friendly defaults — short descriptions, categories, and attributes are already included in your store\'s search index.', 'ai-search' ); ?>
+            </p>
+            <p>
+                <a href="<?php echo esc_url( $settings_url ); ?>" class="button button-primary">
+                    <?php esc_html_e( 'Review product search settings', 'ai-search' ); ?>
+                </a>
+            </p>
+        </div>
+        <script>
+        (function($){
+            $(document).on('click', '.ai-search-woo-welcome-notice .notice-dismiss', function(){
+                var nonce = $('.ai-search-woo-welcome-notice').data('nonce');
+                $.post(ajaxurl, {
+                    action: 'ai_search_dismiss_woo_welcome',
+                    nonce: nonce
+                });
+            });
+        })(jQuery);
+        </script>
+        <?php
+    }
+
+    /**
+     * AJAX handler to permanently dismiss the WooCommerce welcome notice.
+     */
+    public function ajax_dismiss_woo_welcome() {
+        check_ajax_referer( 'ai_search_dismiss_woo_welcome', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized' );
+        }
+
+        update_option( 'ai_search_woo_welcome_dismissed', true );
+        wp_send_json_success();
     }
 }

@@ -1,48 +1,57 @@
-=== AI Search - Intelligent Search for WooCommerce and WordPress ===
+=== AI Search for WooCommerce - Intelligent Product Search ===
 Contributors: samuelsilvapt
-Tags: search, AI, semantic search, WooCommerce, ecommerce, product search, smart search, OpenAI
+Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 6.8
-Stable tag: 1.22.0
+Stable tag: 1.23.0
 Requires PHP: 8.0
 License: GPLv2
-Replaces the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores and eCommerce sites.
+AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
 ---
 
 == Description ==
 
-AI Search for WordPress enhances the search experience by replacing the default WordPress search with an AI-powered semantic search system. Perfect for WooCommerce stores, online shops, and any WordPress site that needs intelligent product search and content discovery.
+**AI Search for WooCommerce** makes your store's search actually work. When a shopper types "summer blue dress" they find your "light cotton navy sundress". When they search "headphones for running" they find your sweat-resistant wireless earbuds — even if the word "running" isn't anywhere in the product description.
+
+Default WooCommerce search matches keywords. AI Search matches *meaning*. It reads your entire product catalog — titles, descriptions, SKUs, categories, tags, and attributes — and converts each product into a vector that captures what it actually is. When a shopper searches, the plugin finds the closest matches by meaning, not by exact word overlap.
+
+The result: fewer empty search pages, more products surfaced for long-tail queries, and shoppers who find what they wanted on the first try.
+
+Also works with blog posts, pages, and any custom post type — so you can use the same intelligent search across your whole site.
 
 ### Key Features
 
-- **AI-Powered Semantic Search**: Understands user intent and context, not just keywords
-- **WooCommerce & eCommerce Ready**: Fully compatible with WooCommerce product search, including SKUs, categories, tags, and attributes
-- **Product Search Enhancement**: Search products by description, features, and related concepts
-- **Custom Post Type Support**: Works with any custom post type (products, portfolios, directories)
-- **No OpenAI Account Required**: Uses our free embedding service (up to 10,000 embeddings per site)
-- **Bring Your Own API Key**: Optionally use your own OpenAI API key for unlimited usage
-- **Smart Fallback System**: 4-tier fallback ensures users always get results
-- **Bulk Embedding Generation**: Process multiple posts/products at once
-- **Advanced Threshold Control**: Fine-tune search accuracy with precision controls
-- **ACF Compatible**: Index Advanced Custom Fields data for deeper search
-- **Caching System**: Fast results with intelligent local caching
-- **Quota Management**: Real-time monitoring of AI service usage and limits (v1.14.0+)
+- **WooCommerce Product Search**: Full product catalog indexing — titles, short and long descriptions, SKUs, categories, tags, and product attributes (size, color, material, etc.). Pre-configured defaults so you can go live in minutes.
+- **Understands Shoppers, Not Just Keywords**: Semantic search means "cozy winter sweater" matches your "merino wool pullover". Long-tail and descriptive queries stop returning empty pages.
+- **Cross-Lingual & Multilingual**: Works with 100+ languages — Portuguese, Spanish, French, German, Greek, Arabic, Chinese, Japanese, and more. International stores get consistent search quality across every language, and an English query can still match content in other languages.
+- **SKU & Attribute Matching**: Customers can search by SKU fragments, attribute values, or technical specs and still find the right product.
+- **Smart Fallback System**: 4-tier fallback ensures shoppers never hit a zero-result page — if AI search finds nothing, standard WordPress search takes over automatically.
+- **No OpenAI Account Required**: Uses our free embedding service (up to 10,000 embeddings per site). Works out of the box for most stores.
+- **Bring Your Own API Key**: Optionally use your own OpenAI API key for unlimited indexing.
+- **Bulk Embedding Generation**: Index your entire existing catalog in one click, filtered by post type or category.
+- **Quota Management**: Real-time monitoring of AI service usage and limits (v1.14.0+).
+- **Works Beyond Products Too**: Same intelligent search for blog posts, pages, and any public custom post type.
+- **ACF Compatible**: Index Advanced Custom Fields data for deeper product metadata search.
+- **Tunable Similarity Threshold**: Fine-tune how strict or broad search results are, per store.
+- **Intelligent Caching**: Fast results with automatic local caching.
 
 ### Perfect For
 
-- WooCommerce stores with large product catalogs
-- Online marketplaces and eCommerce sites
-- Membership sites with extensive content
-- Directory and listing websites
-- Knowledge bases and documentation sites
-- Any WordPress site needing better search
+- **WooCommerce stores** with large or varied product catalogs
+- **Fashion & apparel** stores where shoppers describe products in their own words ("something flowy for summer")
+- **Electronics & home goods** stores with complex technical specs and model numbers
+- **Books, media, and marketplaces** with thousands of titles
+- **International stores** selling in multiple languages
+- Membership sites, knowledge bases, and directories — any content-heavy WordPress site
 
 ### How It Works
 
-1. Plugin generates embeddings for your content using OpenAI's text-embedding-3-small model
-2. User searches are converted to embeddings
-3. AI matches search queries with content using semantic similarity
-4. Results are ranked by relevance, not just keyword matching
-5. Users find what they're looking for, even with different wording
+1. Each product in your WooCommerce catalog is converted into a numeric "meaning fingerprint" (called an embedding) that captures its title, description, SKU, categories, tags, and attributes.
+2. When a shopper types a search query, their query gets its own fingerprint in the same way.
+3. The plugin compares the query's fingerprint against every product's fingerprint and returns the closest matches by meaning — not just by word overlap.
+4. Results are ranked by relevance, so the products shoppers actually want appear first.
+5. If no semantic matches pass the threshold, a 4-tier fallback kicks in so shoppers never hit an empty results page.
+
+Embeddings are generated automatically when you publish or update products — no manual work after setup.
 
 ### Learn More
 
@@ -53,30 +62,37 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 
 == Installation ==
 
-1. Install and Activate the plugin through the 'Plugins' menu in WordPress.
-2. Go to **Settings > AI Search** and configure what you need.
-3. Run **Bulk Embedding Generation** via admin panel (the current posts have to be regenerated).
+1. Install and activate the plugin through the 'Plugins' menu in WordPress.
+2. The setup wizard launches automatically. If you have WooCommerce active, it will detect your store and pre-select the most useful product fields (short description, categories, attributes, SKU).
+3. Run **Bulk Embedding Generation** from **AI Search > Generate Embeddings** to index your existing product catalog (or posts/pages).
+4. That's it — new and updated products get indexed automatically from this point on.
 
 
 ## Usage
 
-- Simply use the default WordPress search, and AI Search will enhance it.
-- Manage your OpenAI API key and plugin settings via the **Settings > AI Search** menu.
+- Your existing WooCommerce search form (and the default WordPress search) are automatically upgraded — no theme or template changes required.
+- Manage settings, switch providers, and monitor quota via the **AI Search** menu in your WordPress admin.
 
 
 == Frequently Asked Questions ==
 
-### What is required to use AI Search for WordPress?
-If you want to use the service we provide: nothing. If you want to use your own Open AI key, you'll need that.
-
-### How does this plugin work?
-The plugin uses OpenAI’s `text-embedding-3-small` model to generate embeddings for your content. When users search, it matches the query embedding with post embeddings in the database for more relevant results.
-
-### What happens if the OpenAI API fails?
-The plugin handles API errors by logging them and reverting to the default search query.
-
 ### Does this work with WooCommerce products?
-Yes! AI Search has full WooCommerce integration. You can index product descriptions, SKUs, categories, tags, and attributes for intelligent product search.
+Yes — WooCommerce is the primary use case. The plugin indexes product titles, short and long descriptions, SKUs, categories, tags, and product attributes. When you activate the plugin on a store with WooCommerce, the setup wizard automatically prioritizes products and pre-selects the most useful product fields.
+
+### Can shoppers search by SKU?
+Yes. SKUs are included in the product's embedding, so a shopper can type a full or partial SKU and still find the product — even when combined with natural language ("black shoes SKU-2024").
+
+### Does it work with WooCommerce product attributes?
+Yes. Attributes like size, color, material, and any custom attributes you configure are indexed as part of the product's searchable content. Shoppers can search by attribute values ("large cotton") and the plugin will match products with those attributes.
+
+### Does it index product variations?
+The plugin indexes the parent product (including its attributes and description). Individual variation-level descriptions aren't separately indexed, but since attributes like size and color are included in the parent's embedding, searches for variation-specific terms still surface the right product.
+
+### What is required to use AI Search?
+Nothing if you use our free AI Search Service (up to 10,000 embeddings per site). If you want unlimited indexing, you can use your own OpenAI API key.
+
+### What happens if the embedding API fails?
+The plugin logs the error and falls back to WordPress default search automatically, so shoppers never hit a broken search page.
 
 ### When are embeddings generated?
 Embeddings are automatically generated when you publish a post, page, or custom post type. You can also regenerate them manually from the post editor or bulk generate them from the settings page.
@@ -94,7 +110,7 @@ Yes! AI Search works with any public custom post type. You can select which post
 Yes! You can configure custom post meta fields to be included in the search index. This is perfect for ACF fields, custom taxonomies, and other metadata.
 
 ### What is the similarity threshold?
-The similarity threshold (0.5-1.0) determines how closely search results must match the query. Higher values (0.7-0.8) give more precise results, while lower values (0.5-0.6) return broader matches.
+The similarity threshold (0.1-1.0, displayed as 10%-100%) determines how closely search results must match the query. Higher values (70%-80%) give more precise results; lower values (30%-50%) return broader matches. The default is 30%, which is a good starting point for most stores — adjust down if shoppers see too few results, adjust up if results feel loosely related.
 
 ### What happens if AI Search finds no results?
 AI Search has a smart 4-tier fallback system that ensures users always get results, falling back to WordPress default search if needed.
@@ -121,6 +137,13 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.23.0 =
+- **WooCommerce-First Experience**: Repositioned for WooCommerce stores with tailored onboarding, product-priority defaults in the setup wizard, and a "store detected" welcome banner
+- **Multilingual Search Documented**: Confirmed and documented support for 100+ languages including Greek, Arabic, Chinese, Japanese, and all European languages (semantic search path)
+- **Bug Fix — PHP 8 DivisionByZeroError**: Fixed a crash in cosine similarity when a stored embedding had zero magnitude (sqrt returns float 0.0, strict `=== 0` comparison was bypassing the guard)
+- **Test Suite Added**: First-time PHPUnit-based test harness (unit + integration suites) covering similarity math and the external service client
+- **Documentation Fix**: Corrected similarity threshold range in FAQ (0.1-1.0 since v1.18.0, previously documented as 0.5-1.0)
 
 = 1.22.0 =
 - **Domain Mismatch Detection**: Admin warning when site domain differs from the registered AI Search Service domain

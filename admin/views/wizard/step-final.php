@@ -41,17 +41,8 @@ $woocommerce_fields = isset( $_POST['woocommerce_fields'] ) ? $_POST['woocommerc
             ?>
         </div>
 
-
-        <div style="margin: 20px 0;">
-            <label>
-                <input type="checkbox" name="generate_initial_embeddings" value="1"> 
-                <strong>Generate embeddings for existing content</strong>
-            </label>
-            <p><em>This will generate embeddings for up to 50 of your most recent posts. You can generate more later.</em></p>
-        </div>
-
         <div class="ai-search-wizard-buttons">
-            <a href="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=3' ); ?>" class="button">← Back</a>
+            <a href="<?php echo admin_url( 'admin.php?page=ai-search&setup=wizard&step=4' ); ?>" class="button">← Back</a>
             <input type="submit" class="button button-primary button-hero" value="Complete Setup">
             <style>.button-hero:before { content: url("<?php echo AI_SEARCH_URL; ?>assets/icon.svg"); display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; }</style>
         </div>

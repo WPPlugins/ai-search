@@ -8,6 +8,7 @@
  * @param string $button_loading_text Text shown while loading
  * @param bool $show_limit Whether to show the limit dropdown (default: false)
  * @param string $button_class Additional CSS classes for the button (default: 'button-primary')
+ * @param string $default_cpt Optional. Post-type slug to pre-select. When omitted, falls back to `product` if WooCommerce is active, otherwise to the first public post type.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -22,6 +23,16 @@ $show_limit = isset( $show_limit ) ? $show_limit : false;
 $button_class = isset( $button_class ) ? $button_class : 'button-primary';
 
 $post_types = get_post_types( [ 'public' => true ], 'objects' );
+
+// Default to `product` when WooCommerce is active and the caller didn't specify.
+// Stores shouldn't have to pick "Product" from the dropdown every time.
+if ( ! isset( $default_cpt ) || $default_cpt === '' ) {
+    if ( class_exists( 'WooCommerce' ) && isset( $post_types['product'] ) ) {
+        $default_cpt = 'product';
+    } else {
+        $default_cpt = '';
+    }
+}
 ?>
 
 <table class="form-table">
@@ -32,7 +43,7 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
         <td>
             <select name="cpt" id="<?php echo esc_attr( $form_id ); ?>-cpt" class="ai-search-cpt-select">
                 <?php foreach ( $post_types as $post_type ) : ?>
-                    <option value="<?php echo esc_attr( $post_type->name ); ?>"><?php echo esc_html( $post_type->label ); ?></option>
+                    <option value="<?php echo esc_attr( $post_type->name ); ?>" <?php selected( $default_cpt, $post_type->name ); ?>><?php echo esc_html( $post_type->label ); ?></option>
                 <?php endforeach; ?>
             </select>
         </td>

@@ -89,17 +89,23 @@ class AI_Search_Setup_Wizard {
             return;
         }
 
-        $step = isset( $_GET['step'] ) ? intval( $_GET['step'] ) : 1;
-        
-        echo '<div class="wrap ai-search-setup-wizard">';
-        echo '<h1>AI Search Setup Wizard</h1>';
-        
+        $step   = isset( $_GET['step'] ) ? intval( $_GET['step'] ) : 1;
+        $is_woo = class_exists( 'WooCommerce' );
+
+        echo '<div class="wrap ai-search-setup-wizard' . ( $is_woo ? ' ai-search-wizard-woo' : '' ) . '">';
+        echo '<h1>' . esc_html__( 'AI Search Setup Wizard', 'ai-search' );
+        if ( $is_woo ) {
+            echo ' <span class="ai-search-woo-badge">' . esc_html__( 'WooCommerce mode', 'ai-search' ) . '</span>';
+        }
+        echo '</h1>';
+
         // Progress indicator
+        $total_steps = 5;
         echo '<div class="ai-search-progress">';
         echo '<div class="ai-search-progress-bar">';
-        echo '<div class="ai-search-progress-fill" style="width: ' . ( ( $step / 4 ) * 100 ) . '%"></div>';
+        echo '<div class="ai-search-progress-fill" style="width: ' . ( ( $step / $total_steps ) * 100 ) . '%"></div>';
         echo '</div>';
-        echo '<p>Step ' . $step . ' of 4</p>';
+        echo '<p>' . sprintf( esc_html__( 'Step %1$d of %2$d', 'ai-search' ), $step, $total_steps ) . '</p>';
         echo '</div>';
 
         if ( $step === 1 ) {
@@ -109,6 +115,8 @@ class AI_Search_Setup_Wizard {
         } elseif ( $step === 3 ) {
             include plugin_dir_path( __FILE__ ) . 'views/wizard/step-custom-fields.php';
         } elseif ( $step === 4 ) {
+            include plugin_dir_path( __FILE__ ) . 'views/wizard/step-generate.php';
+        } elseif ( $step === 5 ) {
             include plugin_dir_path( __FILE__ ) . 'views/wizard/step-final.php';
         }
 
@@ -164,10 +172,7 @@ class AI_Search_Setup_Wizard {
             update_option( 'ai_search_woocommerce_fields', $wc_fields );
         }
 
-        // Generate initial embeddings if requested
-        if ( isset( $_POST['generate_initial_embeddings'] ) ) {
-            $this->generate_initial_embeddings();
-        }
+        // (Embedding generation is now its own wizard step — class-setup-wizard::ajax_generate_batch.)
 
         // Mark setup as complete
         delete_option( 'ai_search_show_setup_wizard' );
@@ -180,25 +185,100 @@ class AI_Search_Setup_Wizard {
     }
     
     /**
-     * Generate initial embeddings during setup
+     * AJAX: process a single batch of embeddings for the wizard Generate step.
+     *
+     * The wizard UI calls this repeatedly with an incrementing offset until it
+     * gets `done: true` (nothing more to index) or `quota_hit: true` (service
+     * refused an embedding mid-batch). Each call processes up to BATCH_SIZE
+     * posts so we never blow the PHP execution limit.
+     *
+     * Response shape:
+     *   { success: true, data: {
+     *       processed: int,          // how many this batch actually indexed
+     *       offset:    int,          // next offset the caller should request
+     *       done:      bool,         // true when no unprocessed posts remain
+     *       quota_hit: bool          // true if generate_embedding returned nothing
+     *   }}
      */
-    private function generate_initial_embeddings() {
-        $posts = get_posts([
-            'numberposts' => 50,
+    public function ajax_generate_batch() {
+        check_ajax_referer( 'ai_search_wizard_generate', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Unauthorized', 'ai-search' ) ], 403 );
+        }
+
+        $batch_size = 20;
+        $cpt        = isset( $_POST['cpt'] ) ? sanitize_text_field( $_POST['cpt'] ) : '';
+        $limit      = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 100;
+        $offset     = isset( $_POST['offset'] ) ? intval( $_POST['offset'] ) : 0;
+
+        if ( empty( $cpt ) || ! post_type_exists( $cpt ) ) {
+            wp_send_json_error( [ 'message' => __( 'Invalid post type.', 'ai-search' ) ] );
+        }
+
+        // Cap this batch so we never overshoot the user's chosen limit.
+        $remaining_vs_limit = max( 0, $limit - $offset );
+        $this_batch         = min( $batch_size, $remaining_vs_limit );
+
+        if ( $this_batch <= 0 ) {
+            wp_send_json_success( [
+                'processed' => 0,
+                'offset'    => $offset,
+                'done'      => true,
+                'quota_hit' => false,
+            ] );
+        }
+
+        $posts = get_posts( [
+            'numberposts' => $this_batch,
+            'post_type'   => $cpt,
             'post_status' => 'publish',
+            // We always fetch unprocessed posts starting from the beginning of
+            // the queue — as posts get processed they drop out of the NOT EXISTS
+            // filter, so the next call naturally picks up new ones. Offset is
+            // only used by the caller for progress math, not DB pagination.
             'meta_query'  => [
                 [
                     'key'     => '_ai_search_embedding',
-                    'compare' => 'NOT EXISTS'
-                ]
-            ]
-        ]);
+                    'compare' => 'NOT EXISTS',
+                ],
+            ],
+        ] );
 
-        // Get AI_Search instance to use generate_embedding method
+        if ( empty( $posts ) ) {
+            wp_send_json_success( [
+                'processed' => 0,
+                'offset'    => $offset,
+                'done'      => true,
+                'quota_hit' => false,
+            ] );
+        }
+
         $ai_search = AI_Search::get_instance();
+        $processed = 0;
+        $quota_hit = false;
+
         foreach ( $posts as $post ) {
             $ai_search->generate_embedding( $post->ID );
+
+            // generate_embedding is a setter — to detect quota exhaustion we
+            // check whether the post now has the embedding meta. No meta means
+            // the service call returned false (which is what the AI Service
+            // client does on quota-exceeded, non-200s, and network errors).
+            $saved = get_post_meta( $post->ID, '_ai_search_embedding', true );
+            if ( empty( $saved ) ) {
+                $quota_hit = true;
+                break;
+            }
+            $processed++;
         }
+
+        wp_send_json_success( [
+            'processed' => $processed,
+            'offset'    => $offset + $processed,
+            'done'      => ! $quota_hit && ( $offset + $processed >= $limit ),
+            'quota_hit' => $quota_hit,
+        ] );
     }
     
     /**
@@ -218,6 +298,12 @@ class AI_Search_Setup_Wizard {
             .ai-search-provider-option { padding: 20px; margin: 15px 0; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; transition: all 0.3s; }
             .ai-search-provider-option:hover, .ai-search-provider-option.selected { border-color: #2271b1; background: #f8f9fa; }
             .ai-search-provider-option input[type="radio"] { margin-right: 10px; }
+            .ai-search-woo-badge { display: inline-block; margin-left: 10px; padding: 4px 10px; background: #96588a; color: #fff; font-size: 12px; font-weight: 600; border-radius: 12px; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.5px; }
+            /* Woo-mode accent: purple everywhere the blue accent normally appears. */
+            .ai-search-wizard-woo .ai-search-progress-fill { background: #96588a; }
+            .ai-search-wizard-woo .button-primary { background: #96588a; border-color: #7b4872; }
+            .ai-search-wizard-woo .button-primary:hover, .ai-search-wizard-woo .button-primary:focus { background: #7b4872; border-color: #604159; }
+            .ai-search-wizard-woo .ai-search-provider-option:hover, .ai-search-wizard-woo .ai-search-provider-option.selected { border-color: #96588a; background: #faf5f9; }
         </style>';
     }
     
