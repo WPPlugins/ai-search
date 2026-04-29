@@ -82,6 +82,52 @@ class AI_Search_Service {
     }
 
     /**
+     * Recover a fresh API token for the current site origin.
+     *
+     * Used when the service reports the existing token is missing from its
+     * database (e.g. a DB reset on the service side). The service rotates
+     * the token in place keeping all quotas intact, so we just swap it
+     * locally and bust the validation/quota caches that were keyed off the
+     * old token.
+     *
+     * @return bool True on success, false otherwise.
+     */
+    public function recover_token() {
+        $response = wp_remote_post( $this->service_url . 'clients/recover-token', [
+            'headers' => [
+                'Origin' => get_site_url(),
+            ],
+            'timeout' => 20,
+        ]);
+
+        if ( is_wp_error( $response ) ) {
+            error_log( 'AI Search: recover_token failed - ' . $response->get_error_message() );
+            return false;
+        }
+
+        $status_code = wp_remote_retrieve_response_code( $response );
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( $status_code !== 200 || empty( $body['api_token'] ) ) {
+            $error = isset( $body['error'] ) ? $body['error'] : 'unknown error';
+            error_log( 'AI Search: recover_token returned ' . $status_code . ' - ' . $error );
+            return false;
+        }
+
+        update_option( 'ai_search_service_token', sanitize_text_field( $body['api_token'] ) );
+        update_option( 'ai_search_registered_origin', get_site_url() );
+
+        // Old caches were keyed off the previous (now-invalid) token; clear
+        // them so the next "Check connection" round-trip is fresh.
+        delete_transient( 'ai_search_validation_data' );
+        delete_transient( 'ai_search_validation_error' );
+        delete_transient( 'ai_search_quota_data' );
+        delete_transient( 'ai_search_quota_api_error' );
+
+        return true;
+    }
+
+    /**
      * Get embedding from AI Search Service with local transient cache.
      *
      * @param string $content

@@ -227,6 +227,43 @@ class AI_Search_Settings_Pages {
     }
 
     /**
+     * Handle the "Reconnect with new token" admin action.
+     *
+     * Triggered from the General settings tab when a connection check
+     * surfaced an "Invalid token" error. Calls the service's recover-token
+     * endpoint, then immediately re-validates so the user sees the same
+     * green "Connection successful" notice they'd get from a manual check.
+     */
+    public function recover_service_token() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_recover_token' );
+
+        $recovered = $this->service_client->recover_token();
+        if ( ! $recovered ) {
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_recovery=failed&tab=general' ) );
+            exit;
+        }
+
+        // Re-validate with the freshly issued token so the success notice
+        // shows live quota numbers from the service, not just a generic
+        // "token rotated" message.
+        $validation_result = $this->service_client->validate_token();
+        if ( is_array( $validation_result ) && ! empty( $validation_result['valid'] ) ) {
+            set_transient( 'ai_search_validation_data', $validation_result, 300 );
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_recovery=success&token_validation=success&tab=general' ) );
+        } else {
+            // Token rotation worked but the follow-up validate didn't —
+            // probably a transient network issue. Still report success on the
+            // recovery itself; the user can click "Check Connection" again.
+            wp_redirect( admin_url( 'admin.php?page=ai-search&token_recovery=success&tab=general' ) );
+        }
+        exit;
+    }
+
+    /**
      * Save custom fields settings.
      */
     public function save_custom_fields_settings() {

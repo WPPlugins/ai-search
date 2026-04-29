@@ -11,6 +11,19 @@ $service_token = get_option( 'ai_search_service_token', '' );
 $badge_public = get_option( 'ai_search_badge_public', false );
 $openai_model = get_option( 'ai_search_openai_model', 'text-embedding-3-small' );
 
+// Handle token recovery messages. Render before the validation notice so
+// when both query params are present (success path triggers an automatic
+// re-validation) the recovery banner sits above the live "Connection
+// successful" details.
+if ( isset( $_GET['token_recovery'] ) ) {
+    $recovery_status = sanitize_text_field( $_GET['token_recovery'] );
+    if ( $recovery_status === 'success' ) {
+        echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Token recovered!', 'ai-search' ) . '</strong> ' . esc_html__( 'A fresh API token was issued for this site. Your existing usage limits and quotas were preserved.', 'ai-search' ) . '</p></div>';
+    } elseif ( $recovery_status === 'failed' ) {
+        echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Token recovery failed.', 'ai-search' ) . '</strong> ' . esc_html__( 'Could not issue a new token. Please try again in a few minutes or contact support.', 'ai-search' ) . '</p></div>';
+    }
+}
+
 // Handle connection check messages
 if ( isset( $_GET['token_validation'] ) ) {
     $validation_status = sanitize_text_field( $_GET['token_validation'] );
@@ -35,6 +48,21 @@ if ( isset( $_GET['token_validation'] ) ) {
         if ( $error_data && isset( $error_data['details'] ) ) {
             echo '<p>' . esc_html( $error_data['details'] ) . '</p>';
         }
+
+        // The service returns error: "Invalid token" specifically when the
+        // token isn't found in its DB (vs. "Origin mismatch" which has its
+        // own dedicated reconnect flow). Offer one-click recovery only for
+        // that case so we don't show a misleading button for other errors.
+        $is_invalid_token = $error_data && isset( $error_data['error'] ) && $error_data['error'] === 'Invalid token';
+        if ( $is_invalid_token ) {
+            $recover_url = wp_nonce_url(
+                admin_url( 'admin-post.php?action=ai_search_recover_token' ),
+                'ai_search_recover_token'
+            );
+            echo '<p>' . esc_html__( 'Your token is no longer recognized by the service. You can reconnect by issuing a fresh token — your usage limits and quotas will be preserved.', 'ai-search' ) . '</p>';
+            echo '<p><a href="' . esc_url( $recover_url ) . '" class="button button-primary">' . esc_html__( 'Reconnect with new token', 'ai-search' ) . '</a></p>';
+        }
+
         echo '</div>';
         delete_transient( 'ai_search_validation_error' );
     } elseif ( $validation_status === 'error' ) {

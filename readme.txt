@@ -1,8 +1,8 @@
 === AI Search for WooCommerce - Intelligent Product Search ===
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
-Tested up to: 6.8
-Stable tag: 1.23.1
+Tested up to: 6.9
+Stable tag: 1.24.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -137,6 +137,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.24.0 =
+- **Token Recovery**: When the AI Search Service no longer recognises your site's token (e.g. after a service-side reset), the General settings tab now offers a one-click "Reconnect with new token" button. Quotas and usage limits are preserved — only the credential rotates. The follow-up connection check runs automatically so you see the live status immediately.
 
 = 1.23.1 =
 - **Bug Fix — Setup Wizard Final Step**: Fixed a "The link you followed has expired" error that blocked some users at the last step of the setup wizard on their first run. The CSRF nonce on the final-step form was failing verification in a subset of install scenarios; removed in favour of the capability check that was already in place.
