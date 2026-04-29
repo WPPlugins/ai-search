@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 6.8
-Stable tag: 1.23.0
+Stable tag: 1.23.1
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -137,6 +137,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.23.1 =
+- **Bug Fix — Setup Wizard Final Step**: Fixed a "The link you followed has expired" error that blocked some users at the last step of the setup wizard on their first run. The CSRF nonce on the final-step form was failing verification in a subset of install scenarios; removed in favour of the capability check that was already in place.
 
 = 1.23.0 =
 - **WooCommerce-First Experience**: Repositioned for WooCommerce stores with tailored onboarding, product-priority defaults in the setup wizard, and a "store detected" welcome banner

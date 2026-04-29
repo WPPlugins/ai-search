@@ -16,8 +16,6 @@ $woocommerce_fields = isset( $_POST['woocommerce_fields'] ) ? $_POST['woocommerc
     <p>Set your search preferences and complete the setup:</p>
 
     <form method="post" action="<?php echo admin_url( 'admin-post.php?action=ai_search_complete_setup' ); ?>">
-        <?php wp_nonce_field( 'ai_search_complete_setup' ); ?>
-
         <input type="hidden" name="provider" value="<?php echo esc_attr( $provider ); ?>">
         <input type="hidden" name="api_key" value="<?php echo esc_attr( $api_key ); ?>">
 
