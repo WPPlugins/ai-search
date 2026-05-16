@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.24.0
+ * Version: 1.25.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.24.0' );
+define( 'AI_SEARCH_VERSION', '1.25.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.23.1';
+    const VERSION = '1.25.0';
 
     /**
      * OpenAI API Key.
@@ -220,6 +220,23 @@ class AI_Search {
             return;
         }
 
+        /**
+         * Filter whether to generate an embedding for a given post.
+         *
+         * Return false to skip embedding generation — useful for excluding
+         * drafts in certain categories, posts tagged "noindex", or posts
+         * under a minimum word count.
+         *
+         * @since 1.25.0
+         *
+         * @param bool    $should_generate Whether to generate the embedding. Default true.
+         * @param int     $post_id         Post ID.
+         * @param WP_Post $post            Post object.
+         */
+        if ( ! apply_filters( 'ai_search_should_generate_embedding', true, $post_id, $post ) ) {
+            return;
+        }
+
         // Sanitize post title and content
         $post_title = sanitize_text_field( $post->post_title );
 
@@ -233,6 +250,22 @@ class AI_Search {
 
         // Combine context with content for embedding and convert to lowercase for case-insensitive search
         $content = $post_title . ' ' . $post_content . ' ' . $custom_fields_content;
+
+        /**
+         * Filter the text that will be sent to the AI provider for embedding.
+         *
+         * Useful for injecting taxonomy names, SEO keywords, stripping
+         * boilerplate, or normalizing terminology before the vector is
+         * computed.
+         *
+         * @since 1.25.0
+         *
+         * @param string  $content The combined embedding content (title + body + custom fields).
+         * @param int     $post_id Post ID.
+         * @param WP_Post $post    Post object.
+         */
+        $content = apply_filters( 'ai_search_embedding_content', $content, $post_id, $post );
+
         $content = strtolower( $content );
         $embedding = $this->get_embedding( $content );
 
@@ -502,12 +535,41 @@ class AI_Search {
         $search_query = sanitize_text_field( $search_query );
         $search_query = strtolower( $search_query );
 
+        /**
+         * Filter the search query before it is sent for embedding.
+         *
+         * Useful for synonym expansion ("tshirt" → "tshirt t-shirt tee"),
+         * spell correction, locale-specific normalization, or stopword
+         * removal.
+         *
+         * @since 1.25.0
+         *
+         * @param string   $search_query The sanitized, lowercased query.
+         * @param WP_Query $query        The current WP_Query object.
+         */
+        $search_query = apply_filters( 'ai_search_query_before_embedding', $search_query, $query );
+
         // Allow admins to temporarily override threshold for testing
         $threshold = $this->similarity_threshold;
         if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
             $threshold = floatval( $_GET['ai_threshold'] );
             $threshold = max( 0.1, min( 1.0, $threshold ) );
         }
+
+        /**
+         * Filter the similarity threshold for the current search.
+         *
+         * Useful for per-query or per-post-type overrides — e.g. a stricter
+         * threshold on product searches where precision matters, or looser
+         * on long-tail blog queries.
+         *
+         * @since 1.25.0
+         *
+         * @param float        $threshold    The threshold (0.1 – 1.0).
+         * @param string       $search_query The (possibly filtered) search query.
+         * @param string|array $post_type    The post type(s) being searched.
+         */
+        $threshold = apply_filters( 'ai_search_similarity_threshold', $threshold, $search_query, $post_type );
 
         // Check cache first
         $cache_key = 'ai_search_results_' . md5( $search_query . serialize( $post_type ) . $threshold );
@@ -544,6 +606,26 @@ class AI_Search {
             'orderby'        => 'post__in',
             'posts_per_page' => -1,
         ]);
+
+        /**
+         * Filter the final ordered search results before they are cached
+         * and returned to WordPress.
+         *
+         * Useful for boosting in-stock products, demoting old posts, hiding
+         * content the current user can't view, or injecting pinned results.
+         *
+         * Note: the filtered result is what gets cached for the 5-minute
+         * transient window. If you need per-user logic, branch inside the
+         * callback on `get_current_user_id()` so the cached value remains
+         * neutral.
+         *
+         * @since 1.25.0
+         *
+         * @param WP_Post[] $posts        The ordered result posts.
+         * @param string    $search_query The (possibly filtered) search query.
+         * @param array     $similarities Map of post ID => similarity score, sorted desc.
+         */
+        $posts = apply_filters( 'ai_search_results', $posts, $search_query, $similarities );
 
         // Cache results for 5 minutes
         set_transient( $cache_key, [

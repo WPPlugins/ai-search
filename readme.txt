@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 6.9
-Stable tag: 1.24.0
+Stable tag: 1.25.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -76,6 +76,17 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 
 == Frequently Asked Questions ==
 
+### Can developers customize behavior via PHP hooks?
+Yes. As of v1.25.0, AI Search exposes the following filters for developers:
+
+* `ai_search_embedding_content` — Modify the text sent to the AI provider when generating embeddings. Useful for injecting taxonomy names, stripping boilerplate, or normalizing terminology.
+* `ai_search_should_generate_embedding` — Return false to skip embedding generation for specific posts. Useful for excluding drafts in certain categories or low-content posts.
+* `ai_search_query_before_embedding` — Rewrite the user's search query before it's embedded. Useful for synonym expansion, spell correction, or locale-specific normalization.
+* `ai_search_similarity_threshold` — Override the similarity threshold per-query or per-post-type. Useful for stricter matching on products vs. looser on blog content.
+* `ai_search_results` — Re-rank or filter the final search results. Useful for boosting in-stock products, hiding restricted content, or injecting pinned results.
+
+Plus existing filters: `ai_search_searchable_post_types`, `ai_search_highlight_color`, `ai_search_highlight_text_color`. Code examples are included in the inline PHPDoc above each filter in the plugin source.
+
 ### Does this work with WooCommerce products?
 Yes — WooCommerce is the primary use case. The plugin indexes product titles, short and long descriptions, SKUs, categories, tags, and product attributes. When you activate the plugin on a store with WooCommerce, the setup wizard automatically prioritizes products and pre-selects the most useful product fields.
 
@@ -137,6 +148,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.25.0 =
+- **Developer Extensibility**: Five new PHP filter hooks for customizing search behavior without forking — `ai_search_embedding_content`, `ai_search_should_generate_embedding`, `ai_search_query_before_embedding`, `ai_search_similarity_threshold`, and `ai_search_results`. See the new "Developer Hooks" FAQ for details.
 
 = 1.24.0 =
 - **Token Recovery**: When the AI Search Service no longer recognises your site's token (e.g. after a service-side reset), the General settings tab now offers a one-click "Reconnect with new token" button. Quotas and usage limits are preserved — only the credential rotates. The follow-up connection check runs automatically so you see the live status immediately.
