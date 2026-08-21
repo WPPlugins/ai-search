@@ -300,20 +300,23 @@ class AI_Search_Post_Meta_Box {
 
         // Generate embedding
         $ai_search = AI_Search::get_instance();
-        $ai_search->generate_embedding( $post_id );
+        $result    = $ai_search->generate_embedding( $post_id );
 
-        // Check if embedding was created
-        $embedding = get_post_meta( $post_id, '_ai_search_embedding', true );
-
-        if ( ! empty( $embedding ) ) {
+        if ( ! is_wp_error( $result ) && ! empty( get_post_meta( $post_id, '_ai_search_embedding', true ) ) ) {
             wp_send_json_success( [
                 'message' => __( 'Embedding regenerated successfully!', 'ai-search' )
             ] );
-        } else {
-            wp_send_json_error( [
-                'message' => __( 'Failed to regenerate embedding. Please check your AI service connection.', 'ai-search' )
-            ] );
         }
+
+        $reason = is_wp_error( $result )
+            ? $result->get_error_message()
+            : __( 'The AI provider did not return an embedding.', 'ai-search' );
+
+        wp_send_json_error( [
+            'code'    => is_wp_error( $result ) ? $result->get_error_code() : 'provider_error',
+            /* translators: %s: reason the embedding could not be generated */
+            'message' => sprintf( __( 'Failed to regenerate embedding: %s', 'ai-search' ), $reason ),
+        ] );
     }
 
     /**

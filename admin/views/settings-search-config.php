@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
 $hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
 $hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
+$term_weight    = (int) get_option( 'ai_search_term_weight', 20 );
 
 // Handle form submission
 if ( isset( $_POST['similarity_threshold'] ) ) {
@@ -17,12 +18,17 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
     update_option( 'ai_search_hybrid_enabled', isset( $_POST['hybrid_search_enabled'] ) && $_POST['hybrid_search_enabled'] === '1' );
     update_option( 'ai_search_hybrid_balance', isset( $_POST['hybrid_balance'] ) ? intval( $_POST['hybrid_balance'] ) : 30 );
 
+    $new_term_weight = isset( $_POST['term_weight'] ) ? intval( $_POST['term_weight'] ) : 20;
+    $new_term_weight = max( 0, min( 50, $new_term_weight ) );
+    update_option( 'ai_search_term_weight', $new_term_weight );
+
     echo '<div class="updated"><p>' . esc_html__( 'Search configuration saved successfully!', 'ai-search' ) . '</p></div>';
 
     // Reload settings
     $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
     $hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
     $hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
+    $term_weight    = (int) get_option( 'ai_search_term_weight', 20 );
 }
 ?>
 
@@ -63,6 +69,105 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
             $balance = $hybrid_balance;
             include plugin_dir_path( __FILE__ ) . 'components/hybrid-balance-slider.php';
             ?>
+
+            <hr style="margin: 30px 0; border: none; border-top: 1px solid #ddd;">
+
+            <!-- Term Embeddings Boost (v1.26.0) -->
+            <h3 style="margin: 0 0 5px 0; font-size: 16px; color: #1d2327;"><?php esc_html_e( 'Term Embeddings Boost', 'ai-search' ); ?></h3>
+            <p style="margin: 0 0 15px 0; color: #666; font-size: 13px;">
+                <?php esc_html_e( 'How much should matching taxonomy terms boost a post\'s score? Higher = tag matches have more influence.', 'ai-search' ); ?>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=ai-search&tab=term-embeddings' ) ); ?>">
+                    <?php esc_html_e( 'Manage which taxonomies are indexed →', 'ai-search' ); ?>
+                </a>
+            </p>
+
+            <div class="ai-search-term-weight-component">
+                <div class="ai-search-term-weight-display">
+                    <span class="ai-search-term-weight-label"><?php esc_html_e( 'Boost weight', 'ai-search' ); ?></span>
+                    <span class="ai-search-term-weight-value-wrapper">
+                        <span id="term_weight_display"><?php echo (int) $term_weight; ?></span><span>%</span>
+                    </span>
+                </div>
+
+                <input type="range"
+                       id="term_weight"
+                       name="term_weight"
+                       class="ai-search-term-weight-slider"
+                       min="0"
+                       max="50"
+                       step="5"
+                       value="<?php echo esc_attr( $term_weight ); ?>"
+                       oninput="document.getElementById('term_weight_display').textContent = this.value;">
+
+                <div class="ai-search-term-weight-labels">
+                    <span><?php esc_html_e( '0% — Off', 'ai-search' ); ?></span>
+                    <span class="recommended"><?php esc_html_e( '20% Recommended', 'ai-search' ); ?></span>
+                    <span><?php esc_html_e( '50% — Strong', 'ai-search' ); ?></span>
+                </div>
+
+                <p class="description" style="margin-top: 10px;">
+                    <?php esc_html_e( 'At 0%, term embeddings have no effect on ranking. At 50%, a perfect tag match adds 0.5 to the post\'s score (clamped at 1.0).', 'ai-search' ); ?>
+                </p>
+            </div>
+
+            <style>
+            .ai-search-term-weight-component {
+                margin: 10px 0;
+            }
+            .ai-search-term-weight-display {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                margin-bottom: 10px;
+            }
+            .ai-search-term-weight-label {
+                font-weight: 600;
+                color: #333;
+                font-size: 14px;
+            }
+            .ai-search-term-weight-value-wrapper {
+                font-size: 28px;
+                font-weight: 700;
+                color: #2271b1;
+            }
+            .ai-search-term-weight-slider {
+                width: 100%;
+                height: 8px;
+                -webkit-appearance: none;
+                background: linear-gradient(to right, #ccc 0%, #2271b1 100%);
+                border-radius: 5px;
+                outline: none;
+            }
+            .ai-search-term-weight-slider::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                width: 22px;
+                height: 22px;
+                background: #fff;
+                border: 3px solid #2271b1;
+                border-radius: 50%;
+                cursor: pointer;
+                box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+            }
+            .ai-search-term-weight-slider::-moz-range-thumb {
+                width: 22px;
+                height: 22px;
+                background: #fff;
+                border: 3px solid #2271b1;
+                border-radius: 50%;
+                cursor: pointer;
+            }
+            .ai-search-term-weight-labels {
+                display: flex;
+                justify-content: space-between;
+                font-size: 11px;
+                color: #666;
+                margin-top: 5px;
+            }
+            .ai-search-term-weight-labels .recommended {
+                color: #2271b1;
+                font-weight: 600;
+            }
+            </style>
 
         </div>
     </div>

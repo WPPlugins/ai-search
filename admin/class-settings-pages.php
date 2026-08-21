@@ -63,6 +63,7 @@ class AI_Search_Settings_Pages {
         echo '<a href="?page=ai-search&tab=search-config" class="nav-tab ' . ( $active_tab == 'search-config' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Search Configuration', 'ai-search' ) . '</a>';
         echo '<a href="?page=ai-search&tab=quota" class="nav-tab ' . ( $active_tab == 'quota' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Quota', 'ai-search' ) . '</a>';
         echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Generate Embeddings', 'ai-search' ) . '</a>';
+        echo '<a href="?page=ai-search&tab=term-embeddings" class="nav-tab ' . ( $active_tab == 'term-embeddings' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Term Embeddings', 'ai-search' ) . '</a>';
         echo '<a href="?page=ai-search&tab=custom-fields" class="nav-tab ' . ( $active_tab == 'custom-fields' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Custom Fields', 'ai-search' ) . '</a>';
 
         // Add WooCommerce tab if WooCommerce is active
@@ -90,6 +91,9 @@ class AI_Search_Settings_Pages {
                 break;
             case 'embeddings':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-embeddings.php';
+                break;
+            case 'term-embeddings':
+                include plugin_dir_path( __FILE__ ) . 'views/settings-term-embeddings.php';
                 break;
             case 'custom-fields':
                 include plugin_dir_path( __FILE__ ) . 'views/settings-custom-fields.php';
@@ -127,7 +131,6 @@ class AI_Search_Settings_Pages {
         $cpt = sanitize_text_field( $_POST['cpt'] );
         $limit = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 50;
         $limit = min( max( $limit, 1 ), 1000 );
-        $processed_titles = [];
 
         // Build query args
         $query_args = [
@@ -158,14 +161,107 @@ class AI_Search_Settings_Pages {
 
         $posts = get_posts( $query_args );
 
+        // Per-run report so the UI can say exactly what happened instead of
+        // "generated!" regardless of outcome (v1.27.0).
+        $report = [
+            'post_type' => $cpt,
+            'requested' => count( $posts ),
+            'ok'        => [],
+            'failed'    => [],
+            'stopped'   => false,
+        ];
+
         $ai_search = AI_Search::get_instance();
         foreach ( $posts as $post ) {
-            $ai_search->generate_embedding( $post->ID );
-            $processed_titles[] = $post->post_title;
+            $result = $ai_search->generate_embedding( $post->ID );
+
+            if ( is_wp_error( $result ) ) {
+                $data = $result->get_error_data();
+                $report['failed'][] = [
+                    'id'      => $post->ID,
+                    'title'   => $post->post_title,
+                    'code'    => $result->get_error_code(),
+                    'message' => $result->get_error_message(),
+                    'status'  => is_array( $data ) && isset( $data['status'] ) ? $data['status'] : null,
+                ];
+
+                // Provider-level failures will repeat for every post — stop
+                // early instead of burning the whole batch on the same error.
+                if ( in_array( $result->get_error_code(), [ 'no_token', 'no_api_key', 'invalid_token', 'invalid_api_key', 'quota_exceeded', 'http_error', 'service_unavailable' ], true ) ) {
+                    $report['stopped'] = true;
+                    break;
+                }
+                continue;
+            }
+
+            $report['ok'][] = $post->post_title;
         }
 
-        set_transient( 'ai_search_processed_titles', $processed_titles, MINUTE_IN_SECONDS );
+        set_transient( 'ai_search_generation_report', $report, 5 * MINUTE_IN_SECONDS );
         wp_redirect( admin_url( 'admin.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
+        exit;
+    }
+
+    /**
+     * Bulk-generate embeddings for taxonomy terms that don't have one yet.
+     *
+     * Mirrors `generate_selected_embeddings` for the term side (v1.26.0).
+     */
+    public function generate_term_embeddings_bulk() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( __( 'Unauthorized access', 'ai-search' ) );
+        }
+
+        check_admin_referer( 'ai_search_generate_term_embeddings' );
+
+        if ( function_exists( 'set_time_limit' ) ) {
+            @set_time_limit( 300 );
+        }
+
+        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_key( $_POST['taxonomy'] ) : '';
+        $limit    = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 100;
+        $limit    = min( max( $limit, 1 ), 1000 );
+
+        // Build the taxonomy list — explicit taxonomy or all enabled.
+        $disabled_taxonomies = (array) get_option( 'ai_search_disabled_taxonomies', [] );
+        if ( $taxonomy !== '' && taxonomy_exists( $taxonomy ) ) {
+            if ( in_array( $taxonomy, $disabled_taxonomies, true ) ) {
+                wp_die( __( 'That taxonomy is currently disabled in settings.', 'ai-search' ) );
+            }
+            $taxonomies = [ $taxonomy ];
+        } else {
+            $public = get_taxonomies( [ 'public' => true ] );
+            $taxonomies = array_values( array_diff( $public, $disabled_taxonomies, [ 'post_format' ] ) );
+        }
+
+        if ( empty( $taxonomies ) ) {
+            wp_die( __( 'No eligible taxonomies to process.', 'ai-search' ) );
+        }
+
+        $terms = get_terms( [
+            'taxonomy'   => $taxonomies,
+            'hide_empty' => false,
+            'number'     => $limit,
+            'meta_query' => [
+                [
+                    'key'     => '_ai_search_term_embedding',
+                    'compare' => 'NOT EXISTS',
+                ],
+            ],
+        ] );
+
+        $processed = [];
+        if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
+            $ai_search = AI_Search::get_instance();
+            foreach ( $terms as $term ) {
+                if ( $ai_search->generate_term_embedding( $term->term_id, $term->taxonomy ) ) {
+                    $processed[] = $term->name . ' (' . $term->taxonomy . ')';
+                }
+            }
+        }
+
+        set_transient( 'ai_search_processed_term_names', $processed, MINUTE_IN_SECONDS );
+        wp_redirect( admin_url( 'admin.php?page=ai-search&tab=term-embeddings&term_embeddings_generated=true' ) );
         exit;
     }
 

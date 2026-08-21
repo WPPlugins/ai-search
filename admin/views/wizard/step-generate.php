@@ -269,8 +269,11 @@ $skip_url = admin_url( 'admin.php?page=ai-search&setup=wizard&step=5' );
                 $progress.show();
                 $error.hide();
 
+                skippedIds = [];
                 runBatch(cpt, limit, 0, 0);
             }
+
+            var skippedIds = [];
 
             function runBatch(cpt, limit, processedSoFar, offset) {
                 $.post(ajaxurl, {
@@ -278,14 +281,18 @@ $skip_url = admin_url( 'admin.php?page=ai-search&setup=wizard&step=5' );
                     nonce: nonce,
                     cpt: cpt,
                     limit: limit,
-                    offset: offset
+                    offset: offset,
+                    exclude: skippedIds
                 }).done(function(response){
                     if (!response || !response.success) {
                         showError((response && response.data && response.data.message) || 'Unknown error.');
                         return;
                     }
                     var data = response.data;
-                    processedSoFar += data.processed;
+                    processedSoFar += data.processed + (data.skipped || 0);
+                    if (data.skipped_ids && data.skipped_ids.length) {
+                        skippedIds = skippedIds.concat(data.skipped_ids);
+                    }
 
                     var pct = Math.min(100, Math.round((processedSoFar / limit) * 100));
                     $bar.css('width', pct + '%');
@@ -302,6 +309,14 @@ $skip_url = admin_url( 'admin.php?page=ai-search&setup=wizard&step=5' );
                         return;
                     }
 
+                    if (data.error_code) {
+                        showError(
+                            (data.error_message || '<?php echo esc_js( __( 'Embedding generation failed.', 'ai-search' ) ); ?>') +
+                            ' <?php echo esc_js( __( 'Indexed items are saved — fix the cause and continue from AI Search → Generate Embeddings.', 'ai-search' ) ); ?>'
+                        );
+                        return;
+                    }
+
                     if (data.done || processedSoFar >= limit) {
                         $status.text(
                             '<?php echo esc_js( __( 'Done! Continuing to next step\u2026', 'ai-search' ) ); ?>'
@@ -312,7 +327,7 @@ $skip_url = admin_url( 'admin.php?page=ai-search&setup=wizard&step=5' );
                         return;
                     }
 
-                    runBatch(cpt, limit, processedSoFar, offset + data.processed);
+                    runBatch(cpt, limit, processedSoFar, offset + data.processed + (data.skipped || 0));
                 }).fail(function(){
                     showError('<?php echo esc_js( __( 'Network error. Your progress is saved — try again from AI Search → Generate Embeddings.', 'ai-search' ) ); ?>');
                 });

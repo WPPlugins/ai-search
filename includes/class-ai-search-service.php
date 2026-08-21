@@ -7,6 +7,15 @@ class AI_Search_Service {
 
     private $service_url;
 
+    /**
+     * Details of the last embedding failure, or null if the last call
+     * succeeded. Shape: [ 'code' => string, 'message' => string, 'status' => int|null ].
+     *
+     * @since 1.27.0
+     * @var array|null
+     */
+    private $last_error = null;
+
     public function __construct() {
         $this->service_url = 'https://ai-search-service-production.up.railway.app/';
     }
@@ -134,6 +143,7 @@ class AI_Search_Service {
      * @return array|false { embedding => [...], id => ... } or false
      */
     public function get_embedding( $content ) {
+        $this->last_error = null;
 
         $cache_key = 'ai_service_embedding_' . md5( $content );
         $cached = get_transient( $cache_key );
@@ -143,6 +153,7 @@ class AI_Search_Service {
 
         $service_token = get_option( 'ai_search_service_token' );
         if ( empty( $service_token ) ) {
+            $this->set_error( 'no_token', __( 'The site is not connected to the AI Search Service (no token). Open the General tab and run the connection check.', 'ai-search' ) );
             return false;
         }
 
@@ -156,14 +167,23 @@ class AI_Search_Service {
         ]);
 
         if ( is_wp_error( $response ) ) {
+            $this->set_error(
+                'http_error',
+                sprintf(
+                    /* translators: %s: transport error message (e.g. cURL error 28) */
+                    __( 'Could not reach the AI Search Service: %s', 'ai-search' ),
+                    $response->get_error_message()
+                )
+            );
             return false;
         }
 
-        $status_code = wp_remote_retrieve_response_code( $response );
+        $status_code = (int) wp_remote_retrieve_response_code( $response );
         $response_body = wp_remote_retrieve_body( $response );
         $body = json_decode( $response_body, true );
 
         if ( $status_code !== 200 ) {
+            $this->set_error( self::error_code_for_status( $status_code ), self::extract_error_message( $body, $status_code ), $status_code );
             return false;
         }
 
@@ -178,6 +198,7 @@ class AI_Search_Service {
             }
 
             if ( ! is_array( $result ) || empty( $result ) ) {
+                $this->set_error( 'invalid_response', __( 'The AI Search Service returned an empty embedding.', 'ai-search' ), $status_code );
                 return false;
             }
 
@@ -191,7 +212,104 @@ class AI_Search_Service {
             return $return_value;
         }
 
+        $this->set_error( 'invalid_response', __( 'The AI Search Service response did not contain an embedding.', 'ai-search' ), $status_code );
         return false;
+    }
+
+    /**
+     * Details of the last get_embedding() failure.
+     *
+     * @since 1.27.0
+     *
+     * @return array|null [ 'code', 'message', 'status' ] or null if the last call succeeded.
+     */
+    public function get_last_error() {
+        return $this->last_error;
+    }
+
+    /**
+     * Record (and log) an embedding failure.
+     *
+     * @since 1.27.0
+     *
+     * @param string   $code    Machine-readable code.
+     * @param string   $message Human-readable message.
+     * @param int|null $status  HTTP status, if any.
+     */
+    private function set_error( $code, $message, $status = null ) {
+        $this->last_error = [
+            'code'    => (string) $code,
+            'message' => (string) $message,
+            'status'  => $status !== null ? (int) $status : null,
+        ];
+        error_log( 'AI Search: embedding failed [' . $code . ( $status ? ' HTTP ' . $status : '' ) . '] ' . $message );
+    }
+
+    /**
+     * Map an HTTP status from the service into a stable error code.
+     *
+     * @since 1.27.0
+     *
+     * @param int $status HTTP status code.
+     * @return string
+     */
+    public static function error_code_for_status( $status ) {
+        $status = (int) $status;
+        if ( $status === 401 || $status === 403 ) {
+            return 'invalid_token';
+        }
+        if ( $status === 402 || $status === 429 ) {
+            return 'quota_exceeded';
+        }
+        if ( $status >= 500 ) {
+            return 'service_unavailable';
+        }
+        return 'service_error';
+    }
+
+    /**
+     * Pull a human-readable message out of a service error body.
+     *
+     * @since 1.27.0
+     *
+     * @param mixed $body   Decoded JSON body (or null).
+     * @param int   $status HTTP status code.
+     * @return string
+     */
+    public static function extract_error_message( $body, $status ) {
+        $status = (int) $status;
+        $detail = '';
+        if ( is_array( $body ) ) {
+            foreach ( [ 'error', 'message', 'detail' ] as $key ) {
+                if ( ! empty( $body[ $key ] ) && is_string( $body[ $key ] ) ) {
+                    $detail = $body[ $key ];
+                    break;
+                }
+                if ( ! empty( $body[ $key ]['message'] ) && is_string( $body[ $key ]['message'] ) ) {
+                    $detail = $body[ $key ]['message'];
+                    break;
+                }
+            }
+        }
+
+        switch ( self::error_code_for_status( $status ) ) {
+            case 'invalid_token':
+                $base = __( 'The AI Search Service rejected this site\'s token. Use "Reconnect with new token" on the General tab.', 'ai-search' );
+                break;
+            case 'quota_exceeded':
+                $base = __( 'Embedding quota exceeded (daily or total). Check the Quota tab; generation resumes when the quota resets.', 'ai-search' );
+                break;
+            case 'service_unavailable':
+                $base = __( 'The AI Search Service is temporarily unavailable. Try again in a few minutes.', 'ai-search' );
+                break;
+            default:
+                $base = __( 'The AI Search Service returned an error.', 'ai-search' );
+        }
+
+        /* translators: 1: base message, 2: HTTP status, 3: detail from the service */
+        return $detail !== ''
+            ? sprintf( __( '%1$s (HTTP %2$d: %3$s)', 'ai-search' ), $base, $status, $detail )
+            : sprintf( __( '%1$s (HTTP %2$d)', 'ai-search' ), $base, $status );
     }
 
     /**

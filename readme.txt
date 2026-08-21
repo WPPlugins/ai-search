@@ -1,8 +1,8 @@
 === AI Search for WooCommerce - Intelligent Product Search ===
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
-Tested up to: 6.9
-Stable tag: 1.25.0
+Tested up to: 7.1
+Stable tag: 1.27.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -76,6 +76,11 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 
 == Frequently Asked Questions ==
 
+### How do "term embeddings" improve search? (v1.26.0)
+On top of the per-post embedding, AI Search now generates one embedding per taxonomy term — every category, tag, and WooCommerce attribute term. At search time, each post's score gets an additive boost from its best-matching term. The practical effect: shoppers searching "trainers" surface products tagged "Sneakers" even when no product description contains the word "trainers". You can manage this on the new **Term Embeddings** tab (opt out of specific taxonomies, bulk-generate embeddings for existing terms) and tune the boost strength via the slider on **Search Configuration**.
+
+**Cost note**: each unique taxonomy term consumes one embedding from your quota. A typical WooCommerce store has 50–500 unique terms, so the one-time cost is small — and because terms are shared across all your products, you embed each one only once. If you have an unusually large taxonomy (e.g., thousands of free-text tags), you can disable that specific taxonomy on the new tab.
+
 ### Can developers customize behavior via PHP hooks?
 Yes. As of v1.25.0, AI Search exposes the following filters for developers:
 
@@ -84,6 +89,8 @@ Yes. As of v1.25.0, AI Search exposes the following filters for developers:
 * `ai_search_query_before_embedding` — Rewrite the user's search query before it's embedded. Useful for synonym expansion, spell correction, or locale-specific normalization.
 * `ai_search_similarity_threshold` — Override the similarity threshold per-query or per-post-type. Useful for stricter matching on products vs. looser on blog content.
 * `ai_search_results` — Re-rank or filter the final search results. Useful for boosting in-stock products, hiding restricted content, or injecting pinned results.
+* `ai_search_term_embedding_content` — *(v1.26.0)* Customize the text fed to the AI provider when embedding a taxonomy term. Useful for injecting parent-term names, synonym hints, or stripping boilerplate from term descriptions.
+* `ai_search_exact_matches` — *(v1.27.0)* Add or remove post IDs pinned to the top of results as exact lexical matches (SKU / title) before AI ranking. Useful for EAN/GTIN, supplier references, or brand codes.
 
 Plus existing filters: `ai_search_searchable_post_types`, `ai_search_highlight_color`, `ai_search_highlight_text_color`. Code examples are included in the inline PHPDoc above each filter in the plugin source.
 
@@ -91,7 +98,7 @@ Plus existing filters: `ai_search_searchable_post_types`, `ai_search_highlight_c
 Yes — WooCommerce is the primary use case. The plugin indexes product titles, short and long descriptions, SKUs, categories, tags, and product attributes. When you activate the plugin on a store with WooCommerce, the setup wizard automatically prioritizes products and pre-selects the most useful product fields.
 
 ### Can shoppers search by SKU?
-Yes. SKUs are included in the product's embedding, so a shopper can type a full or partial SKU and still find the product — even when combined with natural language ("black shoes SKU-2024").
+Yes — and as of v1.27.0 an exact or prefix SKU match is always returned first, regardless of the AI similarity score. Random-looking codes like `B08M5XDKFG` carry no meaning for an embedding model, so before the semantic step the plugin checks the query against product SKUs (including variation SKUs, which resolve to their parent product) and against exact product titles. Matches are pinned to the top with a green "Exact Match" badge for editors. Partial SKUs work when the query is a single token of 4+ characters (`WOO-HOOD` finds `WOO-HOODIE`, `WOO-HOODIE-LOGO`, …). SKUs remain part of the embedding too, so mixed queries ("black shoes SKU-2024") still work.
 
 ### Does it work with WooCommerce product attributes?
 Yes. Attributes like size, color, material, and any custom attributes you configure are indexed as part of the product's searchable content. Shoppers can search by attribute values ("large cotton") and the plugin will match products with those attributes.
@@ -148,6 +155,20 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.27.0 =
+- **Exact SKU & Title Matches Always First**: Before running the semantic search, the plugin now checks the query against WooCommerce SKUs (exact and prefix, variations resolve to their parent product) and exact post titles. Matches are pinned to the top of results with score 1.0 — no setting, always on. Fixes searches for random-looking codes such as Amazon ASINs that scored below the similarity threshold. Editors see a green "Exact Match" badge; results carry the `ai-search-exact-match` CSS class.
+- **New Developer Hook**: `ai_search_exact_matches` lets you add (EAN, supplier reference) or remove pinned exact matches.
+- **Visible Errors in Bulk Generation**: The Generate Embeddings tab now reports how many items succeeded or failed and *why* — connection errors (cURL), rejected token, exhausted quota, service outage, unpublished or empty content — instead of always saying "generated". Provider-level errors stop the run early so a bad token doesn't burn the whole batch. The setup wizard shows the real error instead of always reporting "Daily quota hit", and the per-post "Regenerate" button reports the reason too. `AI_Search::generate_embedding()` now returns `true` or a `WP_Error`.
+- **Respects Search Visibility**: Products marked hidden / excluded from search in WooCommerce catalog visibility no longer appear in AI results, exact matches, or fallback tiers. Post types registered with `exclude_from_search` are skipped when no post type is specified.
+- **Fix: site-wide search never used AI ranking**: WordPress resolves a search without an explicit post type to `post_type=any`; the plugin used that literal string in its SQL, so only searches scoped to a post type (e.g. the WooCommerce product search form) got semantic results — the generic site search always fell back to WordPress default matching. `any` is now expanded to all searchable public post types.
+- Tested up to WordPress 7.0.
+
+= 1.26.0 =
+- **Per-Term Semantic Embeddings**: AI Search now generates a separate embedding for each taxonomy term (category, tag, WooCommerce attribute term) in addition to the post-level embedding. At search time each post gets an additive boost from its best-matching term — so a shopper searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers. Default ON for WooCommerce stores.
+- **New "Term Embeddings" Settings Tab**: Toggle the feature, opt out of specific taxonomies (useful for huge tag taxonomies), and bulk-generate embeddings for terms that don't have one yet. A status box shows X of Y terms indexed at a glance.
+- **Term Boost Slider**: New 0–50% slider on the Search Configuration tab controls how much a matching term boosts a post's score. Default 20% — enough to widen recall without overpromoting tag-only matches.
+- **New Developer Hook**: `ai_search_term_embedding_content` lets you customize the text fed to the AI provider when embedding a term (parallel to `ai_search_embedding_content` for posts).
 
 = 1.25.0 =
 - **Developer Extensibility**: Five new PHP filter hooks for customizing search behavior without forking — `ai_search_embedding_content`, `ai_search_should_generate_embedding`, `ai_search_query_before_embedding`, `ai_search_similarity_threshold`, and `ai_search_results`. See the new "Developer Hooks" FAQ for details.

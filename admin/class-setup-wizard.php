@@ -239,7 +239,13 @@ class AI_Search_Setup_Wizard {
             ] );
         }
 
-        $posts = get_posts( [
+        // Posts the client already reported as skipped (no content, filter
+        // veto). They never get meta, so without this they'd be re-fetched
+        // by the NOT EXISTS query on every batch (v1.27.0).
+        $exclude = isset( $_POST['exclude'] ) ? array_filter( array_map( 'intval', (array) $_POST['exclude'] ) ) : [];
+        $exclude = array_slice( array_values( $exclude ), 0, 1000 );
+
+        $query_args = [
             'numberposts' => $this_batch,
             'post_type'   => $cpt,
             'post_status' => 'publish',
@@ -253,7 +259,11 @@ class AI_Search_Setup_Wizard {
                     'compare' => 'NOT EXISTS',
                 ],
             ],
-        ] );
+        ];
+        if ( ! empty( $exclude ) ) {
+            $query_args['post__not_in'] = $exclude;
+        }
+        $posts = get_posts( $query_args );
 
         if ( empty( $posts ) ) {
             wp_send_json_success( [
@@ -264,30 +274,50 @@ class AI_Search_Setup_Wizard {
             ] );
         }
 
-        $ai_search = AI_Search::get_instance();
-        $processed = 0;
-        $quota_hit = false;
+        $ai_search     = AI_Search::get_instance();
+        $processed     = 0;
+        $skipped       = 0;
+        $skipped_ids   = [];
+        $quota_hit     = false;
+        $error_code    = '';
+        $error_message = '';
+
+        // Errors that will repeat for every post — stop the run and tell
+        // the user why. Per-post problems (empty content, filter skip) are
+        // counted and the batch carries on.
+        $fatal_codes = [ 'no_token', 'no_api_key', 'invalid_token', 'invalid_api_key', 'quota_exceeded', 'http_error', 'service_unavailable', 'service_error', 'provider_error', 'invalid_response' ];
 
         foreach ( $posts as $post ) {
-            $ai_search->generate_embedding( $post->ID );
+            $result = $ai_search->generate_embedding( $post->ID );
 
-            // generate_embedding is a setter — to detect quota exhaustion we
-            // check whether the post now has the embedding meta. No meta means
-            // the service call returned false (which is what the AI Service
-            // client does on quota-exceeded, non-200s, and network errors).
-            $saved = get_post_meta( $post->ID, '_ai_search_embedding', true );
-            if ( empty( $saved ) ) {
-                $quota_hit = true;
-                break;
+            if ( is_wp_error( $result ) ) {
+                if ( in_array( $result->get_error_code(), $fatal_codes, true ) ) {
+                    $quota_hit     = $result->get_error_code() === 'quota_exceeded';
+                    $error_code    = $result->get_error_code();
+                    $error_message = $result->get_error_message();
+                    break;
+                }
+                // Non-fatal: this post can't be embedded, move on. Because
+                // it stays without meta it would be re-fetched forever by
+                // the NOT EXISTS query, so count it toward progress.
+                $skipped++;
+                $skipped_ids[] = (int) $post->ID;
+                continue;
             }
             $processed++;
         }
 
+        $advanced = $processed + $skipped;
+
         wp_send_json_success( [
-            'processed' => $processed,
-            'offset'    => $offset + $processed,
-            'done'      => ! $quota_hit && ( $offset + $processed >= $limit ),
-            'quota_hit' => $quota_hit,
+            'processed'     => $processed,
+            'skipped'       => $skipped,
+            'skipped_ids'   => $skipped_ids,
+            'offset'        => $offset + $advanced,
+            'done'          => $error_code === '' && ( $offset + $advanced >= $limit ),
+            'quota_hit'     => $quota_hit,
+            'error_code'    => $error_code,
+            'error_message' => $error_message,
         ] );
     }
     

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.25.0
+ * Version: 1.27.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.25.0' );
+define( 'AI_SEARCH_VERSION', '1.27.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.25.0';
+    const VERSION = '1.27.0';
 
     /**
      * OpenAI API Key.
@@ -79,6 +79,22 @@ class AI_Search {
     private static $similarity_scores = [];
 
     /**
+     * Post IDs pinned to the top of the current search by an exact
+     * lexical match (SKU or title). Always on — see find_exact_matches().
+     *
+     * @since 1.27.0
+     * @var int[]
+     */
+    private static $exact_match_ids = [];
+
+    /**
+     * Maximum number of exact-match posts pinned ahead of AI results.
+     *
+     * @since 1.27.0
+     */
+    const EXACT_MATCH_LIMIT = 10;
+
+    /**
      * Whether hybrid search is enabled.
      */
     private $hybrid_enabled;
@@ -87,6 +103,37 @@ class AI_Search {
      * Hybrid search balance (0-100, where 0 = 100% semantic, 100 = 100% keyword).
      */
     private $hybrid_balance;
+
+    /**
+     * Whether term-level embeddings are enabled (v1.26.0).
+     */
+    private $term_embeddings_enabled;
+
+    /**
+     * Additive term-similarity boost weight, 0-50 percent (v1.26.0).
+     */
+    private $term_weight;
+
+    /**
+     * Taxonomy slugs the admin opted out of for term embeddings (v1.26.0).
+     */
+    private $disabled_taxonomies;
+
+    /**
+     * Per-request cache of term_id => similarity-against-current-query (v1.26.0).
+     * Reset at the start of each filter_search_results call so terms shared
+     * across many posts in the same batch are scored exactly once.
+     */
+    private $term_sim_cache = [];
+
+    /**
+     * Details of the last embedding failure from get_embedding(), or null.
+     * Shape: [ 'code' => string, 'message' => string, 'status' => int|null ].
+     *
+     * @since 1.27.0
+     * @var array|null
+     */
+    private $last_embedding_error = null;
 
     /**
      * Maximum posts to process per search (for performance on large sites).
@@ -109,6 +156,12 @@ class AI_Search {
         $this->service_client = new AI_Search_Service();
         $this->hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
         $this->hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
+
+        // v1.26.0: per-term semantic embeddings. Default ON only on Woo stores.
+        $default_term_enabled = class_exists( 'WooCommerce' );
+        $this->term_embeddings_enabled = (bool) get_option( 'ai_search_term_embeddings_enabled', $default_term_enabled );
+        $this->term_weight = (int) get_option( 'ai_search_term_weight', 20 );
+        $this->disabled_taxonomies = (array) get_option( 'ai_search_disabled_taxonomies', [] );
 
         $this->register_hooks();
 
@@ -153,6 +206,11 @@ class AI_Search {
         // Generate embedding automatically when post is published
         add_action( 'transition_post_status', [ $this, 'generate_embedding_on_publish' ], 10, 3 );
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
+
+        // v1.26.0: keep term embeddings in sync with taxonomy edits.
+        add_action( 'created_term', [ $this, 'on_term_created' ], 10, 3 );
+        add_action( 'edited_term',  [ $this, 'on_term_edited' ],  10, 3 );
+        add_action( 'delete_term',  [ $this, 'on_term_deleted' ], 10, 4 );
 
         // Add similarity class to search results
         add_filter( 'post_class', [ $this, 'add_similarity_class' ], 10, 3 );
@@ -209,15 +267,23 @@ class AI_Search {
      * Generate embedding for a post and save it to post meta.
      *
      * @param int $post_id Post ID.
+     * @return true|WP_Error True when an embedding was stored; WP_Error
+     *                       describing why not (since 1.27.0). Codes:
+     *                       `revision`, `not_found`, `not_published`,
+     *                       `skipped_by_filter`, `empty_content`, or any
+     *                       provider code from get_last_embedding_error().
      */
     public function generate_embedding( $post_id ) {
         if ( wp_is_post_revision( $post_id ) ) {
-            return;
+            return new WP_Error( 'revision', __( 'Revisions are not embedded.', 'ai-search' ) );
         }
 
         $post = get_post( $post_id );
-        if ( ! $post || 'publish' !== $post->post_status ) {
-            return;
+        if ( ! $post ) {
+            return new WP_Error( 'not_found', __( 'Post not found.', 'ai-search' ) );
+        }
+        if ( 'publish' !== $post->post_status ) {
+            return new WP_Error( 'not_published', __( 'Only published posts are embedded (drafts, pending and private posts are skipped).', 'ai-search' ) );
         }
 
         /**
@@ -234,7 +300,7 @@ class AI_Search {
          * @param WP_Post $post            Post object.
          */
         if ( ! apply_filters( 'ai_search_should_generate_embedding', true, $post_id, $post ) ) {
-            return;
+            return new WP_Error( 'skipped_by_filter', __( 'Skipped by the ai_search_should_generate_embedding filter.', 'ai-search' ) );
         }
 
         // Sanitize post title and content
@@ -267,11 +333,159 @@ class AI_Search {
         $content = apply_filters( 'ai_search_embedding_content', $content, $post_id, $post );
 
         $content = strtolower( $content );
+        if ( trim( $content ) === '' ) {
+            return new WP_Error( 'empty_content', __( 'The post has no text to embed (empty title, content and custom fields).', 'ai-search' ) );
+        }
+
         $embedding = $this->get_embedding( $content );
 
         if ( $embedding ) {
             update_post_meta( $post_id, '_ai_search_embedding', wp_json_encode( $embedding ) );
+            return true;
         }
+
+        $error = $this->get_last_embedding_error();
+        return new WP_Error(
+            $error['code'] ?? 'provider_error',
+            $error['message'] ?? __( 'The AI provider did not return an embedding.', 'ai-search' ),
+            [ 'status' => $error['status'] ?? null ]
+        );
+    }
+
+    /**
+     * Details of the last get_embedding() failure.
+     *
+     * @since 1.27.0
+     *
+     * @return array|null [ 'code', 'message', 'status' ] or null if the last call succeeded.
+     */
+    public function get_last_embedding_error() {
+        return $this->last_embedding_error;
+    }
+
+    /**
+     * Record an embedding failure for callers to surface.
+     *
+     * @since 1.27.0
+     */
+    private function set_embedding_error( $code, $message, $status = null ) {
+        $this->last_embedding_error = [
+            'code'    => (string) $code,
+            'message' => (string) $message,
+            'status'  => $status !== null ? (int) $status : null,
+        ];
+    }
+
+    /**
+     * Generate an embedding for a taxonomy term and save it as term meta.
+     *
+     * Term embeddings let the search compare the query against each term
+     * individually (e.g. the "Sneakers" tag's own vector) instead of only
+     * the post's bulk content embedding — meaning a query for "trainers"
+     * still surfaces products tagged "Sneakers".
+     *
+     * @since 1.26.0
+     *
+     * @param int    $term_id  Term ID.
+     * @param string $taxonomy Taxonomy slug.
+     * @return bool True on success, false if disabled / skipped / failed.
+     */
+    public function generate_term_embedding( $term_id, $taxonomy ) {
+        if ( ! $this->term_embeddings_enabled ) {
+            return false;
+        }
+
+        if ( in_array( $taxonomy, $this->disabled_taxonomies, true ) ) {
+            return false;
+        }
+
+        $term = get_term( $term_id, $taxonomy );
+        if ( ! $term || is_wp_error( $term ) ) {
+            return false;
+        }
+
+        $content = $this->get_term_embedding_content( $term );
+        if ( '' === $content ) {
+            return false;
+        }
+
+        $embedding = $this->get_embedding( $content );
+        if ( ! $embedding ) {
+            return false;
+        }
+
+        update_term_meta( $term_id, '_ai_search_term_embedding', wp_json_encode( $embedding ) );
+        return true;
+    }
+
+    /**
+     * Build the text that gets embedded for a taxonomy term.
+     *
+     * Includes the taxonomy label as a hint so cross-taxonomy collisions
+     * (e.g. a "Red" category vs. a "Red" attribute) get disambiguated in
+     * the vector space.
+     *
+     * @since 1.26.0
+     *
+     * @param WP_Term $term Term object.
+     * @return string Text fed to the embedding provider.
+     */
+    private function get_term_embedding_content( $term ) {
+        $taxonomy_obj = get_taxonomy( $term->taxonomy );
+        $tax_label    = $taxonomy_obj ? $taxonomy_obj->labels->singular_name : $term->taxonomy;
+
+        $content = $tax_label . ': ' . $term->name;
+
+        $description = trim( wp_strip_all_tags( $term->description ) );
+        if ( '' !== $description ) {
+            $content .= ' — ' . $description;
+        }
+
+        /**
+         * Filter the text fed to the AI provider for a term embedding.
+         *
+         * Parallel to `ai_search_embedding_content` for posts. Useful for
+         * injecting synonym hints, parent-term names, or stripping
+         * boilerplate from term descriptions.
+         *
+         * @since 1.26.0
+         *
+         * @param string  $content  The default content ("<taxonomy>: <name> — <description>").
+         * @param WP_Term $term     The term being embedded.
+         * @param string  $taxonomy Taxonomy slug.
+         */
+        $content = apply_filters( 'ai_search_term_embedding_content', $content, $term, $term->taxonomy );
+
+        return strtolower( trim( $content ) );
+    }
+
+    /**
+     * Hook callback: generate an embedding when a new term is created.
+     *
+     * @since 1.26.0
+     */
+    public function on_term_created( $term_id, $tt_id, $taxonomy ) {
+        $this->generate_term_embedding( $term_id, $taxonomy );
+    }
+
+    /**
+     * Hook callback: regenerate the embedding when a term is renamed or
+     * its description changes.
+     *
+     * @since 1.26.0
+     */
+    public function on_term_edited( $term_id, $tt_id, $taxonomy ) {
+        $this->generate_term_embedding( $term_id, $taxonomy );
+    }
+
+    /**
+     * Hook callback: drop the stored embedding when a term is deleted.
+     *
+     * @since 1.26.0
+     */
+    public function on_term_deleted( $term, $tt_id, $taxonomy, $deleted_term ) {
+        // $term here is the term_id (per `delete_term` action signature).
+        delete_term_meta( (int) $term, '_ai_search_term_embedding' );
     }
 
     /**
@@ -449,6 +663,7 @@ class AI_Search {
      * @return array|false Embedding data or false on failure.
      */
     private function get_embedding( $content ) {
+        $this->last_embedding_error = null;
         $content = sanitize_textarea_field( $content );
 
         // Check for Cached Embedding
@@ -461,6 +676,7 @@ class AI_Search {
             // Check if we have a service token first
             $service_token = get_option( 'ai_search_service_token', '' );
             if ( empty( $service_token ) ) {
+                $this->set_embedding_error( 'no_token', __( 'The site is not connected to the AI Search Service (no token). Open the General tab and run the connection check.', 'ai-search' ) );
                 return false; // No token available, service not registered
             }
 
@@ -470,7 +686,18 @@ class AI_Search {
                 set_transient( 'ai_search_embedding_' . md5( $content ), $embedding['embedding'], MONTH_IN_SECONDS );
                 return $embedding['embedding'];
             }
+            $svc_error = method_exists( $this->service_client, 'get_last_error' ) ? $this->service_client->get_last_error() : null;
+            $this->set_embedding_error(
+                $svc_error['code'] ?? 'service_error',
+                $svc_error['message'] ?? __( 'The AI Search Service did not return an embedding.', 'ai-search' ),
+                $svc_error['status'] ?? null
+            );
             return false; // Service failed, don't fallback to OpenAI without user consent
+        }
+
+        if ( empty( $this->api_key ) ) {
+            $this->set_embedding_error( 'no_api_key', __( 'No OpenAI API key configured. Add one on the General tab.', 'ai-search' ) );
+            return false;
         }
 
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
@@ -485,12 +712,37 @@ class AI_Search {
         ]);
 
         if ( is_wp_error( $response ) ) {
+            $this->set_embedding_error(
+                'http_error',
+                sprintf(
+                    /* translators: %s: transport error message (e.g. cURL error 28) */
+                    __( 'Could not reach OpenAI: %s', 'ai-search' ),
+                    $response->get_error_message()
+                )
+            );
             return false;
         }
 
-        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        $status = (int) wp_remote_retrieve_response_code( $response );
+        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
 
         if ( ! isset( $body['data'][0]['embedding'] ) ) {
+            $detail = isset( $body['error']['message'] ) && is_string( $body['error']['message'] ) ? $body['error']['message'] : '';
+            $code   = 'provider_error';
+            if ( $status === 401 ) {
+                $code = 'invalid_api_key';
+            } elseif ( $status === 429 ) {
+                $code = 'quota_exceeded';
+            }
+            $this->set_embedding_error(
+                $code,
+                $detail !== ''
+                    /* translators: 1: HTTP status, 2: error detail from OpenAI */
+                    ? sprintf( __( 'OpenAI returned an error (HTTP %1$d: %2$s)', 'ai-search' ), $status, $detail )
+                    /* translators: %d: HTTP status */
+                    : sprintf( __( 'OpenAI returned an unexpected response (HTTP %d)', 'ai-search' ), $status ),
+                $status
+            );
             return false;
         }
 
@@ -514,11 +766,17 @@ class AI_Search {
 
         $post_type = $query->get( 'post_type' );
 
-        // If no post type is specified, search all public post types
-        if ( empty( $post_type ) ) {
-            $post_type = get_post_types( [ 'public' => true ], 'names' );
+        // If no post type is specified — or WordPress resolved it to the
+        // literal 'any', which it does for every site-wide search — expand
+        // to all public post types not flagged exclude_from_search (same
+        // rule core applies to `post_type => any`). Before 1.27.0 the
+        // string 'any' leaked into `post_type IN ('any')` and site-wide
+        // searches silently skipped the AI ranking.
+        if ( empty( $post_type ) || $post_type === 'any' || ( is_array( $post_type ) && in_array( 'any', $post_type, true ) ) ) {
+            $post_type = get_post_types( [ 'public' => true, 'exclude_from_search' => false ], 'names' );
             // Remove attachments from the list
             unset( $post_type['attachment'] );
+            $post_type = array_values( $post_type );
         }
 
         /**
@@ -534,6 +792,12 @@ class AI_Search {
         $search_query = get_search_query();
         $search_query = sanitize_text_field( $search_query );
         $search_query = strtolower( $search_query );
+
+        // The raw (unescaped, unfiltered) query is what we compare against
+        // SKUs and titles. get_search_query() entity-escapes by default,
+        // which would break "Tom & Jerry"; and synonym expansion via the
+        // filter below must never touch a literal SKU (v1.27.0).
+        $exact_query = self::normalize_exact_query( get_search_query( false ) );
 
         /**
          * Filter the search query before it is sent for embedding.
@@ -571,41 +835,68 @@ class AI_Search {
          */
         $threshold = apply_filters( 'ai_search_similarity_threshold', $threshold, $search_query, $post_type );
 
-        // Check cache first
-        $cache_key = 'ai_search_results_' . md5( $search_query . serialize( $post_type ) . $threshold );
+        // Check cache first. Term-embedding settings are baked into the
+        // key so toggling them invalidates the cache without explicit
+        // cleanup (v1.26.0).
+        $cache_key = 'ai_search_results_' . md5(
+            $search_query . serialize( $post_type ) . $threshold
+            . '|t:' . ( $this->term_embeddings_enabled ? '1' : '0' )
+            . '|w:' . $this->term_weight
+        );
         $cached_results = get_transient( $cache_key );
         if ( $cached_results !== false ) {
             self::$similarity_scores = $cached_results['scores'];
+            self::$exact_match_ids  = isset( $cached_results['exact'] ) ? (array) $cached_results['exact'] : [];
             return $cached_results['posts'];
         }
+
+        // Tier 0: exact SKU / title matches. Always on, never below
+        // threshold, always ahead of the AI ranking (v1.27.0).
+        $exact_ids            = $this->find_exact_matches( $exact_query, $post_type );
+        self::$exact_match_ids = $exact_ids;
+        $exact_scores          = array_fill_keys( $exact_ids, 1.0 );
 
         $query_embedding = $this->get_embedding( $search_query );
 
         if ( ! $query_embedding ) {
-            return $posts;
+            // Provider unavailable — still honour exact matches ahead of
+            // whatever WordPress found on its own.
+            if ( ! empty( $exact_ids ) ) {
+                self::$similarity_scores = $exact_scores;
+                return $this->prepend_posts_by_id( $exact_ids, $posts, $post_type );
+            }
+            return $this->remove_hidden_from_search( $posts );
         }
+
+        // Reset per-request term similarity cache for this query.
+        $this->term_sim_cache = [];
 
         // Process posts in batches for better memory management
         $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
 
-        if ( empty( $similarities ) ) {
+        if ( empty( $similarities ) && empty( $exact_ids ) ) {
             // AI Search found no results, try enhanced fallback search
             return $this->enhanced_fallback_search( $search_query, $post_type, $posts );
         }
 
         arsort( $similarities );
-        $ordered_ids = array_keys( $similarities );
+
+        // Exact matches first (score 1.0), then the AI ranking. Array union
+        // keeps left-hand keys and order, so a post that is both an exact
+        // match and an AI hit is pinned once with score 1.0.
+        $similarities = $exact_scores + $similarities;
+        $ordered_ids  = array_keys( $similarities );
 
         // Store similarity scores for post_class filter
         self::$similarity_scores = $similarities;
 
-        $posts = get_posts([
+        $posts = get_posts( $this->apply_search_visibility_args( [
             'post_type'      => $post_type,
             'post_status'    => 'publish',
             'post__in'       => $ordered_ids,
             'orderby'        => 'post__in',
             'posts_per_page' => -1,
-        ]);
+        ] ) );
 
         /**
          * Filter the final ordered search results before they are cached
@@ -631,9 +922,384 @@ class AI_Search {
         set_transient( $cache_key, [
             'posts'  => $posts,
             'scores' => $similarities,
+            'exact'  => $exact_ids,
         ], 5 * MINUTE_IN_SECONDS );
 
         return $posts;
+    }
+
+    /**
+     * Normalize the raw search string for exact (lexical) matching.
+     *
+     * Strips tags/whitespace noise like the embedding path does, but keeps
+     * case (comparison happens case-insensitively in SQL) and does NOT
+     * entity-escape.
+     *
+     * @since 1.27.0
+     *
+     * @param string $raw Raw search string (e.g. get_search_query( false )).
+     * @return string Normalized query, possibly empty.
+     */
+    public static function normalize_exact_query( $raw ) {
+        $q = is_string( $raw ) ? $raw : '';
+        $q = wp_strip_all_tags( $q );
+        $q = preg_replace( '/\s+/u', ' ', $q );
+        return trim( (string) $q );
+    }
+
+    /**
+     * Whether a query is a plausible SKU prefix.
+     *
+     * Prefix matching only makes sense for a single token of reasonable
+     * length — "abc" or "red dress" must not LIKE-match half the catalog.
+     *
+     * @since 1.27.0
+     *
+     * @param string $query Normalized exact query.
+     * @return bool
+     */
+    public static function should_try_sku_prefix( $query ) {
+        if ( ! is_string( $query ) ) {
+            return false;
+        }
+        if ( strlen( $query ) < 4 ) {
+            return false;
+        }
+        return preg_match( '/\s/u', $query ) !== 1;
+    }
+
+    /**
+     * Turn raw `_sku` lookup rows into an ordered list of searchable post IDs.
+     *
+     * Rows come from find_exact_matches()' SQL and carry, per matching
+     * post: ID, post_type, post_parent, sku, parent_type, parent_status.
+     * Variations (`product_variation`) resolve to their published parent
+     * product when the parent is one of the searched post types.
+     *
+     * Ordering: exact SKU equality first, then prefix matches by SKU
+     * length (shortest = closest to the query). Duplicates removed.
+     *
+     * @since 1.27.0
+     *
+     * @param array    $rows       DB rows (objects or arrays).
+     * @param string[] $post_types Post types being searched.
+     * @param string   $query      Normalized exact query.
+     * @return int[] Ordered post IDs.
+     */
+    public static function resolve_sku_rows( $rows, $post_types, $query ) {
+        $post_types = array_map( 'strval', (array) $post_types );
+        $exact      = [];
+        $prefix     = [];
+
+        foreach ( (array) $rows as $row ) {
+            $row = (object) $row;
+            $id  = 0;
+
+            if ( in_array( (string) $row->post_type, $post_types, true ) ) {
+                $id = (int) $row->ID;
+            } elseif (
+                (int) $row->post_parent > 0
+                && isset( $row->parent_type, $row->parent_status )
+                && $row->parent_status === 'publish'
+                && in_array( (string) $row->parent_type, $post_types, true )
+            ) {
+                $id = (int) $row->post_parent;
+            }
+
+            if ( $id <= 0 ) {
+                continue;
+            }
+
+            $sku = (string) ( $row->sku ?? '' );
+            if ( strcasecmp( $sku, $query ) === 0 ) {
+                $exact[ $id ] = true;
+            } else {
+                // Keep the shortest SKU per post for ordering.
+                $len = strlen( $sku );
+                if ( ! isset( $prefix[ $id ] ) || $len < $prefix[ $id ] ) {
+                    $prefix[ $id ] = $len;
+                }
+            }
+        }
+
+        asort( $prefix );
+        $ordered = array_keys( $exact );
+        foreach ( array_keys( $prefix ) as $id ) {
+            if ( ! isset( $exact[ $id ] ) ) {
+                $ordered[] = $id;
+            }
+        }
+        return $ordered;
+    }
+
+    /**
+     * Merge exact-match IDs ahead of an ordered ID list, deduped, capped.
+     *
+     * @since 1.27.0
+     *
+     * @param int[] $exact_ids   Exact-match IDs in priority order.
+     * @param int[] $ordered_ids AI-ranked IDs.
+     * @param int   $limit       Max exact IDs to pin (0 = no cap).
+     * @return int[]
+     */
+    public static function merge_exact_matches( $exact_ids, $ordered_ids, $limit = self::EXACT_MATCH_LIMIT ) {
+        $exact_ids = array_values( array_unique( array_map( 'intval', (array) $exact_ids ) ) );
+        if ( $limit > 0 ) {
+            $exact_ids = array_slice( $exact_ids, 0, $limit );
+        }
+        $seen   = array_fill_keys( $exact_ids, true );
+        $merged = $exact_ids;
+        foreach ( (array) $ordered_ids as $id ) {
+            $id = (int) $id;
+            if ( ! isset( $seen[ $id ] ) ) {
+                $seen[ $id ] = true;
+                $merged[]    = $id;
+            }
+        }
+        return $merged;
+    }
+
+    /**
+     * term_taxonomy_id of WooCommerce's `exclude-from-search` visibility
+     * term, or 0 when WooCommerce is inactive / the term does not exist.
+     *
+     * Products marked "Hidden" or "Search results only: no" in the catalog
+     * visibility UI carry this term. WooCommerce filters them from its own
+     * product queries; since we replace the result set we must do the same
+     * (v1.27.0).
+     *
+     * @since 1.27.0
+     *
+     * @return int
+     */
+    private function get_hidden_from_search_tt_id() {
+        static $tt_id = null;
+        if ( $tt_id !== null ) {
+            return $tt_id;
+        }
+        $tt_id = 0;
+        if ( function_exists( 'wc_get_product_visibility_term_ids' ) ) {
+            $ids   = wc_get_product_visibility_term_ids();
+            $tt_id = isset( $ids['exclude-from-search'] ) ? (int) $ids['exclude-from-search'] : 0;
+        } elseif ( taxonomy_exists( 'product_visibility' ) ) {
+            $term  = get_term_by( 'slug', 'exclude-from-search', 'product_visibility' );
+            $tt_id = ( $term && ! is_wp_error( $term ) ) ? (int) $term->term_taxonomy_id : 0;
+        }
+        return $tt_id;
+    }
+
+    /**
+     * SQL fragment excluding search-hidden products, for raw queries where
+     * the posts table is aliased `p`. Empty string when not applicable.
+     *
+     * @since 1.27.0
+     *
+     * @return string
+     */
+    private function get_hidden_from_search_sql() {
+        global $wpdb;
+        $tt_id = $this->get_hidden_from_search_tt_id();
+        if ( $tt_id <= 0 ) {
+            return '';
+        }
+        return $wpdb->prepare(
+            " AND p.ID NOT IN ( SELECT object_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id = %d )",
+            $tt_id
+        );
+    }
+
+    /**
+     * Add the search-visibility tax_query to WP_Query args when WooCommerce
+     * products are (or may be) part of the query.
+     *
+     * @since 1.27.0
+     *
+     * @param array $args WP_Query / get_posts args.
+     * @return array
+     */
+    private function apply_search_visibility_args( array $args ) {
+        $tt_id = $this->get_hidden_from_search_tt_id();
+        if ( $tt_id <= 0 ) {
+            return $args;
+        }
+        $types = isset( $args['post_type'] ) ? (array) $args['post_type'] : [ 'post' ];
+        if ( ! in_array( 'any', $types, true ) && ! in_array( 'product', $types, true ) ) {
+            return $args;
+        }
+        $clause = [
+            'taxonomy' => 'product_visibility',
+            'field'    => 'term_taxonomy_id',
+            'terms'    => [ $tt_id ],
+            'operator' => 'NOT IN',
+        ];
+        if ( ! empty( $args['tax_query'] ) && is_array( $args['tax_query'] ) ) {
+            $args['tax_query'] = [ 'relation' => 'AND', $args['tax_query'], $clause ];
+        } else {
+            $args['tax_query'] = [ $clause ];
+        }
+        return $args;
+    }
+
+    /**
+     * Drop search-hidden products from a list of WP_Post objects.
+     *
+     * Used on result sets we did not query ourselves (WordPress' own
+     * `posts_results` payload) — a plain site search does not go through
+     * WooCommerce's product query, so hidden products can be in there.
+     *
+     * @since 1.27.0
+     *
+     * @param WP_Post[] $posts
+     * @return WP_Post[]
+     */
+    private function remove_hidden_from_search( $posts ) {
+        $tt_id = $this->get_hidden_from_search_tt_id();
+        if ( $tt_id <= 0 || empty( $posts ) ) {
+            return $posts;
+        }
+        $out = [];
+        foreach ( (array) $posts as $post ) {
+            if ( isset( $post->post_type ) && $post->post_type === 'product'
+                && has_term( 'exclude-from-search', 'product_visibility', $post ) ) {
+                continue;
+            }
+            $out[] = $post;
+        }
+        return $out;
+    }
+
+    /**
+     * Find posts that match the query lexically and must be pinned first.
+     *
+     * Always-on behaviour (no setting): a shopper who types a SKU or the
+     * exact product name gets that product first regardless of what the
+     * embedding model thinks of a random alphanumeric string.
+     *
+     * Rules:
+     *  1. `_sku` meta equals the query (variations resolve to parent).
+     *  2. `_sku` meta starts with the query, when the query is a single
+     *     token of 4+ chars.
+     *  3. Post title equals the query (case-insensitive).
+     *
+     * @since 1.27.0
+     *
+     * @param string       $query     Normalized exact query.
+     * @param string|array $post_type Post type(s) being searched.
+     * @return int[] Ordered post IDs (SKU-exact, SKU-prefix, title-exact).
+     */
+    private function find_exact_matches( $query, $post_type ) {
+        global $wpdb;
+
+        $query = (string) $query;
+        if ( strlen( $query ) < 2 ) {
+            return [];
+        }
+
+        $post_types = array_values( array_filter( array_map( 'strval', (array) $post_type ) ) );
+        if ( empty( $post_types ) ) {
+            return [];
+        }
+        $type_placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+
+        // --- SKU (exact + optional prefix) ---
+        $sku_where = 'pm.meta_value = %s';
+        $sku_args  = [ $query ];
+        if ( self::should_try_sku_prefix( $query ) ) {
+            $sku_where .= ' OR pm.meta_value LIKE %s';
+            $sku_args[] = $wpdb->esc_like( $query ) . '%';
+        }
+
+        $sku_sql = "SELECT p.ID, p.post_type, p.post_parent, pm.meta_value AS sku,
+                           par.post_type AS parent_type, par.post_status AS parent_status
+                    FROM {$wpdb->postmeta} pm
+                    INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                    LEFT JOIN {$wpdb->posts} par ON par.ID = p.post_parent
+                    WHERE pm.meta_key = '_sku'
+                      AND pm.meta_value <> ''
+                      AND ( {$sku_where} )
+                      AND p.post_status = 'publish'"
+                    . $this->get_hidden_from_search_sql() . "
+                    LIMIT 50";
+        $sku_rows = $wpdb->get_results( $wpdb->prepare( $sku_sql, $sku_args ) );
+        $ids      = self::resolve_sku_rows( $sku_rows ?: [], $post_types, $query );
+
+        // --- Title (exact, case-insensitive) ---
+        $title_sql  = "SELECT p.ID FROM {$wpdb->posts} p
+                       WHERE p.post_status = 'publish'
+                         AND p.post_type IN ({$type_placeholders})
+                         AND LOWER(p.post_title) = %s"
+                    . $this->get_hidden_from_search_sql() . "
+                       LIMIT " . (int) self::EXACT_MATCH_LIMIT;
+        $lower      = function_exists( 'mb_strtolower' ) ? mb_strtolower( $query, 'UTF-8' ) : strtolower( $query );
+        $title_args = array_merge( $post_types, [ $lower ] );
+        $title_ids  = $wpdb->get_col( $wpdb->prepare( $title_sql, $title_args ) );
+        foreach ( (array) $title_ids as $tid ) {
+            $ids[] = (int) $tid;
+        }
+
+        $ids = self::merge_exact_matches( $ids, [], self::EXACT_MATCH_LIMIT );
+
+        /**
+         * Filter the post IDs pinned to the top of search results as exact
+         * lexical matches, before AI ranking is applied.
+         *
+         * Add your own rules (EAN, supplier reference, brand codes) by
+         * appending IDs, or drop rules by removing them. Order is kept.
+         *
+         * @since 1.27.0
+         *
+         * @param int[]        $ids       Ordered post IDs (score 1.0).
+         * @param string       $query     Normalized exact query.
+         * @param string|array $post_type Post type(s) being searched.
+         */
+        $ids = apply_filters( 'ai_search_exact_matches', $ids, $query, $post_type );
+
+        return array_values( array_unique( array_map( 'intval', (array) $ids ) ) );
+    }
+
+    /**
+     * Prepend posts (by ID, in order) to an existing WP_Post list, deduped.
+     *
+     * @since 1.27.0
+     *
+     * @param int[]        $ids       IDs to prepend.
+     * @param WP_Post[]    $posts     Existing posts.
+     * @param string|array $post_type Post type(s) to fetch.
+     * @return WP_Post[]
+     */
+    private function prepend_posts_by_id( $ids, $posts, $post_type ) {
+        if ( empty( $ids ) ) {
+            return $posts;
+        }
+        $pinned = get_posts( $this->apply_search_visibility_args( [
+            'post_type'      => $post_type,
+            'post_status'    => 'publish',
+            'post__in'       => $ids,
+            'orderby'        => 'post__in',
+            'posts_per_page' => count( $ids ),
+        ] ) );
+        $seen = [];
+        foreach ( $pinned as $p ) {
+            $seen[ $p->ID ] = true;
+        }
+        foreach ( $this->remove_hidden_from_search( (array) $posts ) as $p ) {
+            if ( empty( $seen[ $p->ID ] ) ) {
+                $pinned[] = $p;
+            }
+        }
+        return $pinned;
+    }
+
+    /**
+     * Whether a post is pinned as an exact match in the current search.
+     *
+     * @since 1.27.0
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    public static function is_exact_match( $post_id ) {
+        return in_array( (int) $post_id, self::$exact_match_ids, true );
     }
 
     /**
@@ -659,6 +1325,9 @@ class AI_Search {
             ? "'" . implode( "','", array_map( 'esc_sql', $post_type ) ) . "'"
             : "'" . esc_sql( $post_type ) . "'";
 
+        // Exclude WooCommerce products hidden from search (v1.27.0).
+        $hidden_sql = $this->get_hidden_from_search_sql();
+
         while ( $total_processed < $max_posts ) {
             // Fetch batch of post IDs with embeddings
             $batch_posts = $wpdb->get_results( $wpdb->prepare(
@@ -667,7 +1336,8 @@ class AI_Search {
                  INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
                  WHERE p.post_type IN ({$post_type_sql})
                  AND p.post_status = 'publish'
-                 AND pm.meta_key = '_ai_search_embedding'
+                 AND pm.meta_key = '_ai_search_embedding'"
+                 . $hidden_sql . "
                  ORDER BY p.post_date DESC
                  LIMIT %d OFFSET %d",
                 $batch_size,
@@ -703,6 +1373,12 @@ class AI_Search {
                     $final_score = $semantic_score;
                 }
 
+                // v1.26.0: additive boost from the post's best-matching taxonomy term.
+                if ( $this->term_embeddings_enabled && $this->term_weight > 0 ) {
+                    $max_term_sim = $this->compute_max_term_similarity( $row->ID, $query_embedding );
+                    $final_score  = self::apply_term_boost( $final_score, $max_term_sim, $this->term_weight );
+                }
+
                 if ( $final_score >= $threshold ) {
                     $similarities[ $row->ID ] = $final_score;
                 }
@@ -717,6 +1393,89 @@ class AI_Search {
         }
 
         return $similarities;
+    }
+
+    /**
+     * Apply the additive term-similarity boost to a post's base score.
+     *
+     * Pulled out as a static helper so the math can be unit-tested
+     * without the search/DB harness around it.
+     *
+     * @since 1.26.0
+     *
+     * @param float $base_score    The post's score before the boost (0–1).
+     * @param float $max_term_sim  Max cosine similarity over the post's terms (0–1, or 0 if none).
+     * @param int   $term_weight   Weight as a percent (0–50).
+     * @return float Final score, clamped to 1.0.
+     */
+    public static function apply_term_boost( $base_score, $max_term_sim, $term_weight ) {
+        if ( $term_weight <= 0 || $max_term_sim <= 0 ) {
+            return (float) $base_score;
+        }
+        $boosted = $base_score + ( $term_weight / 100 ) * $max_term_sim;
+        return min( 1.0, $boosted );
+    }
+
+    /**
+     * Compute the max cosine similarity between the query embedding and
+     * any of a post's taxonomy term embeddings.
+     *
+     * The per-request `$term_sim_cache` map keys by `term_id` so a popular
+     * term that appears on many products in the same batch (e.g. "Red") is
+     * only scored against the query once per search.
+     *
+     * @since 1.26.0
+     *
+     * @param int   $post_id         Post ID.
+     * @param array $query_embedding The search query's embedding.
+     * @return float Max term similarity, or 0.0 if no eligible terms have embeddings.
+     */
+    private function compute_max_term_similarity( $post_id, $query_embedding ) {
+        $taxonomies = get_object_taxonomies( get_post_type( $post_id ) );
+        if ( empty( $taxonomies ) ) {
+            return 0.0;
+        }
+
+        // Honour the admin's opt-out list.
+        if ( ! empty( $this->disabled_taxonomies ) ) {
+            $taxonomies = array_diff( $taxonomies, $this->disabled_taxonomies );
+            if ( empty( $taxonomies ) ) {
+                return 0.0;
+            }
+        }
+
+        $term_ids = wp_get_object_terms( $post_id, $taxonomies, [ 'fields' => 'ids' ] );
+        if ( is_wp_error( $term_ids ) || empty( $term_ids ) ) {
+            return 0.0;
+        }
+
+        $max = 0.0;
+        foreach ( $term_ids as $term_id ) {
+            if ( isset( $this->term_sim_cache[ $term_id ] ) ) {
+                $sim = $this->term_sim_cache[ $term_id ];
+            } else {
+                $raw = get_term_meta( $term_id, '_ai_search_term_embedding', true );
+                if ( empty( $raw ) ) {
+                    $this->term_sim_cache[ $term_id ] = 0.0;
+                    continue;
+                }
+
+                $decoded = json_decode( $raw, true );
+                if ( ! is_array( $decoded ) ) {
+                    $this->term_sim_cache[ $term_id ] = 0.0;
+                    continue;
+                }
+
+                $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                $this->term_sim_cache[ $term_id ] = $sim;
+            }
+
+            if ( $sim > $max ) {
+                $max = $sim;
+            }
+        }
+
+        return $max;
     }
 
     /**
@@ -928,6 +1687,9 @@ class AI_Search {
      * @return array Enhanced search results or informative fallback.
      */
     private function enhanced_fallback_search( $search_query, $post_type, $original_posts ) {
+        // WordPress' own results may contain products hidden from search.
+        $original_posts = $this->remove_hidden_from_search( $original_posts );
+
         // Get query embedding for similarity calculation
         $query_embedding = $this->get_embedding( $search_query );
 
@@ -1132,12 +1894,12 @@ class AI_Search {
         // Add word-based searches in title and content
         foreach ( $search_words as $word ) {
             if ( strlen( $word ) >= 3 ) { // Only search words with 3+ characters
-                $word_results = get_posts([
+                $word_results = get_posts( $this->apply_search_visibility_args( [
                     'post_type' => $post_type ?: 'any',
                     'post_status' => 'publish',
                     'posts_per_page' => 10,
                     's' => $word,
-                ]);
+                ] ) );
                 
                 if ( ! empty( $word_results ) ) {
                     return $word_results;
@@ -1169,7 +1931,7 @@ class AI_Search {
             ]
         ];
         
-        return get_posts( $args );
+        return get_posts( $this->apply_search_visibility_args( $args ) );
     }
     
     /**
@@ -1242,6 +2004,9 @@ class AI_Search {
             $score_percent = max( 0, min( 100, round( $score * 100 ) ) );
             $classes[] = 'ai-search-result';
             $classes[] = 'ai-search-similarity-' . $score_percent;
+            if ( self::is_exact_match( $post_id ) ) {
+                $classes[] = 'ai-search-exact-match';
+            }
 
             // Add class based on threshold comparison
             if ( $score >= $this->similarity_threshold ) {
@@ -1280,7 +2045,22 @@ class AI_Search {
         $icon_url = AI_SEARCH_URL . 'assets/icon.svg';
         $is_ai_result = isset( self::$similarity_scores[ $post_id ] );
 
-        if ( $is_ai_result ) {
+        if ( $is_ai_result && self::is_exact_match( $post_id ) ) {
+            // Pinned exact SKU / title match — not an AI score.
+            if ( $badge_public ) {
+                $tooltip = __( 'This result matches your search exactly (SKU or title).', 'ai-search' );
+            } else {
+                $tooltip = __( 'Exact match - This badge is only visible to editors and administrators.', 'ai-search' );
+            }
+
+            $badge = sprintf(
+                '<span class="ai-search-badge ai-search-badge-exact" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
+                esc_attr( $tooltip ),
+                esc_url( $icon_url ),
+                esc_attr__( 'AI Search', 'ai-search' ),
+                esc_html__( 'Exact Match', 'ai-search' )
+            );
+        } elseif ( $is_ai_result ) {
             // AI Search result with similarity score
             $score = self::$similarity_scores[ $post_id ];
             // Clamp score percentage to 0-100 range
@@ -1365,6 +2145,9 @@ class AI_Search {
             .ai-search-badge-fallback {
                 background: #dc3545;
                 opacity: 0.85;
+            }
+            .ai-search-badge-exact {
+                background: #1e7e34;
             }
         </style>
         <?php
