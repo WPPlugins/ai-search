@@ -6,8 +6,6 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 // Get current settings
 $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
-$hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
-$hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 $term_weight    = (int) get_option( 'ai_search_term_weight', 20 );
 
 // Handle form submission
@@ -15,8 +13,6 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
     check_admin_referer( 'ai_search_save_search_config' );
 
     update_option( 'ai_search_similarity_threshold', floatval( $_POST['similarity_threshold'] ) );
-    update_option( 'ai_search_hybrid_enabled', isset( $_POST['hybrid_search_enabled'] ) && $_POST['hybrid_search_enabled'] === '1' );
-    update_option( 'ai_search_hybrid_balance', isset( $_POST['hybrid_balance'] ) ? intval( $_POST['hybrid_balance'] ) : 30 );
 
     $new_term_weight = isset( $_POST['term_weight'] ) ? intval( $_POST['term_weight'] ) : 20;
     $new_term_weight = max( 0, min( 50, $new_term_weight ) );
@@ -26,8 +22,6 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
 
     // Reload settings
     $similarity_threshold = get_option( 'ai_search_similarity_threshold', 0.30 );
-    $hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
-    $hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
     $term_weight    = (int) get_option( 'ai_search_term_weight', 20 );
 }
 ?>
@@ -56,18 +50,6 @@ if ( isset( $_POST['similarity_threshold'] ) ) {
             $current_value = $similarity_threshold;
             $context = 'settings';
             include plugin_dir_path( __FILE__ ) . 'components/threshold-slider.php';
-            ?>
-
-            <hr style="margin: 30px 0; border: none; border-top: 1px solid #ddd;">
-
-            <!-- Hybrid Search Section -->
-            <h3 style="margin: 0 0 5px 0; font-size: 16px; color: #1d2327;"><?php esc_html_e( 'Hybrid Search', 'ai-search' ); ?></h3>
-            <p style="margin: 0 0 15px 0; color: #666; font-size: 13px;"><?php esc_html_e( 'Combine AI semantic search with keyword matching for better results', 'ai-search' ); ?></p>
-
-            <?php
-            $enabled = $hybrid_enabled;
-            $balance = $hybrid_balance;
-            include plugin_dir_path( __FILE__ ) . 'components/hybrid-balance-slider.php';
             ?>
 
             <hr style="margin: 30px 0; border: none; border-top: 1px solid #ddd;">

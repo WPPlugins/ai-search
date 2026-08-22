@@ -75,8 +75,6 @@ class AI_Search_REST_API {
 			'has_service_token'    => ! empty( get_option( 'ai_search_service_token', '' ) ),
 			'openai_model'         => get_option( 'ai_search_openai_model', 'text-embedding-3-small' ),
 			'similarity_threshold' => (float) get_option( 'ai_search_similarity_threshold', 0.30 ),
-			'hybrid_enabled'       => (bool) get_option( 'ai_search_hybrid_enabled', false ),
-			'hybrid_balance'       => (int) get_option( 'ai_search_hybrid_balance', 30 ),
 			'badge_public'         => (bool) get_option( 'ai_search_badge_public', false ),
 			'setup_completed'      => (bool) get_option( 'ai_search_setup_completed', false ),
 			'woocommerce_fields'   => get_option( 'ai_search_woocommerce_fields', [] ),

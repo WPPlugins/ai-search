@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.27.0
+ * Version: 1.28.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.27.0' );
+define( 'AI_SEARCH_VERSION', '1.28.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.27.0';
+    const VERSION = '1.28.0';
 
     /**
      * OpenAI API Key.
@@ -95,14 +95,13 @@ class AI_Search {
     const EXACT_MATCH_LIMIT = 10;
 
     /**
-     * Whether hybrid search is enabled.
+     * Post IDs in the current search that came from WordPress' own lexical
+     * search (Tier 1). Shown after exact matches, before semantic extras.
+     *
+     * @since 1.28.0
+     * @var int[]
      */
-    private $hybrid_enabled;
-
-    /**
-     * Hybrid search balance (0-100, where 0 = 100% semantic, 100 = 100% keyword).
-     */
-    private $hybrid_balance;
+    private static $lexical_match_ids = [];
 
     /**
      * Whether term-level embeddings are enabled (v1.26.0).
@@ -154,8 +153,6 @@ class AI_Search {
         $this->provider = get_option( 'ai_search_provider', 'ai_service' );
         $this->service_token = get_option( 'ai_search_service_token', '' );
         $this->service_client = new AI_Search_Service();
-        $this->hybrid_enabled = get_option( 'ai_search_hybrid_enabled', false );
-        $this->hybrid_balance = get_option( 'ai_search_hybrid_balance', 30 );
 
         // v1.26.0: per-term semantic embeddings. Default ON only on Woo stores.
         $default_term_enabled = class_exists( 'WooCommerce' );
@@ -845,9 +842,10 @@ class AI_Search {
         );
         $cached_results = get_transient( $cache_key );
         if ( $cached_results !== false ) {
-            self::$similarity_scores = $cached_results['scores'];
-            self::$exact_match_ids  = isset( $cached_results['exact'] ) ? (array) $cached_results['exact'] : [];
-            return $cached_results['posts'];
+            self::$similarity_scores  = $cached_results['scores'];
+            self::$exact_match_ids   = isset( $cached_results['exact'] ) ? (array) $cached_results['exact'] : [];
+            self::$lexical_match_ids = isset( $cached_results['lexical'] ) ? (array) $cached_results['lexical'] : [];
+            return $this->sync_query_counts( $query, $cached_results['posts'] );
         }
 
         // Tier 0: exact SKU / title matches. Always on, never below
@@ -856,6 +854,21 @@ class AI_Search {
         self::$exact_match_ids = $exact_ids;
         $exact_scores          = array_fill_keys( $exact_ids, 1.0 );
 
+        // Tier 1 (v1.28.0): WordPress' own lexical results are never
+        // discarded. A post that literally contains the searched words
+        // outranks any semantic guess — the AI's job is to ADD results
+        // below these, not to replace them. Ordered by keyword score
+        // (title > content > taxonomies > custom fields), not post date.
+        $lexical_scores = [];
+        foreach ( $this->remove_hidden_from_search( (array) $posts ) as $lex_post ) {
+            if ( isset( $exact_scores[ $lex_post->ID ] ) ) {
+                continue; // Already pinned harder in Tier 0.
+            }
+            $lexical_scores[ $lex_post->ID ] = $this->calculate_keyword_score( $lex_post, $search_query );
+        }
+        arsort( $lexical_scores );
+        self::$lexical_match_ids = array_keys( $lexical_scores );
+
         $query_embedding = $this->get_embedding( $search_query );
 
         if ( ! $query_embedding ) {
@@ -863,9 +876,9 @@ class AI_Search {
             // whatever WordPress found on its own.
             if ( ! empty( $exact_ids ) ) {
                 self::$similarity_scores = $exact_scores;
-                return $this->prepend_posts_by_id( $exact_ids, $posts, $post_type );
+                return $this->sync_query_counts( $query, $this->prepend_posts_by_id( $exact_ids, $posts, $post_type ) );
             }
-            return $this->remove_hidden_from_search( $posts );
+            return $this->sync_query_counts( $query, $this->remove_hidden_from_search( $posts ) );
         }
 
         // Reset per-request term similarity cache for this query.
@@ -874,17 +887,18 @@ class AI_Search {
         // Process posts in batches for better memory management
         $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
 
-        if ( empty( $similarities ) && empty( $exact_ids ) ) {
-            // AI Search found no results, try enhanced fallback search
-            return $this->enhanced_fallback_search( $search_query, $post_type, $posts );
+        if ( empty( $similarities ) && empty( $exact_ids ) && empty( $lexical_scores ) ) {
+            // Nothing lexical, nothing semantic — try the fallback tiers.
+            return $this->sync_query_counts( $query, $this->enhanced_fallback_search( $search_query, $post_type, $posts ) );
         }
 
         arsort( $similarities );
 
-        // Exact matches first (score 1.0), then the AI ranking. Array union
-        // keeps left-hand keys and order, so a post that is both an exact
-        // match and an AI hit is pinned once with score 1.0.
-        $similarities = $exact_scores + $similarities;
+        // Strict tier order via array union (left-hand keys and order win):
+        // Tier 0 exact (1.0) → Tier 1 lexical (keyword score) → Tier 2
+        // semantic extras. A post present in more than one tier appears
+        // once, in its highest tier.
+        $similarities = self::merge_tiers( $exact_scores, $lexical_scores, $similarities );
         $ordered_ids  = array_keys( $similarities );
 
         // Store similarity scores for post_class filter
@@ -920,12 +934,13 @@ class AI_Search {
 
         // Cache results for 5 minutes
         set_transient( $cache_key, [
-            'posts'  => $posts,
-            'scores' => $similarities,
-            'exact'  => $exact_ids,
+            'posts'   => $posts,
+            'scores'  => $similarities,
+            'exact'   => $exact_ids,
+            'lexical' => self::$lexical_match_ids,
         ], 5 * MINUTE_IN_SECONDS );
 
-        return $posts;
+        return $this->sync_query_counts( $query, $posts );
     }
 
     /**
@@ -1169,6 +1184,62 @@ class AI_Search {
     }
 
     /**
+     * Keep WP_Query's result counters in sync with a replaced result set.
+     *
+     * WordPress computes `found_posts` (and the "Showing all N results"
+     * count themes print) from its own SQL before `posts_results` runs, so
+     * once we swap the posts the number lies. The plugin returns the full
+     * tiered set on one page, so the honest values are count() and one page
+     * (v1.28.0).
+     *
+     * @since 1.28.0
+     *
+     * @param WP_Query  $query The query whose counters to fix.
+     * @param WP_Post[] $posts The final result set.
+     * @return WP_Post[] The same set, for `return` chaining.
+     */
+    private function sync_query_counts( $query, $posts ) {
+        $posts = is_array( $posts ) ? $posts : [];
+        if ( $query instanceof WP_Query ) {
+            $query->found_posts   = count( $posts );
+            $query->max_num_pages = $posts ? 1 : 0;
+        }
+        return $posts;
+    }
+
+    /**
+     * Merge the three result tiers into one ordered id => score map.
+     *
+     * Array union semantics: left-hand keys keep their position and score,
+     * so a post in several tiers lands once, in its highest tier. Tier
+     * order is positional (exact, lexical, semantic) — scores are per-tier
+     * and deliberately NOT comparable across tiers.
+     *
+     * @since 1.28.0
+     *
+     * @param array $exact    id => 1.0, in pin order.
+     * @param array $lexical  id => keyword score, sorted desc.
+     * @param array $semantic id => similarity score, sorted desc.
+     * @return array Ordered id => score map.
+     */
+    public static function merge_tiers( array $exact, array $lexical, array $semantic ) {
+        return $exact + $lexical + $semantic;
+    }
+
+    /**
+     * Whether a post came from WordPress' own lexical search (Tier 1)
+     * in the current search.
+     *
+     * @since 1.28.0
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    public static function is_lexical_match( $post_id ) {
+        return in_array( (int) $post_id, self::$lexical_match_ids, true );
+    }
+
+    /**
      * Find posts that match the query lexically and must be pinned first.
      *
      * Always-on behaviour (no setting): a shopper who types a SKU or the
@@ -1358,20 +1429,7 @@ class AI_Search {
                     continue;
                 }
 
-                $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
-
-                // Calculate hybrid score if enabled
-                if ( $this->hybrid_enabled ) {
-                    $post = get_post( $row->ID );
-                    if ( $post ) {
-                        $keyword_score = $this->calculate_keyword_score( $post, $search_query );
-                        $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
-                    } else {
-                        $final_score = $semantic_score;
-                    }
-                } else {
-                    $final_score = $semantic_score;
-                }
+                $final_score = $this->calculate_similarity( $query_embedding, $embedding );
 
                 // v1.26.0: additive boost from the post's best-matching taxonomy term.
                 if ( $this->term_embeddings_enabled && $this->term_weight > 0 ) {
@@ -1659,24 +1717,6 @@ class AI_Search {
         return $score;
     }
 
-    /**
-     * Calculate hybrid score combining semantic and keyword scores.
-     *
-     * @param float $semantic_score Cosine similarity score (0-1).
-     * @param float $keyword_score Keyword match score (0-1).
-     * @return float Combined hybrid score (0-1).
-     */
-    private function calculate_hybrid_score( $semantic_score, $keyword_score ) {
-        if ( ! $this->hybrid_enabled ) {
-            return $semantic_score;
-        }
-
-        // Balance: 0 = 100% semantic, 100 = 100% keyword
-        $keyword_weight = $this->hybrid_balance / 100;
-        $semantic_weight = 1 - $keyword_weight;
-
-        return ( $semantic_score * $semantic_weight ) + ( $keyword_score * $keyword_weight );
-    }
 
     /**
      * Enhanced fallback search when AI search finds no results.
@@ -1713,15 +1753,7 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
-
-                        // Calculate hybrid score if enabled
-                        if ( $this->hybrid_enabled ) {
-                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
-                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
-                        } else {
-                            $final_score = $semantic_score;
-                        }
+                        $final_score = $this->calculate_similarity( $query_embedding, $embedding );
 
                         self::$similarity_scores[ $post->ID ] = $final_score;
 
@@ -1765,15 +1797,7 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
-
-                        // Calculate hybrid score if enabled
-                        if ( $this->hybrid_enabled ) {
-                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
-                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
-                        } else {
-                            $final_score = $semantic_score;
-                        }
+                        $final_score = $this->calculate_similarity( $query_embedding, $embedding );
 
                         self::$similarity_scores[ $post->ID ] = $final_score;
 
@@ -1816,15 +1840,7 @@ class AI_Search {
                         if ( ! empty( $embedding['embedding'] ) ) {
                             $embedding = $embedding['embedding'];
                         }
-                        $semantic_score = $this->calculate_similarity( $query_embedding, $embedding );
-
-                        // Calculate hybrid score if enabled
-                        if ( $this->hybrid_enabled ) {
-                            $keyword_score = $this->calculate_keyword_score( $post, $search_query );
-                            $final_score = $this->calculate_hybrid_score( $semantic_score, $keyword_score );
-                        } else {
-                            $final_score = $semantic_score;
-                        }
+                        $final_score = $this->calculate_similarity( $query_embedding, $embedding );
 
                         self::$similarity_scores[ $post->ID ] = $final_score;
 
@@ -2006,6 +2022,8 @@ class AI_Search {
             $classes[] = 'ai-search-similarity-' . $score_percent;
             if ( self::is_exact_match( $post_id ) ) {
                 $classes[] = 'ai-search-exact-match';
+            } elseif ( self::is_lexical_match( $post_id ) ) {
+                $classes[] = 'ai-search-lexical-match';
             }
 
             // Add class based on threshold comparison
@@ -2059,6 +2077,21 @@ class AI_Search {
                 esc_url( $icon_url ),
                 esc_attr__( 'AI Search', 'ai-search' ),
                 esc_html__( 'Exact Match', 'ai-search' )
+            );
+        } elseif ( $is_ai_result && self::is_lexical_match( $post_id ) ) {
+            // Tier 1: WordPress keyword match, shown ahead of semantic extras.
+            if ( $badge_public ) {
+                $tooltip = __( 'This result contains your search words.', 'ai-search' );
+            } else {
+                $tooltip = __( 'Keyword match - This badge is only visible to editors and administrators.', 'ai-search' );
+            }
+
+            $badge = sprintf(
+                '<span class="ai-search-badge ai-search-badge-lexical" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
+                esc_attr( $tooltip ),
+                esc_url( $icon_url ),
+                esc_attr__( 'AI Search', 'ai-search' ),
+                esc_html__( 'Keyword Match', 'ai-search' )
             );
         } elseif ( $is_ai_result ) {
             // AI Search result with similarity score
@@ -2148,6 +2181,9 @@ class AI_Search {
             }
             .ai-search-badge-exact {
                 background: #1e7e34;
+            }
+            .ai-search-badge-lexical {
+                background: #0a4b78;
             }
         </style>
         <?php

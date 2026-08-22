@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 7.1
-Stable tag: 1.27.0
+Stable tag: 1.28.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -16,12 +16,25 @@ Default WooCommerce search matches keywords. AI Search matches *meaning*. It rea
 
 The result: fewer empty search pages, more products surfaced for long-tail queries, and shoppers who find what they wanted on the first try.
 
+**Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on a sample store. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side.
+
 Also works with blog posts, pages, and any custom post type — so you can use the same intelligent search across your whole site.
+
+### Traditional Results First, AI Results After
+
+AI Search **never replaces the results your search already finds — it adds to them**. Every search runs in three steps, in this order:
+
+1. **Exact matches** — a query that matches a product SKU or an exact product title is always the first result.
+2. **Traditional keyword results** — everything WordPress and WooCommerce search would normally find (products literally containing your search words) comes next, ranked by keyword relevance instead of publish date.
+3. **AI results** — only *below* those, semantic matches are added: products that mean the same thing even when they use different words.
+
+So if a shopper searches for something that literally exists in your store, they see exactly what they would see without the plugin — just better ordered. The AI layer only ever *extends* the results with products the traditional search missed. Installing AI Search will not change or hide the results your customers already find today.
 
 ### Key Features
 
 - **WooCommerce Product Search**: Full product catalog indexing — titles, short and long descriptions, SKUs, categories, tags, and product attributes (size, color, material, etc.). Pre-configured defaults so you can go live in minutes.
 - **Understands Shoppers, Not Just Keywords**: Semantic search means "cozy winter sweater" matches your "merino wool pullover". Long-tail and descriptive queries stop returning empty pages.
+- **Traditional Results Are Never Lost**: Keyword matches always rank above AI suggestions — the AI extends your search results, it never replaces them.
 - **Cross-Lingual & Multilingual**: Works with 100+ languages — Portuguese, Spanish, French, German, Greek, Arabic, Chinese, Japanese, and more. International stores get consistent search quality across every language, and an English query can still match content in other languages.
 - **SKU & Attribute Matching**: Customers can search by SKU fragments, attribute values, or technical specs and still find the right product.
 - **Smart Fallback System**: 4-tier fallback ensures shoppers never hit a zero-result page — if AI search finds nothing, standard WordPress search takes over automatically.
@@ -46,10 +59,10 @@ Also works with blog posts, pages, and any custom post type — so you can use t
 ### How It Works
 
 1. Each product in your WooCommerce catalog is converted into a numeric "meaning fingerprint" (called an embedding) that captures its title, description, SKU, categories, tags, and attributes.
-2. When a shopper types a search query, their query gets its own fingerprint in the same way.
-3. The plugin compares the query's fingerprint against every product's fingerprint and returns the closest matches by meaning — not just by word overlap.
-4. Results are ranked by relevance, so the products shoppers actually want appear first.
-5. If no semantic matches pass the threshold, a 4-tier fallback kicks in so shoppers never hit an empty results page.
+2. When a shopper searches, the plugin first pins exact SKU/title matches, then lists every traditional keyword match (what your search finds today), ranked by relevance.
+3. The query then gets its own meaning fingerprint, which is compared against every product's fingerprint.
+4. The closest semantic matches are appended below the traditional results — extra products the keyword search missed, never replacements for it.
+5. If nothing at all is found, a multi-tier fallback kicks in so shoppers never hit an empty results page.
 
 Embeddings are generated automatically when you publish or update products — no manual work after setup.
 
@@ -76,6 +89,12 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 
 == Frequently Asked Questions ==
 
+### Is there a live demo?
+Yes. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a sample clothing store. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. Nothing there is staged.
+
+### Will installing AI Search change the results my visitors already get?
+No. Results your search already finds are kept and shown first: exact SKU/title matches, then every traditional keyword match (ranked by relevance instead of date). AI results are only *added below* them — extra products the keyword search missed. If a shopper searches for something that literally exists on your site, they will still find it, in the same or a better position.
+
 ### How do "term embeddings" improve search? (v1.26.0)
 On top of the per-post embedding, AI Search now generates one embedding per taxonomy term — every category, tag, and WooCommerce attribute term. At search time, each post's score gets an additive boost from its best-matching term. The practical effect: shoppers searching "trainers" surface products tagged "Sneakers" even when no product description contains the word "trainers". You can manage this on the new **Term Embeddings** tab (opt out of specific taxonomies, bulk-generate embeddings for existing terms) and tune the boost strength via the slider on **Search Configuration**.
 
@@ -92,7 +111,7 @@ Yes. As of v1.25.0, AI Search exposes the following filters for developers:
 * `ai_search_term_embedding_content` — *(v1.26.0)* Customize the text fed to the AI provider when embedding a taxonomy term. Useful for injecting parent-term names, synonym hints, or stripping boilerplate from term descriptions.
 * `ai_search_exact_matches` — *(v1.27.0)* Add or remove post IDs pinned to the top of results as exact lexical matches (SKU / title) before AI ranking. Useful for EAN/GTIN, supplier references, or brand codes.
 
-Plus existing filters: `ai_search_searchable_post_types`, `ai_search_highlight_color`, `ai_search_highlight_text_color`. Code examples are included in the inline PHPDoc above each filter in the plugin source.
+Plus the existing `ai_search_searchable_post_types` filter. Code examples are included in the inline PHPDoc above each filter in the plugin source.
 
 ### Does this work with WooCommerce products?
 Yes — WooCommerce is the primary use case. The plugin indexes product titles, short and long descriptions, SKUs, categories, tags, and product attributes. When you activate the plugin on a store with WooCommerce, the setup wizard automatically prioritizes products and pre-selects the most useful product fields.
@@ -141,7 +160,7 @@ Yes. Search queries are processed through the embedding API but are not stored e
 
 == Screenshots ==
 
-1. AI Search Dashboard - Configure search settings, similarity threshold, and hybrid search balance
+1. AI Search Dashboard - Configure search settings and similarity threshold
 2. AI Search results on the frontend - Badge showing similarity score (visible to admins only by default)
 
 == External Service ==
@@ -155,6 +174,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.28.0 =
+- **Keyword Matches Always Shown Before AI Extras**: WordPress' own search results are no longer discarded when the semantic search finds something. Results now come in three tiers: exact SKU/title matches first, then every product that literally contains the search words (ordered by keyword relevance: title > content > taxonomies > custom fields, not by date), then semantic extras below. Fixes cases where a product named "Beanie with Logo" vanished from a "beanie" search while a loosely-related product appeared.
+- Editors see a blue "Keyword Match" badge on tier-two results; they carry the `ai-search-lexical-match` CSS class.
+- **Accurate Result Counts**: The "Showing all N results" count shown by themes now matches the number of results the plugin actually returns.
+- **Simpler Settings: Hybrid Search Removed**: The Hybrid Search toggle and balance slider are gone. Keyword matching no longer needs configuring — it is always on, as the guaranteed tier above semantic results. Existing `ai_search_hybrid_enabled` / `ai_search_hybrid_balance` options are simply ignored. One less thing to tune.
 
 = 1.27.0 =
 - **Exact SKU & Title Matches Always First**: Before running the semantic search, the plugin now checks the query against WooCommerce SKUs (exact and prefix, variations resolve to their parent product) and exact post titles. Matches are pinned to the top of results with score 1.0 — no setting, always on. Fixes searches for random-looking codes such as Amazon ASINs that scored below the similarity threshold. Editors see a green "Exact Match" badge; results carry the `ai-search-exact-match` CSS class.
