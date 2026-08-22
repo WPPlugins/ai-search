@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 7.1
-Stable tag: 1.28.0
+Stable tag: 1.28.1
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -174,6 +174,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.28.1 =
+- **Fix: secondary search queries now get the full tiered treatment.** The plugin read the searched terms from the global query, so a `WP_Query` with its own `s` parameter (blocks, widgets, AJAX search handlers) was processed with the wrong - usually empty - terms: no exact-match pinning, no AI results, and a wasted embedding request for an empty string. The terms now come from the query being filtered.
 
 = 1.28.0 =
 - **Keyword Matches Always Shown Before AI Extras**: WordPress' own search results are no longer discarded when the semantic search finds something. Results now come in three tiers: exact SKU/title matches first, then every product that literally contains the search words (ordered by keyword relevance: title > content > taxonomies > custom fields, not by date), then semantic extras below. Fixes cases where a product named "Beanie with Logo" vanished from a "beanie" search while a loosely-related product appeared.

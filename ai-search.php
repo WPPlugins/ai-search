@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.28.0
+ * Version: 1.28.1
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.28.0' );
+define( 'AI_SEARCH_VERSION', '1.28.1' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.28.0';
+    const VERSION = '1.28.1';
 
     /**
      * OpenAI API Key.
@@ -786,15 +786,24 @@ class AI_Search {
          */
         $post_type = apply_filters( 'ai_search_searchable_post_types', $post_type, $query );
 
-        $search_query = get_search_query();
-        $search_query = sanitize_text_field( $search_query );
+        // Read the searched terms from the query being filtered, not the
+        // global one: secondary WP_Query instances with their own `s`
+        // (blocks, widgets, AJAX handlers) carry the right terms here,
+        // while get_search_query() answers for the main query - empty on
+        // regular pages, or someone else's terms on a search page (v1.28.1).
+        $raw_search = (string) $query->get( 's' );
+        if ( '' === $raw_search ) {
+            $raw_search = (string) get_search_query( false );
+        }
+
+        $search_query = sanitize_text_field( $raw_search );
         $search_query = strtolower( $search_query );
 
         // The raw (unescaped, unfiltered) query is what we compare against
-        // SKUs and titles. get_search_query() entity-escapes by default,
-        // which would break "Tom & Jerry"; and synonym expansion via the
-        // filter below must never touch a literal SKU (v1.27.0).
-        $exact_query = self::normalize_exact_query( get_search_query( false ) );
+        // SKUs and titles - entity escaping would break "Tom & Jerry", and
+        // synonym expansion via the filter below must never touch a literal
+        // SKU (v1.27.0).
+        $exact_query = self::normalize_exact_query( $raw_search );
 
         /**
          * Filter the search query before it is sent for embedding.
