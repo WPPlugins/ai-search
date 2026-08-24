@@ -57,54 +57,64 @@ class AI_Search_Settings_Pages {
     /**
      * Display tab navigation
      */
+    /**
+     * Map legacy tab slugs (pre-1.29.0) to the consolidated tabs so old
+     * links, bookmarks and admin-post redirects keep working.
+     */
+    private function normalize_tab( $tab ) {
+        $aliases = [
+            'search-config'   => 'search',
+            'quota'           => 'general',
+            'embeddings'      => 'indexing',
+            'term-embeddings' => 'indexing',
+            'custom-fields'   => 'content',
+            'woocommerce'     => 'content',
+            'cache'           => 'tools',
+        ];
+        return isset( $aliases[ $tab ] ) ? $aliases[ $tab ] : $tab;
+    }
+
     private function display_tab_navigation( $active_tab ) {
+        $active_tab = $this->normalize_tab( $active_tab );
+        $tabs = [
+            'general'  => __( 'General', 'ai-search' ),
+            'search'   => __( 'Search', 'ai-search' ),
+            'indexing' => __( 'Indexing', 'ai-search' ),
+            'content'  => __( 'Content', 'ai-search' ),
+            'tools'    => __( 'Tools', 'ai-search' ),
+        ];
         echo '<h2 class="nav-tab-wrapper">';
-        echo '<a href="?page=ai-search&tab=general" class="nav-tab ' . ( $active_tab == 'general' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'General', 'ai-search' ) . '</a>';
-        echo '<a href="?page=ai-search&tab=search-config" class="nav-tab ' . ( $active_tab == 'search-config' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Search Configuration', 'ai-search' ) . '</a>';
-        echo '<a href="?page=ai-search&tab=quota" class="nav-tab ' . ( $active_tab == 'quota' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Quota', 'ai-search' ) . '</a>';
-        echo '<a href="?page=ai-search&tab=embeddings" class="nav-tab ' . ( $active_tab == 'embeddings' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Generate Embeddings', 'ai-search' ) . '</a>';
-        echo '<a href="?page=ai-search&tab=term-embeddings" class="nav-tab ' . ( $active_tab == 'term-embeddings' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Term Embeddings', 'ai-search' ) . '</a>';
-        echo '<a href="?page=ai-search&tab=custom-fields" class="nav-tab ' . ( $active_tab == 'custom-fields' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Custom Fields', 'ai-search' ) . '</a>';
-
-        // Add WooCommerce tab if WooCommerce is active
-        if ( class_exists( 'WooCommerce' ) ) {
-            echo '<a href="?page=ai-search&tab=woocommerce" class="nav-tab ' . ( $active_tab == 'woocommerce' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'WooCommerce', 'ai-search' ) . '</a>';
+        foreach ( $tabs as $slug => $label ) {
+            echo '<a href="?page=ai-search&tab=' . esc_attr( $slug ) . '" class="nav-tab ' . ( $active_tab === $slug ? 'nav-tab-active' : '' ) . '">' . esc_html( $label ) . '</a>';
         }
-
-        echo '<a href="?page=ai-search&tab=cache" class="nav-tab ' . ( $active_tab == 'cache' ? 'nav-tab-active' : '' ) . '">' . esc_html__( 'Cache & Clean', 'ai-search' ) . '</a>';
         echo '</h2>';
     }
-    
-    /**
-     * Display tab content
-     */
+
     private function display_tab_content( $active_tab ) {
+        $active_tab = $this->normalize_tab( $active_tab );
+        $views = plugin_dir_path( __FILE__ ) . 'views/';
+
         switch ( $active_tab ) {
-            case 'general':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-general.php';
+            case 'search':
+                include $views . 'settings-search-config.php';
                 break;
-            case 'search-config':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-search-config.php';
+            case 'indexing':
+                include $views . 'settings-embeddings.php';
+                include $views . 'settings-term-embeddings.php';
                 break;
-            case 'quota':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-quota.php';
-                break;
-            case 'embeddings':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-embeddings.php';
-                break;
-            case 'term-embeddings':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-term-embeddings.php';
-                break;
-            case 'custom-fields':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-custom-fields.php';
-                break;
-            case 'woocommerce':
+            case 'content':
+                include $views . 'settings-custom-fields.php';
                 if ( class_exists( 'WooCommerce' ) ) {
-                    include plugin_dir_path( __FILE__ ) . 'views/settings-woocommerce.php';
+                    include $views . 'settings-woocommerce.php';
                 }
                 break;
-            case 'cache':
-                include plugin_dir_path( __FILE__ ) . 'views/settings-cache.php';
+            case 'tools':
+                include $views . 'settings-cache.php';
+                break;
+            case 'general':
+            default:
+                include $views . 'settings-general.php';
+                include $views . 'settings-quota.php';
                 break;
         }
     }

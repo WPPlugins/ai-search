@@ -74,184 +74,17 @@ if ( $error_message ) {
 <?php endif; ?>
 
 
-<style>
-.ai-search-quota-panel {
-    background: #fff;
-    border: 1px solid #ccd0d4;
-    border-radius: 4px;
-    padding: 30px;
-    margin-top: 20px;
-    max-width: 800px;
-}
-
-.ai-search-quota-panel h2 {
-    margin-top: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #e5e5e5;
-}
-
-.quota-item {
-    margin-bottom: 30px;
-}
-
-.quota-item:last-child {
-    margin-bottom: 0;
-}
-
-.quota-label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    font-weight: 600;
-    font-size: 14px;
-}
-
-.quota-values {
-    font-size: 13px;
-    color: #646970;
-}
-
-.quota-progress-bar {
-    width: 100%;
-    height: 24px;
-    background-color: #f0f0f1;
-    border-radius: 4px;
-    overflow: hidden;
-    position: relative;
-}
-
-.quota-progress-fill {
-    height: 100%;
-    background-color: #2271b1;
-    transition: width 0.3s ease;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-right: 8px;
-}
-
-.quota-progress-fill span {
-    color: #fff;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.quota-status {
-    display: inline-block;
-    padding: 4px 10px;
-    border-radius: 3px;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.quota-ok .quota-status {
-    background-color: #00a32a;
-    color: #fff;
-}
-
-.quota-exceeded .quota-status {
-    background-color: #d63638;
-    color: #fff;
-}
-
-.quota-exceeded .quota-progress-fill {
-    background-color: #d63638;
-}
-
-.quota-info {
-    background: #f0f6fc;
-    border-left: 4px solid #2271b1;
-    padding: 12px 16px;
-    margin-top: 20px;
-    font-size: 13px;
-    color: #1d2327;
-}
-
-.quota-info p {
-    margin: 8px 0;
-}
-
-.quota-info p:first-child {
-    margin-top: 0;
-}
-
-.quota-info p:last-child {
-    margin-bottom: 0;
-}
-
-.quota-warning {
-    background: #fcf0f1;
-    border-left: 4px solid #d63638;
-}
-
-.quota-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #e5e5e5;
-}
-
-.quota-header h2 {
-    margin: 0;
-    padding: 0;
-    border: none;
-}
-
-.quota-refresh-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
-    background: #2271b1;
-    color: #fff;
-    border: none;
-    border-radius: 3px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    transition: background 0.2s ease;
-}
-
-.quota-refresh-btn:hover {
-    background: #135e96;
-}
-
-.quota-refresh-btn:active {
-    background: #0a4b78;
-}
-
-.quota-refresh-btn .dashicons {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-}
-
-.quota-refresh-btn:disabled {
-    background: #8c8f94;
-    cursor: not-allowed;
-}
-
-.quota-last-updated {
-    font-size: 12px;
-    color: #646970;
-    font-style: italic;
-    margin-top: 5px;
-}
-</style>
 
 <?php if ( $using_own_api_key ) : ?>
     <!-- Using Own OpenAI API Key Message -->
-    <div class="ai-search-quota-panel">
+    <div class="ai-search-panel">
         <div class="quota-header">
             <div>
                 <h2><?php esc_html_e( 'Usage Quota', 'ai-search' ); ?></h2>
             </div>
         </div>
 
-        <div class="quota-info" style="background: #f0f6fc; border-left-color: #2271b1;">
+        <div class="ai-search-note">
             <p><strong><?php esc_html_e( 'Using Your Own OpenAI API Key', 'ai-search' ); ?></strong></p>
             <p><?php esc_html_e( 'You are currently using your own OpenAI API key. Quota management is handled directly by OpenAI.', 'ai-search' ); ?></p>
             <p>
@@ -263,7 +96,7 @@ if ( $error_message ) {
                 );
                 ?>
             </p>
-            <p style="margin-bottom: 0;">
+            <p>
                 <a href="?page=ai-search&tab=general" class="button button-secondary">
                     <?php esc_html_e( 'Switch to AI Search Service', 'ai-search' ); ?>
                 </a>
@@ -272,7 +105,7 @@ if ( $error_message ) {
     </div>
 <?php else : ?>
     <!-- AI Search Service Quota Display -->
-    <div class="ai-search-quota-panel">
+    <div class="ai-search-panel">
         <div class="quota-header">
             <div>
                 <h2><?php esc_html_e( 'AI Search Service Quota', 'ai-search' ); ?></h2>
@@ -289,7 +122,7 @@ if ( $error_message ) {
             <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                 <?php wp_nonce_field( 'ai_search_refresh_quota', 'ai_search_quota_nonce' ); ?>
                 <input type="hidden" name="action" value="ai_search_refresh_quota">
-                <button type="submit" class="quota-refresh-btn">
+                <button type="submit" class="button">
                     <span class="dashicons dashicons-update"></span>
                     <?php esc_html_e( 'Refresh Quota', 'ai-search' ); ?>
                 </button>
@@ -369,7 +202,7 @@ if ( $error_message ) {
             </div>
         <?php else : ?>
             <!-- Info Message -->
-            <div class="quota-info">
+            <div class="ai-search-note">
                 <p><strong><?php esc_html_e( 'About Your Quota', 'ai-search' ); ?></strong></p>
                 <p><?php esc_html_e( 'The AI Search Service provides free embeddings with daily and total limits. Daily quota resets every 24 hours.', 'ai-search' ); ?></p>
                 <p><?php esc_html_e( 'If you need more embeddings, please get in touch with us.', 'ai-search' ); ?></p>

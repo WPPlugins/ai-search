@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 7.1
-Stable tag: 1.28.1
+Stable tag: 1.29.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -174,6 +174,13 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.29.0 =
+- **Simpler, native admin**: the settings screens were rebuilt with WordPress core components - no more gradient panels, traffic-light sliders or invented color schemes. Clean white panels, standard notices, one clear explanation per setting.
+- **Five tabs instead of eight**: General (provider, connection and quota), Search (threshold and term boost), Indexing (post and term embeddings together), Content (custom fields and WooCommerce fields together), Tools (cache). Old tab links keep working.
+- **Translations included**: full Spanish (es_ES), Portuguese (pt_PT) and French (fr_FR) translations of the admin interface ship with the plugin.
+- **Index status at a glance**: the Indexing tab now shows, per content type, how many published items are indexed and how many still need AI sync - e.g. "Products: 14 of 18 indexed, 4 need sync".
+- **Honest threshold copy**: the similarity threshold now explains what it actually does - it only affects AI results; exact and keyword matches always appear. The fake "interactive demo" with invented products was removed; a note points to the real threshold tester on your site's search pages.
 
 = 1.28.1 =
 - **Fix: secondary search queries now get the full tiered treatment.** The plugin read the searched terms from the global query, so a `WP_Query` with its own `s` parameter (blocks, widgets, AJAX search handlers) was processed with the wrong - usually empty - terms: no exact-match pinning, no AI results, and a wasted embedding request for an empty string. The terms now come from the query being filtered.

@@ -45,13 +45,13 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
             }
             ?>
 
-            <div class="ai-search-custom-fields-section" style="background: #fff; padding: 15px; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px;">
+            <div class="ai-search-panel">
                 <h3><?php echo esc_html( $post_type->labels->name ); ?> (<?php echo esc_html( $post_type->name ); ?>)</h3>
                 <p class="description"><?php echo sprintf( esc_html__( 'Select custom fields to include in embeddings for %s.', 'ai-search' ), esc_html( strtolower( $post_type->labels->name ) ) ); ?></p>
 
-                <fieldset style="margin: 15px 0;">
+                <fieldset>
                     <?php if ( ! empty( $available_fields ) ) : ?>
-                        <div style="column-count: 3; column-gap: 20px;">
+                        <div class="ai-search-cols-3">
                             <?php foreach ( $available_fields as $field_key ) : ?>
                                 <?php
                                 // Get field label (ACF support)
@@ -66,16 +66,16 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
                                     }
                                 }
                                 ?>
-                                <label style="display: block; margin: 5px 0; break-inside: avoid;">
+                                <label class="ai-search-check-label">
                                     <input type="checkbox"
                                            name="custom_fields[<?php echo esc_attr( $post_type->name ); ?>][]"
                                            value="<?php echo esc_attr( $field_key ); ?>"
                                            <?php checked( in_array( $field_key, $selected_fields ) ); ?>>
                                     <strong><?php echo esc_html( $field_label ); ?></strong>
                                     <?php if ( ! empty( $field_type ) ) : ?>
-                                        <span style="color: #666; font-size: 0.9em;"><?php echo esc_html( $field_type ); ?></span>
+                                        <span class="ai-search-muted"><?php echo esc_html( $field_type ); ?></span>
                                     <?php else : ?>
-                                        <br><code style="font-size: 0.85em; color: #666;"><?php echo esc_html( $field_key ); ?></code>
+                                        <br><code class="ai-search-muted"><?php echo esc_html( $field_key ); ?></code>
                                     <?php endif; ?>
                                 </label>
                             <?php endforeach; ?>
@@ -86,7 +86,7 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
                 </fieldset>
 
                 <?php if ( ! empty( $selected_fields ) ) : ?>
-                    <p style="margin: 10px 0; padding: 10px; background: #e7f3ff; border-left: 3px solid #2271b1;">
+                    <p class="description">
                         <strong><?php esc_html_e( 'Currently selected:', 'ai-search' ); ?></strong> <?php echo sprintf( esc_html__( '%d field(s)', 'ai-search' ), count( $selected_fields ) ); ?>
                     </p>
                 <?php endif; ?>
@@ -99,9 +99,9 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
         </p>
     </form>
 
-    <div class="ai-search-custom-fields-info" style="background: #e7f3ff; padding: 15px; border-left: 4px solid #2271b1; margin: 20px 0;">
+    <div class="ai-search-note">
         <h4><?php esc_html_e( 'About Custom Fields', 'ai-search' ); ?></h4>
-        <ul style="margin: 10px 0 10px 20px;">
+        <ul class="ai-search-list">
             <li><strong><?php esc_html_e( 'What are custom fields?', 'ai-search' ); ?></strong> <?php esc_html_e( 'Additional metadata stored with your posts (created by plugins like ACF, CMB2, or manually).', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Why include them?', 'ai-search' ); ?></strong> <?php esc_html_e( 'Custom fields can contain important searchable information like event dates, locations, product details, etc.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Performance tip:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Only select fields that contain meaningful text content relevant to search.', 'ai-search' ); ?></li>
@@ -146,7 +146,7 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
 
     <div class="ai-search-custom-fields-note" style="background: #fff3cd; padding: 15px; border-left: 4px solid #856404; margin: 20px 0;">
         <h4><?php esc_html_e( 'Important Notes', 'ai-search' ); ?></h4>
-        <ul style="margin: 10px 0 10px 20px;">
+        <ul class="ai-search-list">
             <li><?php esc_html_e( 'Only custom fields that are currently in use will appear in the lists above.', 'ai-search' ); ?></li>
             <li><?php esc_html_e( 'Fields starting with underscore (_) are typically internal meta fields and are excluded.', 'ai-search' ); ?></li>
             <li><?php esc_html_e( 'If you don\'t see a custom field you expect, make sure it\'s being used by at least one published post.', 'ai-search' ); ?></li>

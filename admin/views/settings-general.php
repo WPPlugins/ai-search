@@ -161,14 +161,14 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
             <th scope="row"><?php esc_html_e( 'Service Status', 'ai-search' ); ?></th>
             <td>
                 <?php if ( ! empty( $service_token ) ) : ?>
-                <div class="ai-search-connection-status" style="background: #f0f6fc; padding: 15px; border-radius: 4px; border-left: 4px solid #2271b1; max-width: 400px;">
-                    <p style="margin: 0 0 10px 0;"><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Registered with AI Search Service', 'ai-search' ); ?></p>
+                <div class="ai-search-note">
+                    <p><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Registered with AI Search Service', 'ai-search' ); ?></p>
                     <button type="button" id="check-connection-btn" class="button button-secondary"><?php esc_html_e( 'Check Connection', 'ai-search' ); ?></button>
                     <span id="connection-spinner" style="display: none; margin-left: 10px;"><?php esc_html_e( 'Checking...', 'ai-search' ); ?></span>
                 </div>
                 <?php else : ?>
-                <div class="ai-search-connection-status" style="background: #fff3cd; padding: 15px; border-radius: 4px; border-left: 4px solid #856404; max-width: 400px;">
-                    <p style="margin: 0;"><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Not registered. Save settings to register automatically.', 'ai-search' ); ?></p>
+                <div class="ai-search-note ai-search-note--warning">
+                    <p><strong><?php esc_html_e( 'Status:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Not registered. Save settings to register automatically.', 'ai-search' ); ?></p>
                 </div>
                 <?php endif; ?>
             </td>

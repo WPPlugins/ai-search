@@ -43,7 +43,7 @@ $product_attributes = $this->get_product_attributes();
                     <td>
                         <fieldset>
                             <?php foreach ( $available_fields['content'] as $field_key => $field_label ) : ?>
-                                <label style="display: block; margin: 5px 0;">
+                                <label class="ai-search-check-label">
                                     <input type="checkbox"
                                            name="woocommerce_fields[]"
                                            value="<?php echo esc_attr( $field_key ); ?>"
@@ -64,7 +64,7 @@ $product_attributes = $this->get_product_attributes();
                     <td>
                         <fieldset>
                             <?php foreach ( $available_fields['taxonomies'] as $field_key => $field_label ) : ?>
-                                <label style="display: block; margin: 5px 0;">
+                                <label class="ai-search-check-label">
                                     <input type="checkbox"
                                            name="woocommerce_fields[]"
                                            value="<?php echo esc_attr( $field_key ); ?>"
@@ -89,7 +89,7 @@ $product_attributes = $this->get_product_attributes();
                                 <?php
                                 $field_key = 'attribute_' . $attribute->attribute_name;
                                 ?>
-                                <label style="display: block; margin: 5px 0;">
+                                <label class="ai-search-check-label">
                                     <input type="checkbox"
                                            name="woocommerce_fields[]"
                                            value="<?php echo esc_attr( $field_key ); ?>"
@@ -110,9 +110,9 @@ $product_attributes = $this->get_product_attributes();
         </p>
     </form>
 
-    <div class="ai-search-woocommerce-info" style="background: #e7f3ff; padding: 15px; border-left: 4px solid #2271b1; margin: 20px 0;">
+    <div class="ai-search-note">
         <h4><?php esc_html_e( 'How WooCommerce Integration Works', 'ai-search' ); ?></h4>
-        <ul style="margin: 10px 0 10px 20px;">
+        <ul class="ai-search-list">
             <li><strong><?php esc_html_e( 'Product Descriptions:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Full and short descriptions provide context about your products.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'SKU:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Helps customers find products by their SKU codes.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Categories & Tags:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Improves search relevance by understanding product classification.', 'ai-search' ); ?></li>
@@ -121,7 +121,7 @@ $product_attributes = $this->get_product_attributes();
         </ul>
     </div>
 
-    <div class="ai-search-woocommerce-example" style="background: #fff; padding: 15px; border: 1px solid #ccc; border-radius: 4px; margin: 20px 0;">
+    <div class="ai-search-panel">
         <h4><?php esc_html_e( 'Example Use Cases', 'ai-search' ); ?></h4>
         <table class="widefat">
             <thead>

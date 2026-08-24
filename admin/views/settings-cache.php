@@ -44,7 +44,7 @@ $cache_stats = $this->get_cache_statistics();
         </div>
     <?php endif; ?>
 
-    <div class="ai-search-cache-stats" style="background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 4px; margin: 20px 0;">
+    <div class="ai-search-panel">
         <h3><?php esc_html_e( 'Current Cache Statistics', 'ai-search' ); ?></h3>
         <table class="widefat">
             <thead>
@@ -69,14 +69,14 @@ $cache_stats = $this->get_cache_statistics();
         </table>
     </div>
 
-    <div class="ai-search-cache-actions" style="background: #fff; padding: 20px; border: 1px solid #ccc; border-radius: 4px; margin: 20px 0;">
+    <div class="ai-search-panel">
         <h3><?php esc_html_e( 'Clear Cache', 'ai-search' ); ?></h3>
         <p><?php esc_html_e( 'Choose which type of cache you want to clear. This can help if you\'re experiencing issues or want to regenerate embeddings.', 'ai-search' ); ?></p>
 
-        <div style="margin: 20px 0;">
+        <div class="ai-search-tool-row">
             <h4><?php esc_html_e( 'Clear Embedding Cache (Transients)', 'ai-search' ); ?></h4>
             <p><?php esc_html_e( 'This will clear the temporary cache of embedding API responses. Embeddings will be re-fetched from the API when needed.', 'ai-search' ); ?> <strong><?php esc_html_e( 'This is safe and recommended.', 'ai-search' ); ?></strong></p>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 10px 0;">
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                 <?php wp_nonce_field( 'ai_search_clear_cache' ); ?>
                 <input type="hidden" name="action" value="ai_search_clear_cache">
                 <input type="hidden" name="cache_type" value="transients">
@@ -84,10 +84,10 @@ $cache_stats = $this->get_cache_statistics();
             </form>
         </div>
 
-        <div style="margin: 20px 0; border-top: 1px solid #ddd; padding-top: 20px;">
+        <div class="ai-search-tool-row ai-search-tool-row--sep">
             <h4><?php esc_html_e( 'Clear Post Meta Embeddings (All)', 'ai-search' ); ?></h4>
             <p><?php esc_html_e( 'This will remove all stored embeddings from post metadata.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings manually after this.', 'ai-search' ); ?></strong></p>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 10px 0;" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings after clearing.', 'ai-search' ) ); ?>');">
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings after clearing.', 'ai-search' ) ); ?>');">
                 <?php wp_nonce_field( 'ai_search_clear_cache' ); ?>
                 <input type="hidden" name="action" value="ai_search_clear_cache">
                 <input type="hidden" name="cache_type" value="post_meta">
@@ -95,7 +95,7 @@ $cache_stats = $this->get_cache_statistics();
             </form>
         </div>
 
-        <div style="margin: 20px 0; border-top: 1px solid #ddd; padding-top: 20px;">
+        <div class="ai-search-tool-row ai-search-tool-row--sep">
             <h4><?php esc_html_e( 'Clear Post Meta Embeddings (By Post Type / Taxonomy)', 'ai-search' ); ?></h4>
             <p><?php esc_html_e( 'Select a post type and optionally filter by taxonomy to clear embeddings only for specific posts.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ); ?></strong></p>
             <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache_filtered' ) ); ?>" id="ai-search-clear-filtered-form" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ) ); ?>');">
@@ -112,10 +112,10 @@ $cache_stats = $this->get_cache_statistics();
             </form>
         </div>
 
-        <div style="margin: 20px 0; border-top: 1px solid #ddd; padding-top: 20px; background: #fff3cd; padding: 15px; border-radius: 4px;">
-            <h4 style="color: #856404;"><?php esc_html_e( 'Clear All Embedding Data', 'ai-search' ); ?></h4>
-            <p style="color: #856404;"><strong><?php esc_html_e( 'Warning:', 'ai-search' ); ?></strong> <?php esc_html_e( 'This will remove both transient cache and post meta embeddings. Use this for a complete reset.', 'ai-search' ); ?></p>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 10px 0;" onsubmit="return confirm('<?php echo esc_js( __( 'Are you ABSOLUTELY sure? This will clear ALL embedding data and you will need to regenerate everything.', 'ai-search' ) ); ?>');">
+        <div class="ai-search-note ai-search-note--warning">
+            <h4><?php esc_html_e( 'Clear All Embedding Data', 'ai-search' ); ?></h4>
+            <p><strong><?php esc_html_e( 'Warning:', 'ai-search' ); ?></strong> <?php esc_html_e( 'This will remove both transient cache and post meta embeddings. Use this for a complete reset.', 'ai-search' ); ?></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Are you ABSOLUTELY sure? This will clear ALL embedding data and you will need to regenerate everything.', 'ai-search' ) ); ?>');">
                 <?php wp_nonce_field( 'ai_search_clear_cache' ); ?>
                 <input type="hidden" name="action" value="ai_search_clear_cache">
                 <input type="hidden" name="cache_type" value="all">

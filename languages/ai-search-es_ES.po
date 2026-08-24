@@ -1,0 +1,1167 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AI Search 1.29.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2026-08-23 12:00+0000\n"
+"Language: es_ES\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "\"organic cotton shirt\""
+msgstr "\"camisa de algodón orgánico\""
+
+msgid "\"red summer dress\""
+msgstr "\"vestido rojo de verano\""
+
+msgid "%1$d of %2$d terms have embeddings (%3$d%%)."
+msgstr "%1$d de %2$d términos tienen embeddings (%3$d%%)."
+
+msgid "%1$s (HTTP %2$d)"
+msgstr "%1$s (HTTP %2$d)"
+
+msgid "%1$s (HTTP %2$d: %3$s)"
+msgstr "%1$s (HTTP %2$d: %3$s)"
+
+msgid "%1$s of %2$s"
+msgstr "%1$s de %2$s"
+
+msgid "%1$s of %2$s used today"
+msgstr "%1$s de %2$s usados hoy"
+
+msgid "%d field(s)"
+msgstr "%d campo(s)"
+
+msgid "%s / %s embeddings today"
+msgstr "%s / %s embeddings hoy"
+
+msgid "%s / %s embeddings used"
+msgstr "%s / %s embeddings usados"
+
+msgid "%s published items are not searchable by AI yet. Generate their embeddings below - new content is indexed automatically when published."
+msgstr "%s elementos publicados aún no se pueden buscar con AI. Genera sus embeddings abajo - el contenido nuevo se indexa automáticamente al publicar."
+
+msgid "0% - off"
+msgstr "0% - desactivado"
+
+msgid "10% - broad"
+msgstr "10% - amplio"
+
+msgid "100% - strict"
+msgstr "100% - estricto"
+
+msgid "50% - strong"
+msgstr "50% - fuerte"
+
+msgid "A fresh API token was issued for this site. Your existing usage limits and quotas were preserved."
+msgstr "Se emitió un nuevo token de API para este sitio. Tus límites de uso y cuotas se han conservado."
+
+msgid "AI Provider"
+msgstr "Proveedor de AI"
+
+msgid "AI Search"
+msgstr "AI Search"
+
+msgid "AI Search - Domain Mismatch Detected"
+msgstr "AI Search - Discrepancia de dominio detectada"
+
+msgid "AI Search Result"
+msgstr "Resultado de AI Search"
+
+msgid "AI Search Service (Free)"
+msgstr "AI Search Service (gratuito)"
+
+msgid "AI Search Service Quota"
+msgstr "Cuota del AI Search Service"
+
+msgid "AI Search Service is temporarily unavailable."
+msgstr "El AI Search Service no está disponible temporalmente."
+
+msgid "AI Search Service is working correctly."
+msgstr "El AI Search Service funciona correctamente."
+
+msgid "AI Search Setup Wizard"
+msgstr "Asistente de configuración de AI Search"
+
+msgid "AI Search Status"
+msgstr "Estado de AI Search"
+
+msgid "AI Search needs to generate embeddings for your existing content before semantic search can find it. New and updated posts index automatically from here on out."
+msgstr "AI Search necesita generar embeddings para tu contenido existente antes de que la búsqueda semántica pueda encontrarlo. Las entradas nuevas y actualizadas se indexan automáticamente a partir de ahora."
+
+msgid "AI understands context and meaning"
+msgstr "La AI entiende contexto y significado"
+
+msgid "API Error (Status %1$d): %2$s"
+msgstr "Error de API (estado %1$d): %2$s"
+
+msgid "API returned status code %d"
+msgstr "La API devolvió el código de estado %d"
+
+msgid "About Cache Management"
+msgstr "Acerca de la gestión de caché"
+
+msgid "About Custom Fields"
+msgstr "Acerca de los campos personalizados"
+
+msgid "About Your Quota"
+msgstr "Acerca de tu cuota"
+
+msgid "Active"
+msgstr "Activo"
+
+msgid "Additional metadata stored with your posts (created by plugins like ACF, CMB2, or manually)."
+msgstr "Metadatos adicionales guardados con tus entradas (creados por plugins como ACF, CMB2, o manualmente)."
+
+msgid "After Saving:"
+msgstr "Después de guardar:"
+
+msgid "After saving:"
+msgstr "Después de guardar:"
+
+msgid "All embedding data cleared successfully. %d items removed."
+msgstr "Todos los datos de embeddings se han borrado correctamente. %d elementos eliminados."
+
+msgid "An error occurred. Please try again."
+msgstr "Ha ocurrido un error. Inténtalo de nuevo."
+
+msgid "Are you ABSOLUTELY sure? This will clear ALL embedding data and you will need to regenerate everything."
+msgstr "¿Estás COMPLETAMENTE seguro? Esto borrará TODOS los datos de embeddings y tendrás que regenerarlo todo."
+
+msgid "Are you sure? You will need to regenerate embeddings after clearing."
+msgstr "¿Estás seguro? Tendrás que regenerar los embeddings después de borrar."
+
+msgid "Are you sure? You will need to regenerate embeddings for these posts after clearing."
+msgstr "¿Estás seguro? Tendrás que regenerar los embeddings de estas entradas después de borrar."
+
+msgid "Attributes:"
+msgstr "Atributos:"
+
+msgid "Back"
+msgstr "Volver"
+
+msgid "Basic content available. Consider adding more details or custom fields for better search results."
+msgstr "Contenido básico disponible. Considera añadir más detalles o campos personalizados para mejores resultados."
+
+msgid "Best Practice:"
+msgstr "Buena práctica:"
+
+msgid "Built for WooCommerce stores — help shoppers find the right product every time."
+msgstr "Hecho para tiendas WooCommerce — ayuda a tus clientes a encontrar el producto correcto siempre."
+
+msgid "Cache & Clean"
+msgstr "Caché y limpieza"
+
+msgid "Cache Management"
+msgstr "Gestión de caché"
+
+msgid "Cache Type"
+msgstr "Tipo de caché"
+
+msgid "Capped to stay under your remaining daily quota (%s left). Index more tomorrow or via AI Search \\u2192 Generate Embeddings."
+msgstr "Limitado para no superar tu cuota diaria restante (%s disponibles). Indexa más mañana o en AI Search \\u2192 Generate Embeddings."
+
+msgid "Categories & Tags:"
+msgstr "Categorías y etiquetas:"
+
+msgid "Categories, Attributes (Color), Description"
+msgstr "Categorías, atributos (color), descripción"
+
+msgid "Changes only apply to newly generated or regenerated embeddings."
+msgstr "Los cambios solo se aplican a embeddings generados o regenerados a partir de ahora."
+
+msgid "Check Connection"
+msgstr "Comprobar conexión"
+
+msgid "Checking..."
+msgstr "Comprobando..."
+
+msgid "Choose between using our free service (no API key needed) or your own OpenAI key."
+msgstr "Elige entre nuestro servicio gratuito (sin clave de API) o tu propia clave de OpenAI."
+
+msgid "Choose which type of cache you want to clear. This can help if you're experiencing issues or want to regenerate embeddings."
+msgstr "Elige qué tipo de caché quieres borrar. Útil si tienes problemas o quieres regenerar embeddings."
+
+msgid "Clear All Embedding Data"
+msgstr "Borrar todos los datos de embeddings"
+
+msgid "Clear All Post Meta Embeddings"
+msgstr "Borrar todos los embeddings de post meta"
+
+msgid "Clear Cache"
+msgstr "Borrar caché"
+
+msgid "Clear Embedding Cache"
+msgstr "Borrar caché de embeddings"
+
+msgid "Clear Embedding Cache (Transients)"
+msgstr "Borrar caché de embeddings (transients)"
+
+msgid "Clear Embeddings for Selected"
+msgstr "Borrar embeddings de los seleccionados"
+
+msgid "Clear Post Meta Embeddings (All)"
+msgstr "Borrar embeddings de post meta (todos)"
+
+msgid "Clear Post Meta Embeddings (By Post Type / Taxonomy)"
+msgstr "Borrar embeddings de post meta (por tipo de contenido / taxonomía)"
+
+msgid "Clearing..."
+msgstr "Borrando..."
+
+msgid "Click refresh to load current quota data"
+msgstr "Haz clic en actualizar para cargar los datos de cuota actuales"
+
+msgid "Click this to regenerate the AI embedding for this post. Use this after changing content or custom fields."
+msgstr "Haz clic para regenerar el embedding AI de esta entrada. Úsalo tras cambiar el contenido o los campos personalizados."
+
+msgid "Color, size, material, etc. make searches more specific and accurate."
+msgstr "Color, talla, material, etc. hacen las búsquedas más específicas y precisas."
+
+msgid "Connection error: %s"
+msgstr "Error de conexión: %s"
+
+msgid "Connection failed!"
+msgstr "¡Conexión fallida!"
+
+msgid "Connection successful!"
+msgstr "¡Conexión correcta!"
+
+msgid "Content"
+msgstr "Contenido"
+
+msgid "Content Quality"
+msgstr "Calidad del contenido"
+
+msgid "Content to index:"
+msgstr "Contenido a indexar:"
+
+msgid "Content type"
+msgstr "Tipo de contenido"
+
+msgid "Could not issue a new token. Please try again in a few minutes or contact support."
+msgstr "No se pudo emitir un nuevo token. Inténtalo en unos minutos o contacta con soporte."
+
+msgid "Could not reach OpenAI: %s"
+msgstr "No se pudo contactar con OpenAI: %s"
+
+msgid "Could not reach the AI Search Service: %s"
+msgstr "No se pudo contactar con el AI Search Service: %s"
+
+msgid "Current Cache Statistics"
+msgstr "Estadísticas de caché actuales"
+
+msgid "Currently selected:"
+msgstr "Seleccionado actualmente:"
+
+msgid "Custom Field"
+msgstr "Campo personalizado"
+
+msgid "Custom Fields Settings"
+msgstr "Ajustes de campos personalizados"
+
+msgid "Custom field settings saved successfully! Remember to regenerate embeddings to include the new fields."
+msgstr "¡Ajustes de campos personalizados guardados! Recuerda regenerar los embeddings para incluir los nuevos campos."
+
+msgid "Custom fields can contain important searchable information like event dates, locations, product details, etc."
+msgstr "Los campos personalizados pueden contener información buscable importante como fechas de eventos, ubicaciones, detalles de productos, etc."
+
+msgid "Customer Search"
+msgstr "Búsqueda de clientes"
+
+msgid "Daily Usage"
+msgstr "Uso diario"
+
+msgid "Daily quota exceeded. New embeddings will be available tomorrow."
+msgstr "Cuota diaria superada. Habrá nuevos embeddings disponibles mañana."
+
+msgid "Daily quota hit. Indexed items are saved — come back tomorrow to finish, or visit AI Search → Generate Embeddings."
+msgstr "Cuota diaria alcanzada. Los elementos indexados están guardados — vuelve mañana para terminar, o ve a AI Search → Generate Embeddings."
+
+msgid "Daily quota reached"
+msgstr "Cuota diaria alcanzada"
+
+msgid "Default ON for WooCommerce stores. The boost strength is controlled by the slider on the Search Configuration tab."
+msgstr "Activado por defecto en tiendas WooCommerce. La fuerza del boost se controla con el deslizador de la pestaña Search."
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Description, Tags, Attributes (Material)"
+msgstr "Descripción, etiquetas, atributos (material)"
+
+msgid "Direct lookup for known product codes"
+msgstr "Consulta directa para códigos de producto conocidos"
+
+msgid "Display Options"
+msgstr "Opciones de visualización"
+
+msgid "Done! Continuing to next step\\u2026"
+msgstr "¡Listo! Continuando al siguiente paso\\u2026"
+
+msgid "Each item indexed charges your OpenAI account for one embedding. Each search query also uses one embedding. OpenAI has no daily cap — only your billing applies."
+msgstr "Cada elemento indexado carga un embedding en tu cuenta de OpenAI. Cada búsqueda también usa un embedding. OpenAI no tiene límite diario — solo aplica tu facturación."
+
+msgid "Eligible Taxonomies"
+msgstr "Taxonomías elegibles"
+
+msgid "Embedding Model"
+msgstr "Modelo de embeddings"
+
+msgid "Embedding Transients"
+msgstr "Transients de embeddings"
+
+msgid "Embedding cache (transients) cleared successfully. %d items removed."
+msgstr "Caché de embeddings (transients) borrada correctamente. %d elementos eliminados."
+
+msgid "Embedding generation failed."
+msgstr "La generación de embeddings ha fallado."
+
+msgid "Embedding generation finished: %1$d generated, %2$d failed (of %3$d selected)."
+msgstr "Generación de embeddings terminada: %1$d generados, %2$d fallidos (de %3$d seleccionados)."
+
+msgid "Embedding quota exceeded (daily or total). Check the Quota tab; generation resumes when the quota resets."
+msgstr "Cuota de embeddings superada (diaria o total). Revisa la pestaña de cuota; la generación se reanuda cuando la cuota se renueve."
+
+msgid "Embedding regenerated successfully!"
+msgstr "¡Embedding regenerado correctamente!"
+
+msgid "Embeddings are only generated for published posts. Publish this post to enable AI Search."
+msgstr "Los embeddings solo se generan para entradas publicadas. Publica esta entrada para activar AI Search."
+
+msgid "Embeddings generated for selected terms."
+msgstr "Embeddings generados para los términos seleccionados."
+
+msgid "Embeddings used: %1$s / %2$s (%3$s remaining)"
+msgstr "Embeddings usados: %1$s / %2$s (%3$s restantes)"
+
+msgid "Enable Term Embeddings"
+msgstr "Activar embeddings de términos"
+
+msgid "Enhanced product search"
+msgstr "Búsqueda de productos mejorada"
+
+msgid "Enter your OpenAI API key to use your own account for embeddings."
+msgstr "Introduce tu clave de API de OpenAI para usar tu propia cuenta para embeddings."
+
+msgid "Events"
+msgstr "Eventos"
+
+msgid "Everything is indexed. New content is indexed automatically when published."
+msgstr "Todo está indexado. El contenido nuevo se indexa automáticamente al publicar."
+
+msgid "Exact Match"
+msgstr "Coincidencia exacta"
+
+msgid "Exact match - This badge is only visible to editors and administrators."
+msgstr "Coincidencia exacta - Esta insignia solo es visible para editores y administradores."
+
+msgid "Example Use Cases"
+msgstr "Ejemplos de uso"
+
+msgid "Excellent"
+msgstr "Excelente"
+
+msgid "Failed to reconnect to AI Search Service. Please try again or contact support."
+msgstr "Error al reconectar con el AI Search Service. Inténtalo de nuevo o contacta con soporte."
+
+msgid "Failed to refresh quota data"
+msgstr "Error al actualizar los datos de cuota"
+
+msgid "Failed to regenerate embedding: %s"
+msgstr "Error al regenerar el embedding: %s"
+
+msgid "Fair"
+msgstr "Aceptable"
+
+msgid "Fallback Result"
+msgstr "Resultado de respaldo"
+
+msgid "Fallback result - This badge is only visible to editors and administrators."
+msgstr "Resultado de respaldo - Esta insignia solo es visible para editores y administradores."
+
+msgid "Fast Setup"
+msgstr "Configuración rápida"
+
+msgid "Fields starting with underscore (_) are typically internal meta fields and are excluded."
+msgstr "Los campos que empiezan por guion bajo (_) suelen ser internos y quedan excluidos."
+
+msgid "Filter by Taxonomy:"
+msgstr "Filtrar por taxonomía:"
+
+msgid "Find recipes by ingredients or cooking requirements"
+msgstr "Encuentra recetas por ingredientes o requisitos de preparación"
+
+msgid "Finds dresses by color and season context"
+msgstr "Encuentra vestidos por color y contexto de temporada"
+
+msgid "Free Service"
+msgstr "Servicio gratuito"
+
+msgid "Free to Start"
+msgstr "Gratis para empezar"
+
+msgid "Full and short descriptions provide context about your products."
+msgstr "Las descripciones completa y corta dan contexto sobre tus productos."
+
+msgid "General"
+msgstr "General"
+
+msgid "Generate Embeddings"
+msgstr "Generar embeddings"
+
+msgid "Generate Term Embeddings"
+msgstr "Generar embeddings de términos"
+
+msgid "Generate now &rarr;"
+msgstr "Generar ahora &rarr;"
+
+msgid "Generates an embedding for each term that does not have one yet. Run this once after enabling the feature, and again whenever you add a lot of new terms at once."
+msgstr "Genera un embedding para cada término que aún no lo tenga. Ejecútalo una vez tras activar la función, y de nuevo cuando añadas muchos términos nuevos."
+
+msgid "Generating..."
+msgstr "Generando..."
+
+msgid "Generation was stopped early because the provider returned an error that would repeat for every item. Fix the cause below and run again — items already generated are kept."
+msgstr "La generación se detuvo pronto porque el proveedor devolvió un error que se repetiría en cada elemento. Corrige la causa e inténtalo de nuevo — los elementos ya generados se conservan."
+
+msgid "Get Started"
+msgstr "Empezar"
+
+msgid "Go to the \"Generate Embeddings\" tab and regenerate embeddings for the \"product\" post type."
+msgstr "Ve a la pestaña \"Generate Embeddings\" y regenera los embeddings del tipo de contenido \"product\"."
+
+msgid "Go to the \"Generate Embeddings\" tab to regenerate embeddings with the new fields."
+msgstr "Ve a la pestaña \"Generate Embeddings\" para regenerar los embeddings con los nuevos campos."
+
+msgid "Good"
+msgstr "Bueno"
+
+msgid "Helps customers find products by their SKU codes."
+msgstr "Ayuda a los clientes a encontrar productos por su código SKU."
+
+msgid "How WooCommerce Integration Works"
+msgstr "Cómo funciona la integración con WooCommerce"
+
+msgid "How many posts?"
+msgstr "¿Cuántas entradas?"
+
+msgid "How many?"
+msgstr "¿Cuántos?"
+
+msgid "How much a matching category, tag or attribute lifts an AI result's score. 0% switches term influence off."
+msgstr "Cuánto eleva un término coincidente (categoría, etiqueta o atributo) la puntuación de un resultado AI. 0% desactiva la influencia de los términos."
+
+msgid "How similar an AI result must be to the search before it is shown. This only affects AI results - exact and keyword matches always appear."
+msgstr "Cuán similar debe ser un resultado AI a la búsqueda para mostrarse. Solo afecta a resultados AI - las coincidencias exactas y por palabra clave siempre aparecen."
+
+msgid "How usage works:"
+msgstr "Cómo funciona el uso:"
+
+msgid "If you don't see a custom field you expect, make sure it's being used by at least one published post."
+msgstr "Si no ves un campo personalizado esperado, asegúrate de que lo usa al menos una entrada publicada."
+
+msgid "If you need more embeddings, please get in touch with us."
+msgstr "Si necesitas más embeddings, ponte en contacto con nosotros."
+
+msgid "Important Notes"
+msgstr "Notas importantes"
+
+msgid "Improves search relevance by understanding product classification."
+msgstr "Mejora la relevancia al entender la clasificación de los productos."
+
+msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
+msgstr "Además del embedding de cada entrada, AI Search puede generar un embedding separado para cada término de taxonomía (categoría, etiqueta, atributo). En la búsqueda, cada entrada recibe un impulso aditivo de su término más afín — quien busca \"zapatillas\" encuentra productos etiquetados \"Sneakers\" aunque ninguna descripción mencione zapatillas."
+
+msgid "Index Your Existing Content"
+msgstr "Indexa tu contenido existente"
+
+msgid "Index status"
+msgstr "Estado del índice"
+
+msgid "Index taxonomy terms separately and boost results that match them."
+msgstr "Indexar términos de taxonomía por separado y reforzar resultados que coincidan."
+
+msgid "Indexed"
+msgstr "Indexados"
+
+msgid "Indexed items are saved — fix the cause and continue from AI Search → Generate Embeddings."
+msgstr "Los elementos indexados están guardados — corrige la causa y continúa en AI Search → Generate Embeddings."
+
+msgid "Indexing"
+msgstr "Indexación"
+
+msgid "Indexing and searching share the same daily quota. Each item indexed uses one embedding; each search query uses one embedding. If you run out today, indexing will pause AND semantic search will fall back to standard WordPress search until tomorrow."
+msgstr "La indexación y la búsqueda comparten la misma cuota diaria. Cada elemento indexado usa un embedding; cada búsqueda usa un embedding. Si se agota hoy, la indexación se pausa Y la búsqueda semántica usará la búsqueda estándar de WordPress hasta mañana."
+
+msgid "Invalid post ID"
+msgstr "ID de entrada no válido"
+
+msgid "Invalid post type."
+msgstr "Tipo de contenido no válido."
+
+msgid "Invalid response format from API"
+msgstr "Formato de respuesta de la API no válido"
+
+msgid "Items Count"
+msgstr "Número de elementos"
+
+msgid "Keyword Match"
+msgstr "Coincidencia por palabra clave"
+
+msgid "Keyword match - This badge is only visible to editors and administrators."
+msgstr "Coincidencia por palabra clave - Esta insignia solo es visible para editores y administradores."
+
+msgid "Last updated %s ago"
+msgstr "Actualizado hace %s"
+
+msgid "Let's get you set up in just a few simple steps."
+msgstr "Vamos a configurarlo todo en unos pocos pasos."
+
+msgid "Lifetime total: %1$s of %2$s"
+msgstr "Total acumulado: %1$s de %2$s"
+
+msgid "Limit"
+msgstr "Límite"
+
+msgid "Live in minutes, not hours"
+msgstr "En marcha en minutos, no en horas"
+
+msgid "Loading..."
+msgstr "Cargando..."
+
+msgid "Manage which taxonomies are indexed"
+msgstr "Gestionar qué taxonomías se indexan"
+
+msgid "Matches based on material and product type"
+msgstr "Coincide por material y tipo de producto"
+
+msgid "Maximum terms to process in this run. Lower this if you hit timeouts."
+msgstr "Máximo de términos a procesar en esta ejecución. Bájalo si hay timeouts."
+
+msgid "Needs AI sync"
+msgstr "Necesitan sincronización AI"
+
+msgid "Network error. Your progress is saved — try again from AI Search → Generate Embeddings."
+msgstr "Error de red. Tu progreso está guardado — inténtalo de nuevo en AI Search → Generate Embeddings."
+
+msgid "Never updated"
+msgstr "Nunca actualizado"
+
+msgid "No Embedding"
+msgstr "Sin embedding"
+
+msgid "No OpenAI API key configured. Add one on the General tab."
+msgstr "No hay clave de API de OpenAI configurada. Añade una en la pestaña General."
+
+msgid "No content available for embedding."
+msgstr "No hay contenido disponible para el embedding."
+
+msgid "No custom fields found for this post type."
+msgstr "No se encontraron campos personalizados para este tipo de contenido."
+
+msgid "No eligible taxonomies are enabled."
+msgstr "No hay taxonomías elegibles activadas."
+
+msgid "No eligible taxonomies to process."
+msgstr "No hay taxonomías elegibles que procesar."
+
+msgid "No post type selected"
+msgstr "Ningún tipo de contenido seleccionado"
+
+msgid "No public taxonomies found on this site."
+msgstr "No se encontraron taxonomías públicas en este sitio."
+
+msgid "No service token found. Please register your site first."
+msgstr "No se encontró token del servicio. Registra primero tu sitio."
+
+msgid "Not Ready"
+msgstr "No está listo"
+
+msgid "Not registered."
+msgstr "No registrado."
+
+msgid "Not registered. Save settings to register automatically."
+msgstr "No registrado. Guarda los ajustes para registrarte automáticamente."
+
+msgid "Note:"
+msgstr "Nota:"
+
+msgid "Nothing to do: every published item of the selected type already has an embedding. To regenerate, delete existing embeddings in the Cache & Clean tab first."
+msgstr "Nada que hacer: todos los elementos publicados del tipo seleccionado ya tienen embedding. Para regenerar, borra primero los existentes en la pestaña Tools."
+
+msgid "Only clear post meta if you've changed settings or want to force regeneration."
+msgstr "Borra el post meta solo si cambiaste ajustes o quieres forzar la regeneración."
+
+msgid "Only custom fields that are currently in use will appear in the lists above."
+msgstr "Solo los campos personalizados actualmente en uso aparecen en las listas de arriba."
+
+msgid "Only published posts are embedded (drafts, pending and private posts are skipped)."
+msgstr "Solo se indexan entradas publicadas (borradores, pendientes y privadas se omiten)."
+
+msgid "Only published posts can have embeddings generated."
+msgstr "Solo las entradas publicadas pueden tener embeddings."
+
+msgid "Only select fields that contain meaningful text content relevant to search."
+msgstr "Selecciona solo campos con texto relevante para la búsqueda."
+
+msgid "OpenAI API Key"
+msgstr "Clave de API de OpenAI"
+
+msgid "OpenAI Platform dashboard"
+msgstr "panel de OpenAI Platform"
+
+msgid "OpenAI returned an error (HTTP %1$d: %2$s)"
+msgstr "OpenAI devolvió un error (HTTP %1$d: %2$s)"
+
+msgid "OpenAI returned an unexpected response (HTTP %d)"
+msgstr "OpenAI devolvió una respuesta inesperada (HTTP %d)"
+
+msgid "Optional: Filter posts by a specific taxonomy."
+msgstr "Opcional: filtrar entradas por una taxonomía específica."
+
+msgid "Performance tip:"
+msgstr "Consejo de rendimiento:"
+
+msgid "Permanent embeddings stored in post metadata"
+msgstr "Embeddings permanentes guardados en post meta"
+
+msgid "Permanent storage of embeddings for each post. Clearing requires regeneration."
+msgstr "Almacenamiento permanente de los embeddings de cada entrada. Borrarlos exige regeneración."
+
+msgid "Please save your settings to register with the AI Search Service."
+msgstr "Guarda los ajustes para registrarte en el AI Search Service."
+
+msgid "Please try again later or use your own OpenAI API key instead."
+msgstr "Inténtalo más tarde o usa tu propia clave de API de OpenAI."
+
+msgid "Please try again later."
+msgstr "Inténtalo de nuevo más tarde."
+
+msgid "Poor"
+msgstr "Pobre"
+
+msgid "Post Meta Embeddings"
+msgstr "Embeddings de post meta"
+
+msgid "Post Meta:"
+msgstr "Post meta:"
+
+msgid "Post Type"
+msgstr "Tipo de contenido"
+
+msgid "Post Type:"
+msgstr "Tipo de contenido:"
+
+msgid "Post embeddings"
+msgstr "Embeddings de entradas"
+
+msgid "Post meta embeddings cleared for selected posts. %d items removed."
+msgstr "Embeddings de post meta borrados para las entradas seleccionadas. %d elementos eliminados."
+
+msgid "Post meta embeddings cleared successfully. %d items removed."
+msgstr "Embeddings de post meta borrados correctamente. %d elementos eliminados."
+
+msgid "Post not found."
+msgstr "Entrada no encontrada."
+
+msgid "Processed terms:"
+msgstr "Términos procesados:"
+
+msgid "Processing..."
+msgstr "Procesando..."
+
+msgid "Product Attributes"
+msgstr "Atributos de producto"
+
+msgid "Product Content"
+msgstr "Contenido de producto"
+
+msgid "Product Descriptions:"
+msgstr "Descripciones de producto:"
+
+msgid "Product SKU"
+msgstr "SKU del producto"
+
+msgid "Product SKU search"
+msgstr "Búsqueda por SKU de producto"
+
+msgid "Product attributes like Color, Size, etc. to include in embeddings."
+msgstr "Atributos de producto como color, talla, etc. a incluir en los embeddings."
+
+msgid "Product categories and tags to include in embeddings."
+msgstr "Categorías y etiquetas de producto a incluir en los embeddings."
+
+msgid "Product descriptions and SKU to include in embeddings."
+msgstr "Descripciones y SKU del producto a incluir en los embeddings."
+
+msgid "Properties"
+msgstr "Inmuebles"
+
+msgid "Quota Exceeded"
+msgstr "Cuota superada"
+
+msgid "Quota Limit Reached"
+msgstr "Límite de cuota alcanzado"
+
+msgid "Quota data refreshed successfully."
+msgstr "Datos de cuota actualizados correctamente."
+
+msgid "Ready for AI Search"
+msgstr "Listo para AI Search"
+
+msgid "Ready in minutes, not hours"
+msgstr "Listo en minutos, no en horas"
+
+msgid "Recipes"
+msgstr "Recetas"
+
+msgid "Recommended range for most sites: relevant results with good coverage."
+msgstr "Rango recomendado para la mayoría de sitios: resultados relevantes con buena cobertura."
+
+msgid "Reconnect with Current Domain"
+msgstr "Reconectar con el dominio actual"
+
+msgid "Reconnect with new token"
+msgstr "Reconectar con un nuevo token"
+
+msgid "Refresh Quota"
+msgstr "Actualizar cuota"
+
+msgid "Regenerate Embedding"
+msgstr "Regenerar embedding"
+
+msgid "Registered with AI Search Service"
+msgstr "Registrado en el AI Search Service"
+
+msgid "Relevant Fields"
+msgstr "Campos relevantes"
+
+msgid "Review product search settings"
+msgstr "Revisar ajustes de búsqueda de productos"
+
+msgid "Revisions are not embedded."
+msgstr "Las revisiones no se indexan."
+
+msgid "Rich, detailed content. This will generate a high-quality embedding for precise search results."
+msgstr "Contenido rico y detallado. Generará un embedding de alta calidad para resultados precisos."
+
+msgid "SKU:"
+msgstr "SKU:"
+
+msgid "SKUs, attributes, and categories pre-configured"
+msgstr "SKUs, atributos y categorías preconfigurados"
+
+msgid "Save Changes"
+msgstr "Guardar cambios"
+
+msgid "Save Custom Fields Settings"
+msgstr "Guardar campos personalizados"
+
+msgid "Save Settings"
+msgstr "Guardar ajustes"
+
+msgid "Save Term Embedding Settings"
+msgstr "Guardar ajustes de embeddings de términos"
+
+msgid "Save WooCommerce Settings"
+msgstr "Guardar ajustes de WooCommerce"
+
+msgid "Search"
+msgstr "Búsqueda"
+
+msgid "Search configuration saved."
+msgstr "Configuración de búsqueda guardada."
+
+msgid "Search listings by specific property features"
+msgstr "Busca inmuebles por características específicas"
+
+msgid "Search staff by role, department, or skills"
+msgstr "Busca personal por puesto, departamento o habilidades"
+
+msgid "Select Term:"
+msgstr "Seleccionar término:"
+
+msgid "Select a custom post type and optionally filter by taxonomy/category to generate embeddings for posts that do not yet have them."
+msgstr "Selecciona un tipo de contenido y, opcionalmente, filtra por taxonomía/categoría para generar embeddings de las entradas que aún no los tienen."
+
+msgid "Select a post type and optionally filter by taxonomy to clear embeddings only for specific posts."
+msgstr "Selecciona un tipo de contenido y, opcionalmente, una taxonomía para borrar embeddings solo de entradas específicas."
+
+msgid "Select a specific term to filter posts."
+msgstr "Selecciona un término específico para filtrar entradas."
+
+msgid "Select custom fields to include in embeddings for %s."
+msgstr "Selecciona los campos personalizados a incluir en los embeddings de %s."
+
+msgid "Select which WooCommerce product fields should be included when generating embeddings for product searches. This helps make your product search more accurate and context-aware."
+msgstr "Selecciona qué campos de producto de WooCommerce incluir al generar embeddings. Hace la búsqueda de productos más precisa y contextual."
+
+msgid "Select which custom fields should be included when generating embeddings for each post type. This allows you to include additional metadata in your AI-powered search."
+msgstr "Selecciona qué campos personalizados incluir en los embeddings de cada tipo de contenido. Permite añadir metadatos a la búsqueda AI."
+
+msgid "Selecting higher values (e.g., 400 or more) may cause timeouts or crash the server depending on your hosting limits. Use with caution."
+msgstr "Valores altos (p. ej. 400 o más) pueden causar timeouts o sobrecargar el servidor según los límites de tu hosting. Úsalo con precaución."
+
+msgid "Service Status"
+msgstr "Estado del servicio"
+
+msgid "Settings saved successfully!"
+msgstr "¡Ajustes guardados correctamente!"
+
+msgid "Settings saved successfully! AI Search Service registered."
+msgstr "¡Ajustes guardados! AI Search Service registrado."
+
+msgid "Shoppers find what they mean, not just what they type"
+msgstr "Los clientes encuentran lo que quieren decir, no solo lo que escriben"
+
+msgid "Show %d generated items"
+msgstr "Mostrar %d elementos generados"
+
+msgid "Show AI Search badge to all visitors"
+msgstr "Mostrar la insignia de AI Search a todos los visitantes"
+
+msgid "Similarity threshold"
+msgstr "Umbral de similitud"
+
+msgid "Skip for now"
+msgstr "Omitir por ahora"
+
+msgid "Skip for now &rarr;"
+msgstr "Omitir por ahora &rarr;"
+
+msgid "Skip this step and come back tomorrow to index your content, or switch to your own OpenAI API key for unlimited indexing (AI Search → General Settings)."
+msgstr "Omite este paso y vuelve mañana para indexar tu contenido, o cambia a tu propia clave de OpenAI para indexación ilimitada (AI Search → General Settings)."
+
+msgid "Skipped by the ai_search_should_generate_embedding filter."
+msgstr "Omitido por el filtro ai_search_should_generate_embedding."
+
+msgid "Slug"
+msgstr "Slug"
+
+msgid "Smart Product Search"
+msgstr "Búsqueda inteligente de productos"
+
+msgid "Smart Search"
+msgstr "Búsqueda inteligente"
+
+msgid "Solid content for AI search. The embedding should provide accurate search results."
+msgstr "Contenido sólido para búsqueda AI. El embedding debería dar resultados precisos."
+
+msgid "Status:"
+msgstr "Estado:"
+
+msgid "Step %1$d of %2$d"
+msgstr "Paso %1$d de %2$d"
+
+msgid "Strict: only close matches show. Descriptive searches may return few AI results."
+msgstr "Estricto: solo aparecen coincidencias cercanas. Las búsquedas descriptivas pueden devolver pocos resultados AI."
+
+msgid "Submit"
+msgstr "Enviar"
+
+msgid "Successfully reconnected to AI Search Service with the new domain."
+msgstr "Reconectado al AI Search Service con el nuevo dominio."
+
+msgid "Switch to AI Search Service"
+msgstr "Cambiar al AI Search Service"
+
+msgid "Taxonomies"
+msgstr "Taxonomías"
+
+msgid "Taxonomy"
+msgstr "Taxonomía"
+
+msgid "Team Members"
+msgstr "Equipo"
+
+msgid "Temporary cache of embedding API responses (1 month lifetime)"
+msgstr "Caché temporal de respuestas de la API de embeddings (1 mes de vida)"
+
+msgid "Temporary cache that speeds up repeated requests. Safe to clear anytime."
+msgstr "Caché temporal que acelera peticiones repetidas. Se puede borrar sin riesgo."
+
+msgid "Term boost"
+msgstr "Impulso por términos"
+
+msgid "Term embedding settings saved."
+msgstr "Ajustes de embeddings de términos guardados."
+
+msgid "Term embeddings"
+msgstr "Embeddings de términos"
+
+msgid "Terms"
+msgstr "Términos"
+
+msgid "That taxonomy is currently disabled in settings."
+msgstr "Esa taxonomía está desactivada en los ajustes."
+
+msgid "The AI Search Service did not return an embedding."
+msgstr "El AI Search Service no devolvió un embedding."
+
+msgid "The AI Search Service is temporarily unavailable. Try again in a few minutes."
+msgstr "El AI Search Service no está disponible temporalmente. Inténtalo en unos minutos."
+
+msgid "The AI Search Service provides free embeddings with daily and total limits. Daily quota resets every 24 hours."
+msgstr "El AI Search Service ofrece embeddings gratuitos con límites diarios y totales. La cuota diaria se renueva cada 24 horas."
+
+msgid "The AI Search Service rejected this site's token. Use \"Reconnect with new token\" on the General tab."
+msgstr "El AI Search Service rechazó el token de este sitio. Usa \"Reconectar con un nuevo token\" en la pestaña General."
+
+msgid "The AI Search Service response did not contain an embedding."
+msgstr "La respuesta del AI Search Service no contenía un embedding."
+
+msgid "The AI Search Service returned an empty embedding."
+msgstr "El AI Search Service devolvió un embedding vacío."
+
+msgid "The AI Search Service returned an error."
+msgstr "El AI Search Service devolvió un error."
+
+msgid "The AI provider did not return an embedding."
+msgstr "El proveedor de AI no devolvió un embedding."
+
+msgid "The generation report has expired. Run Generate Embeddings again to see results."
+msgstr "El informe de generación ha caducado. Ejecuta Generate Embeddings de nuevo para ver los resultados."
+
+msgid "The post has no text to embed (empty title, content and custom fields)."
+msgstr "La entrada no tiene texto para indexar (título, contenido y campos personalizados vacíos)."
+
+msgid "The same details are written to the PHP error log (wp-content/debug.log when WP_DEBUG_LOG is on)."
+msgstr "Los mismos detalles se escriben en el log de errores de PHP (wp-content/debug.log con WP_DEBUG_LOG activo)."
+
+msgid "The site is not connected to the AI Search Service (no token). Open the General tab and run the connection check."
+msgstr "El sitio no está conectado al AI Search Service (sin token). Abre la pestaña General y ejecuta la comprobación de conexión."
+
+msgid "The small model offers great performance at lower cost. The large model provides higher accuracy but costs more. Changing model requires regenerating all embeddings."
+msgstr "El modelo small ofrece gran rendimiento a menor coste. El large da más precisión pero cuesta más. Cambiar de modelo exige regenerar todos los embeddings."
+
+msgid "This badge is only visible to editors and administrators."
+msgstr "Esta insignia solo es visible para editores y administradores."
+
+msgid "This is safe and recommended."
+msgstr "Esto es seguro y recomendado."
+
+msgid "This is the text that will be converted into an AI embedding. It includes the title, content, and any configured custom fields (HTML and shortcodes removed)."
+msgstr "Este es el texto que se convertirá en un embedding AI. Incluye el título, el contenido y los campos personalizados configurados (HTML y shortcodes eliminados)."
+
+msgid "This only generates embeddings for posts that don't have them yet. To regenerate existing embeddings, first delete them in the %s tab."
+msgstr "Esto solo genera embeddings para entradas que aún no los tienen. Para regenerar, borra primero los existentes en la pestaña %s."
+
+msgid "This post does not have an embedding. Click \"Generate Embedding\" below."
+msgstr "Esta entrada no tiene embedding. Haz clic en \"Generate Embedding\" abajo."
+
+msgid "This post has an embedding and will appear in AI-powered search results."
+msgstr "Esta entrada tiene embedding y aparecerá en los resultados de búsqueda AI."
+
+msgid "This result contains your search words."
+msgstr "Este resultado contiene las palabras de tu búsqueda."
+
+msgid "This result matches your search exactly (SKU or title)."
+msgstr "Este resultado coincide exactamente con tu búsqueda (SKU o título)."
+
+msgid "This result was found using AI-powered semantic search."
+msgstr "Este resultado se encontró mediante búsqueda semántica AI."
+
+msgid "This result was found using fallback search (no AI embedding available)."
+msgstr "Este resultado se encontró con la búsqueda de respaldo (sin embedding AI disponible)."
+
+msgid "This will clear the temporary cache of embedding API responses. Embeddings will be re-fetched from the API when needed."
+msgstr "Esto borra la caché temporal de respuestas de la API. Los embeddings se volverán a obtener cuando haga falta."
+
+msgid "This will register a new token for the current domain."
+msgstr "Esto registrará un nuevo token para el dominio actual."
+
+msgid "This will remove all stored embeddings from post metadata."
+msgstr "Esto elimina todos los embeddings guardados en post meta."
+
+msgid "This will remove both transient cache and post meta embeddings. Use this for a complete reset."
+msgstr "Esto elimina la caché transient y los embeddings de post meta. Úsalo para un reinicio completo."
+
+msgid "To review your usage limits and billing information, please visit your %s."
+msgstr "Para revisar tus límites de uso y facturación, visita tu %s."
+
+msgid "To try different thresholds against real results, open any search page on your site while logged in - a threshold tester appears in the bottom-right corner."
+msgstr "Para probar umbrales con resultados reales, abre cualquier página de búsqueda del sitio con la sesión iniciada - aparece un probador abajo a la derecha."
+
+msgid "Token recovered!"
+msgstr "¡Token recuperado!"
+
+msgid "Token recovery failed."
+msgstr "La recuperación del token ha fallado."
+
+msgid "Tools"
+msgstr "Herramientas"
+
+msgid "Total Embeddings"
+msgstr "Total de embeddings"
+
+msgid "Total quota exceeded. Consider upgrading your plan or using your own OpenAI API key."
+msgstr "Cuota total superada. Considera mejorar tu plan o usar tu propia clave de OpenAI."
+
+msgid "Transform your WordPress search with AI-powered intelligence"
+msgstr "Transforma la búsqueda de tu WordPress con inteligencia AI"
+
+msgid "Transients:"
+msgstr "Transients:"
+
+msgid "Unable to connect to AI Search Service. Please check your connection and try again."
+msgstr "No se pudo conectar con el AI Search Service. Comprueba la conexión e inténtalo de nuevo."
+
+msgid "Unable to reach AI Search Service. Please try again later."
+msgstr "No se pudo contactar con el AI Search Service. Inténtalo más tarde."
+
+msgid "Unauthorized"
+msgstr "No autorizado"
+
+msgid "Unauthorized access"
+msgstr "Acceso no autorizado"
+
+msgid "Uncheck a taxonomy to skip generating embeddings for its terms (useful for huge or low-value taxonomies)."
+msgstr "Desmarca una taxonomía para no generar embeddings de sus términos (útil para taxonomías enormes o poco útiles)."
+
+msgid "Up to 10,000 embeddings included"
+msgstr "Hasta 10.000 embeddings incluidos"
+
+msgid "Up to date"
+msgstr "Al día"
+
+msgid "Usage Quota"
+msgstr "Cuota de uso"
+
+msgid "Use"
+msgstr "Usar"
+
+msgid "Use the \"Generate Term Embeddings\" button below to fill the gap. Each missing term consumes one embedding from your quota."
+msgstr "Usa el botón \"Generate Term Embeddings\" de abajo para cubrir el hueco. Cada término que falte consume un embedding de la cuota."
+
+msgid "Users can search by location or event details"
+msgstr "Los usuarios pueden buscar por ubicación o detalles del evento"
+
+msgid "Using Your Own OpenAI API Key"
+msgstr "Usando tu propia clave de API de OpenAI"
+
+msgid "Very broad: almost everything loosely related will show. Expect some noise."
+msgstr "Muy amplio: aparecerá casi todo lo vagamente relacionado. Espera algo de ruido."
+
+msgid "Very limited content. Add more text, descriptions, or configure custom fields to improve search accuracy."
+msgstr "Contenido muy limitado. Añade más texto, descripciones, o configura campos personalizados para mejorar la precisión."
+
+msgid "View Embedding Content"
+msgstr "Ver contenido del embedding"
+
+msgid "Warning:"
+msgstr "Advertencia:"
+
+msgid "Welcome to AI Search for WooCommerce!"
+msgstr "¡Bienvenido a AI Search para WooCommerce!"
+
+msgid "Welcome to AI Search!"
+msgstr "¡Bienvenido a AI Search!"
+
+msgid "What are custom fields?"
+msgstr "¿Qué son los campos personalizados?"
+
+msgid "When disabled, only editors and administrators see the badge on search results."
+msgstr "Si está desactivado, solo los editores y administradores ven la insignia en los resultados."
+
+msgid "Why Include It"
+msgstr "Por qué incluirlo"
+
+msgid "Why It Helps"
+msgstr "Por qué ayuda"
+
+msgid "Why include them?"
+msgstr "¿Por qué incluirlos?"
+
+msgid "Why items failed:"
+msgstr "Motivos de los fallos:"
+
+msgid "WooCommerce Product Search Settings"
+msgstr "Ajustes de búsqueda de productos WooCommerce"
+
+msgid "WooCommerce Ready"
+msgstr "Listo para WooCommerce"
+
+msgid "WooCommerce detected. The plugin has been pre-configured with product-friendly defaults — short descriptions, categories, and attributes are already included in your store's search index."
+msgstr "WooCommerce detectado. El plugin se ha preconfigurado con valores para tiendas — descripciones cortas, categorías y atributos ya están incluidos en el índice de búsqueda."
+
+msgid "WooCommerce field settings saved successfully! Remember to regenerate embeddings for products to include the new fields."
+msgstr "¡Ajustes de campos de WooCommerce guardados! Recuerda regenerar los embeddings de los productos para incluir los nuevos campos."
+
+msgid "WooCommerce is not active. This tab is only available when WooCommerce is installed and activated."
+msgstr "WooCommerce no está activo. Esta pestaña solo está disponible con WooCommerce instalado y activado."
+
+msgid "WooCommerce mode"
+msgstr "Modo WooCommerce"
+
+msgid "WooCommerce-Ready Defaults"
+msgstr "Valores predeterminados listos para WooCommerce"
+
+msgid "Word count: %d | Character count: %d"
+msgstr "Palabras: %d | Caracteres: %d"
+
+msgid "You are currently using your own OpenAI API key. Quota management is handled directly by OpenAI."
+msgstr "Estás usando tu propia clave de API de OpenAI. La gestión de cuota la hace directamente OpenAI."
+
+msgid "You do not have permission to edit this post"
+msgstr "No tienes permiso para editar esta entrada"
+
+msgid "You will need to regenerate embeddings for these posts after clearing."
+msgstr "Tendrás que regenerar los embeddings de estas entradas después de borrar."
+
+msgid "You will need to regenerate embeddings manually after this."
+msgstr "Tendrás que regenerar los embeddings manualmente después de esto."
+
+msgid "You've used all of today's embeddings. Indexing will pause until tomorrow — and because search queries also consume the same quota, semantic search on your site is using fallback results for the rest of the day."
+msgstr "Has usado todos los embeddings de hoy. La indexación se pausa hasta mañana — y como las búsquedas consumen la misma cuota, la búsqueda semántica usará resultados de respaldo el resto del día."
+
+msgid "Your AI Search Service token was registered for %1$s but your site is now running on %2$s. This may cause the search to fail."
+msgstr "El token del AI Search Service se registró para %1$s pero tu sitio ahora está en %2$s. Esto puede hacer que la búsqueda falle."
+
+msgid "Your daily quota"
+msgstr "Tu cuota diaria"
+
+msgid "Your own OpenAI API Key"
+msgstr "Tu propia clave de API de OpenAI"
+
+msgid "Your token is no longer recognized by the service. You can reconnect by issuing a fresh token — your usage limits and quotas will be preserved."
+msgstr "El servicio ya no reconoce tu token. Puedes reconectar emitiendo un nuevo token — tus límites y cuotas se conservarán."
+
+msgid "and %d more"
+msgstr "y %d más"
+
+msgid "bedrooms, location, price, amenities"
+msgstr "habitaciones, ubicación, precio, comodidades"
+
+msgid "event_location, event_description"
+msgstr "event_location, event_description"
+
+msgid "ingredients, cooking_time, difficulty"
+msgstr "ingredients, cooking_time, difficulty"
+
+msgid "job_title, department, expertise"
+msgstr "job_title, department, expertise"
+
+msgid "text-embedding-3-large (Higher quality)"
+msgstr "text-embedding-3-large (mayor calidad)"
+
+msgid "text-embedding-3-small (Recommended)"
+msgstr "text-embedding-3-small (recomendado)"
+
+msgid "— All (no filter) —"
+msgstr "— Todos (sin filtro) —"
+
+msgid "— All enabled taxonomies —"
+msgstr "— Todas las taxonomías activas —"
+
+msgid "— All terms —"
+msgstr "— Todos los términos —"
+
+msgid "— Error loading terms —"
+msgstr "— Error al cargar términos —"
+
+msgid "— No terms found —"
+msgstr "— No se encontraron términos —"
+
+msgid "— Select a term —"
+msgstr "— Seleccionar un término —"

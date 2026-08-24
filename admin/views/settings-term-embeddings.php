@@ -76,15 +76,16 @@ $indexed_terms = (int) $wpdb->get_var( $wpdb->prepare(
 $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
 ?>
 
-<h2><?php esc_html_e( 'Term Embeddings', 'ai-search' ); ?></h2>
+<div class="ai-search-panel">
+<h2><?php esc_html_e( 'Term embeddings', 'ai-search' ); ?></h2>
 
-<p style="max-width: 760px;">
+<p class="description">
     <?php esc_html_e( 'In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers.', 'ai-search' ); ?>
 </p>
 
 <!-- Status box -->
-<div style="background: #f0f6fc; border-left: 4px solid #2271b1; padding: 12px 16px; margin: 20px 0; max-width: 760px;">
-    <strong style="color: #2271b1;">
+<div class="ai-search-note">
+    <strong>
         <?php
         printf(
             /* translators: 1: number of indexed terms, 2: total eligible terms, 3: percentage */
@@ -96,11 +97,11 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
         ?>
     </strong>
     <?php if ( $total_terms > 0 && $indexed_terms < $total_terms ) : ?>
-        <p style="margin: 6px 0 0;">
+        <p>
             <?php esc_html_e( 'Use the "Generate Term Embeddings" button below to fill the gap. Each missing term consumes one embedding from your quota.', 'ai-search' ); ?>
         </p>
     <?php elseif ( $total_terms === 0 ) : ?>
-        <p style="margin: 6px 0 0;">
+        <p>
             <?php esc_html_e( 'No eligible taxonomies are enabled.', 'ai-search' ); ?>
         </p>
     <?php endif; ?>
@@ -112,18 +113,18 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
     <input type="hidden" name="ai_search_save_term_settings" value="1" />
 
     <h3><?php esc_html_e( 'Enable Term Embeddings', 'ai-search' ); ?></h3>
-    <label style="font-weight: 600;">
+    <label>
         <input type="checkbox"
                name="ai_search_term_embeddings_enabled"
                value="1"
                <?php checked( $enabled ); ?> />
         <?php esc_html_e( 'Index taxonomy terms separately and boost results that match them.', 'ai-search' ); ?>
     </label>
-    <p class="description" style="margin-left: 26px;">
+    <p class="description">
         <?php esc_html_e( 'Default ON for WooCommerce stores. The boost strength is controlled by the slider on the Search Configuration tab.', 'ai-search' ); ?>
     </p>
 
-    <h3 style="margin-top: 32px;"><?php esc_html_e( 'Eligible Taxonomies', 'ai-search' ); ?></h3>
+    <h3><?php esc_html_e( 'Eligible Taxonomies', 'ai-search' ); ?></h3>
     <p class="description">
         <?php esc_html_e( 'Uncheck a taxonomy to skip generating embeddings for its terms (useful for huge or low-value taxonomies).', 'ai-search' ); ?>
     </p>
@@ -131,10 +132,10 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
     <?php if ( empty( $eligible_taxonomies ) ) : ?>
         <p><em><?php esc_html_e( 'No public taxonomies found on this site.', 'ai-search' ); ?></em></p>
     <?php else : ?>
-        <table class="widefat striped" style="max-width: 760px;">
+        <table class="widefat striped ai-search-maxw">
             <thead>
                 <tr>
-                    <th style="width: 50px;"><?php esc_html_e( 'Use', 'ai-search' ); ?></th>
+                    <th class="check-column" style="width:50px;"><?php esc_html_e( 'Use', 'ai-search' ); ?></th>
                     <th><?php esc_html_e( 'Taxonomy', 'ai-search' ); ?></th>
                     <th><?php esc_html_e( 'Slug', 'ai-search' ); ?></th>
                     <th style="text-align: right;"><?php esc_html_e( 'Terms', 'ai-search' ); ?></th>
@@ -226,6 +227,7 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
         </button>
     </p>
 </form>
+</div>
 
 <script>
 function aiSearchToggleDisabledTax(cb, slug) {
