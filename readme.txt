@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 7.1
-Stable tag: 1.29.0
+Stable tag: 1.30.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -174,6 +174,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.30.0 =
+- **Products found by their categories and tags**: search now also finds products whose *category or tag* matches what you typed, even when the product's own text does not. A shopper searching "trainers" finds items tagged "Sneakers"; "running shoes" finds them too. Until now those products could stay invisible because their description never used your customer's word.
+- Term-only matches are scored conservatively and can never outrank an exact SKU/title match or a strong content match - they are added to the results, never in front of them.
+- New developer filter `ai_search_term_match_threshold` to tune (per taxonomy) how close a term must be to the query before it pulls in its products.
+- Requires term embeddings to be enabled (Indexing tab) - already the default on WooCommerce stores.
 
 = 1.29.0 =
 - **Simpler, native admin**: the settings screens were rebuilt with WordPress core components - no more gradient panels, traffic-light sliders or invented color schemes. Clean white panels, standard notices, one clear explanation per setting.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.29.0
+ * Version: 1.30.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.29.0' );
+define( 'AI_SEARCH_VERSION', '1.30.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.29.0';
+    const VERSION = '1.30.0';
 
     /**
      * OpenAI API Key.
@@ -102,6 +102,25 @@ class AI_Search {
      * @var int[]
      */
     private static $lexical_match_ids = [];
+
+    /**
+     * Minimum cosine similarity for a taxonomy term to seed phase-two
+     * retrieval (v1.30.0).
+     *
+     * Terms are short strings, so their similarity scores sit lower than
+     * document-length text: measured against a "Sneakers" tag, true
+     * synonyms land at 0.53-0.82 ("trainers", "running shoes", "shoes")
+     * while unrelated queries stay at 0.18-0.27 ("kitchen table",
+     * "umbrella"). 0.45 sits in that gap. Tunable per taxonomy via the
+     * `ai_search_term_match_threshold` filter.
+     */
+    const TERM_MATCH_THRESHOLD = 0.45;
+
+    /**
+     * Cap on posts pulled in by term-seeded retrieval, so a broad term
+     * ("Shirts") cannot flood the result set (v1.30.0).
+     */
+    const TERM_CANDIDATE_LIMIT = 200;
 
     /**
      * Whether term-level embeddings are enabled (v1.26.0).
@@ -893,8 +912,24 @@ class AI_Search {
         // Reset per-request term similarity cache for this query.
         $this->term_sim_cache = [];
 
-        // Process posts in batches for better memory management
+        // Phase one: score posts that have their own content embedding.
         $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
+
+        // Phase two (v1.30.0): posts reachable only through a matching
+        // taxonomy term. Union with phase one; term-only hits never lower
+        // a score content matching already earned.
+        $term_candidates = $this->find_posts_by_term_match( $query_embedding, $post_type );
+        if ( ! empty( $term_candidates ) ) {
+            $term_candidates = array_filter(
+                $term_candidates,
+                function ( $score ) use ( $threshold ) {
+                    return $score >= $threshold;
+                }
+            );
+            if ( ! empty( $term_candidates ) ) {
+                $similarities = self::merge_term_candidates( $similarities, $term_candidates );
+            }
+        }
 
         if ( empty( $similarities ) && empty( $exact_ids ) && empty( $lexical_scores ) ) {
             // Nothing lexical, nothing semantic — try the fallback tiers.
@@ -1481,6 +1516,170 @@ class AI_Search {
         }
         $boosted = $base_score + ( $term_weight / 100 ) * $max_term_sim;
         return min( 1.0, $boosted );
+    }
+
+    /**
+     * Phase two: find posts through their taxonomy terms (v1.30.0).
+     *
+     * Phase one only scores posts that already have a content embedding,
+     * so a product whose only real signal is its category ("Sneakers" for
+     * a "trainers" search) can never clear the threshold - its content
+     * score is near zero and the additive boost is capped by term weight.
+     *
+     * This method compares the query against every eligible term embedding
+     * once, keeps the terms that genuinely match, then pulls the posts
+     * attached to them straight from wp_term_relationships (indexed, cheap).
+     * Posts found this way get a damped synthetic score.
+     *
+     * @since 1.30.0
+     *
+     * @param array        $query_embedding The search query embedding.
+     * @param string|array $post_type       Post type(s) being searched.
+     * @return array Map of post ID => synthetic score.
+     */
+    private function find_posts_by_term_match( $query_embedding, $post_type ) {
+        global $wpdb;
+
+        if ( empty( $query_embedding ) || ! $this->term_embeddings_enabled || $this->term_weight <= 0 ) {
+            return [];
+        }
+
+        // Every term that has an embedding, with its taxonomy so the
+        // admin's opt-out list can be honoured without extra queries.
+        $rows = $wpdb->get_results(
+            "SELECT tm.term_id, tt.term_taxonomy_id, tt.taxonomy, tm.meta_value AS embedding_json
+             FROM {$wpdb->termmeta} tm
+             INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = tm.term_id
+             WHERE tm.meta_key = '_ai_search_term_embedding'"
+        );
+        if ( empty( $rows ) ) {
+            return [];
+        }
+
+        $disabled  = (array) $this->disabled_taxonomies;
+        $matched   = [];
+        foreach ( $rows as $row ) {
+            if ( in_array( $row->taxonomy, $disabled, true ) ) {
+                continue;
+            }
+
+            $term_id = (int) $row->term_id;
+            if ( isset( $this->term_sim_cache[ $term_id ] ) ) {
+                $sim = $this->term_sim_cache[ $term_id ];
+            } else {
+                $decoded = json_decode( $row->embedding_json, true );
+                if ( ! empty( $decoded['embedding'] ) ) {
+                    $decoded = $decoded['embedding'];
+                }
+                if ( ! is_array( $decoded ) || empty( $decoded ) ) {
+                    $this->term_sim_cache[ $term_id ] = 0.0;
+                    continue;
+                }
+                $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                $this->term_sim_cache[ $term_id ] = $sim;
+            }
+
+            /**
+             * Filter the similarity a taxonomy term needs to pull in the
+             * posts attached to it during phase-two retrieval.
+             *
+             * @since 1.30.0
+             *
+             * @param float  $threshold Minimum cosine similarity (0-1).
+             * @param string $taxonomy  The term's taxonomy.
+             */
+            $term_threshold = (float) apply_filters( 'ai_search_term_match_threshold', self::TERM_MATCH_THRESHOLD, $row->taxonomy );
+
+            if ( $sim >= $term_threshold ) {
+                $matched[ (int) $row->term_taxonomy_id ] = $sim;
+            }
+        }
+
+        if ( empty( $matched ) ) {
+            return [];
+        }
+
+        // Best-matching terms first, so the candidate cap keeps the most
+        // relevant posts when a query matches many terms.
+        arsort( $matched );
+        $matched = array_slice( $matched, 0, 25, true );
+
+        $post_types = array_values( array_filter( array_map( 'strval', (array) $post_type ) ) );
+        if ( empty( $post_types ) ) {
+            return [];
+        }
+
+        $tt_ids       = array_keys( $matched );
+        $tt_place     = implode( ',', array_fill( 0, count( $tt_ids ), '%d' ) );
+        $type_place   = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+        $hidden_sql   = $this->get_hidden_from_search_sql();
+
+        $sql = "SELECT tr.object_id, tr.term_taxonomy_id
+                FROM {$wpdb->term_relationships} tr
+                INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+                WHERE tr.term_taxonomy_id IN ({$tt_place})
+                  AND p.post_status = 'publish'
+                  AND p.post_type IN ({$type_place})"
+                . $hidden_sql . "
+                LIMIT " . (int) self::TERM_CANDIDATE_LIMIT;
+
+        $relations = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $tt_ids, $post_types ) ) );
+        if ( empty( $relations ) ) {
+            return [];
+        }
+
+        $scores = [];
+        foreach ( $relations as $rel ) {
+            $post_id = (int) $rel->object_id;
+            $sim     = isset( $matched[ (int) $rel->term_taxonomy_id ] ) ? $matched[ (int) $rel->term_taxonomy_id ] : 0.0;
+            $score   = self::term_only_score( $sim, $this->term_weight );
+            if ( ! isset( $scores[ $post_id ] ) || $scores[ $post_id ] < $score ) {
+                $scores[ $post_id ] = $score;
+            }
+        }
+
+        return $scores;
+    }
+
+    /**
+     * Score a synthetic result for a post found only through a matching
+     * taxonomy term (phase two).
+     *
+     * A term-only match is real evidence but weaker than the post's own
+     * content matching, so it is damped by the same term-weight the admin
+     * already tuned: `score = term_sim * (weight / 100 + 0.5)`, clamped
+     * below 1.0 so a term hit can never outrank an exact match.
+     *
+     * @since 1.30.0
+     *
+     * @param float $term_sim    Cosine similarity of the matching term (0-1).
+     * @param int   $term_weight Term weight as a percent (0-50).
+     * @return float Synthetic score (0-0.99).
+     */
+    public static function term_only_score( $term_sim, $term_weight ) {
+        $term_sim    = max( 0.0, min( 1.0, (float) $term_sim ) );
+        $term_weight = max( 0, min( 50, (int) $term_weight ) );
+        return min( 0.99, $term_sim * ( $term_weight / 100 + 0.5 ) );
+    }
+
+    /**
+     * Merge phase-two (term-seeded) scores into the phase-one map without
+     * ever lowering a post that content matching already scored higher.
+     *
+     * @since 1.30.0
+     *
+     * @param array $content_scores id => score from post embeddings.
+     * @param array $term_scores    id => synthetic score from term matches.
+     * @return array Merged id => score map, sorted desc.
+     */
+    public static function merge_term_candidates( array $content_scores, array $term_scores ) {
+        foreach ( $term_scores as $id => $score ) {
+            if ( ! isset( $content_scores[ $id ] ) || $content_scores[ $id ] < $score ) {
+                $content_scores[ $id ] = $score;
+            }
+        }
+        arsort( $content_scores );
+        return $content_scores;
     }
 
     /**
