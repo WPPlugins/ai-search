@@ -51,7 +51,7 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
 
                 <fieldset>
                     <?php if ( ! empty( $available_fields ) ) : ?>
-                        <div class="ai-search-cols-3">
+                        <div class="ai-search-checkgrid">
                             <?php foreach ( $available_fields as $field_key ) : ?>
                                 <?php
                                 // Get field label (ACF support)
@@ -66,17 +66,19 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
                                     }
                                 }
                                 ?>
-                                <label class="ai-search-check-label">
+                                <label class="ai-search-checkcard">
                                     <input type="checkbox"
                                            name="custom_fields[<?php echo esc_attr( $post_type->name ); ?>][]"
                                            value="<?php echo esc_attr( $field_key ); ?>"
                                            <?php checked( in_array( $field_key, $selected_fields ) ); ?>>
-                                    <strong><?php echo esc_html( $field_label ); ?></strong>
-                                    <?php if ( ! empty( $field_type ) ) : ?>
-                                        <span class="ai-search-muted"><?php echo esc_html( $field_type ); ?></span>
-                                    <?php else : ?>
-                                        <br><code class="ai-search-muted"><?php echo esc_html( $field_key ); ?></code>
-                                    <?php endif; ?>
+                                    <span class="ai-search-checkcard-text">
+                                        <span class="ai-search-checkcard-title"><?php echo esc_html( $field_label ); ?></span>
+                                        <span class="ai-search-checkcard-meta"><?php
+                                            echo ! empty( $field_type )
+                                                ? esc_html( trim( $field_type, ' ()' ) )
+                                                : esc_html( $field_key );
+                                        ?></span>
+                                    </span>
                                 </label>
                             <?php endforeach; ?>
                         </div>

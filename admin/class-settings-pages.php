@@ -68,7 +68,6 @@ class AI_Search_Settings_Pages {
             'embeddings'      => 'indexing',
             'term-embeddings' => 'indexing',
             'custom-fields'   => 'content',
-            'woocommerce'     => 'content',
             'cache'           => 'tools',
         ];
         return isset( $aliases[ $tab ] ) ? $aliases[ $tab ] : $tab;
@@ -81,8 +80,17 @@ class AI_Search_Settings_Pages {
             'search'   => __( 'Search', 'ai-search' ),
             'indexing' => __( 'Indexing', 'ai-search' ),
             'content'  => __( 'Content', 'ai-search' ),
+            'insights' => __( 'Insights', 'ai-search' ),
             'tools'    => __( 'Tools', 'ai-search' ),
         ];
+
+        // WooCommerce gets its own tab on stores (v1.32.0), sitting right
+        // after Content where its fields used to live.
+        if ( class_exists( 'WooCommerce' ) ) {
+            $tabs = array_slice( $tabs, 0, 4, true )
+                + [ 'woocommerce' => __( 'WooCommerce', 'ai-search' ) ]
+                + array_slice( $tabs, 4, null, true );
+        }
         echo '<h2 class="nav-tab-wrapper">';
         foreach ( $tabs as $slug => $label ) {
             echo '<a href="?page=ai-search&tab=' . esc_attr( $slug ) . '" class="nav-tab ' . ( $active_tab === $slug ? 'nav-tab-active' : '' ) . '">' . esc_html( $label ) . '</a>';
@@ -104,9 +112,12 @@ class AI_Search_Settings_Pages {
                 break;
             case 'content':
                 include $views . 'settings-custom-fields.php';
-                if ( class_exists( 'WooCommerce' ) ) {
-                    include $views . 'settings-woocommerce.php';
-                }
+                break;
+            case 'woocommerce':
+                include $views . 'settings-woocommerce.php';
+                break;
+            case 'insights':
+                include $views . 'settings-insights.php';
                 break;
             case 'tools':
                 include $views . 'settings-cache.php';
@@ -633,12 +644,9 @@ class AI_Search_Settings_Pages {
      * Get default WooCommerce fields to include.
      */
     public function get_default_woocommerce_fields() {
-        return [
-            'product_description',
-            'product_short_description',
-            'product_categories',
-            'product_tags'
-        ];
+        // Single source of truth shared with the search engine, so the UI
+        // can never advertise defaults the indexer ignores (v1.32.0).
+        return AI_Search::default_woocommerce_fields();
     }
 
     /**

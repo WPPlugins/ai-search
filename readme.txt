@@ -2,7 +2,7 @@
 Contributors: samuelsilvapt
 Tags: woocommerce, ecommerce, product search, semantic search, AI
 Tested up to: 7.1
-Stable tag: 1.30.0
+Stable tag: 1.32.0
 Requires PHP: 8.0
 License: GPLv2
 AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
@@ -16,7 +16,11 @@ Default WooCommerce search matches keywords. AI Search matches *meaning*. It rea
 
 The result: fewer empty search pages, more products surfaced for long-tail queries, and shoppers who find what they wanted on the first try.
 
-**Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on a sample store. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side.
+**Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on three sample stores. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side:
+
+* [Clothing store](https://wp-search.ai/demos/clothing/) - shoppers describe an occasion, not a product name
+* [Bookstore](https://wp-search.ai/demos/bookstore/) - readers remember the theme, never the exact title
+* [Electronics](https://wp-search.ai/demos/electronics/) - model codes and specs, where exact SKU matching has to win
 
 Also works with blog posts, pages, and any custom post type — so you can use the same intelligent search across your whole site.
 
@@ -90,7 +94,7 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 == Frequently Asked Questions ==
 
 ### Is there a live demo?
-Yes. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a sample clothing store. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. Nothing there is staged.
+Yes - three of them. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live. Nothing there is staged.
 
 ### Will installing AI Search change the results my visitors already get?
 No. Results your search already finds are kept and shown first: exact SKU/title matches, then every traditional keyword match (ranked by relevance instead of date). AI results are only *added below* them — extra products the keyword search missed. If a shopper searches for something that literally exists on your site, they will still find it, in the same or a better position.
@@ -174,6 +178,20 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.32.0 =
+- **WooCommerce has its own tab again**: product field settings moved out of Content into a dedicated WooCommerce tab, shown only on stores.
+- **New store status panel**: at a glance, how many published products are indexed, how many have SKUs, how many variations exist, how many products are hidden from search by catalog visibility, and how many categories and tags are indexed - each with a link to fix what is missing.
+- Actionable warnings instead of silence: if products have SKUs but the SKU field is not being indexed, or if nothing is indexed at all, the panel says so and points you to the right screen.
+- **Field pickers are readable again**: the custom field and WooCommerce field checkboxes are now a responsive card grid instead of CSS columns that flowed items vertically - easier to scan, and they collapse to a single column on small screens.
+- **Better WooCommerce defaults**: product description, short description, SKU, categories and tags are now included out of the box. Fixes a mismatch where the settings screen showed defaults the indexer did not actually apply on stores that never opened the tab - most importantly the SKU, which powers exact-match search.
+
+= 1.31.0 =
+- **New Insights tab**: see what shoppers searched for and which products they were shown. Only searches where the AI surfaced results that exact and keyword matching had missed are recorded - so the list is a running record of the plugin earning its keep.
+- **Private by design**: no IP addresses, no user accounts, no cookies - just the query, the result counts per tier, and the top result IDs. Nothing that needs a consent banner.
+- Logging can be switched off, records are kept for a configurable window (30/90/180/365 days, default 90) and cleaned up automatically, and the whole log can be cleared with one button.
+- Writes happen after the page has been sent to the visitor, so logging never slows a search down.
+- Added `uninstall.php`: removing the plugin now cleans up its settings and the log table. Post and term embeddings are intentionally left in place so an accidental uninstall does not cost you your whole index.
 
 = 1.30.0 =
 - **Products found by their categories and tags**: search now also finds products whose *category or tag* matches what you typed, even when the product's own text does not. A shopper searching "trainers" finds items tagged "Sneakers"; "running shoes" finds them too. Until now those products could stay invisible because their description never used your customer's word.

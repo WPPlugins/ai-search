@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.30.0
+ * Version: 1.32.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.30.0' );
+define( 'AI_SEARCH_VERSION', '1.32.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.30.0';
+    const VERSION = '1.32.0';
 
     /**
      * OpenAI API Key.
@@ -123,6 +123,20 @@ class AI_Search {
     const TERM_CANDIDATE_LIMIT = 200;
 
     /**
+     * Schema version for the search log table; bump to trigger dbDelta.
+     *
+     * @since 1.31.0
+     */
+    const LOG_DB_VERSION = '1';
+
+    /**
+     * How many result IDs are stored per logged search.
+     *
+     * @since 1.31.0
+     */
+    const LOG_TOP_IDS = 5;
+
+    /**
      * Whether term-level embeddings are enabled (v1.26.0).
      */
     private $term_embeddings_enabled;
@@ -143,6 +157,19 @@ class AI_Search {
      * across many posts in the same batch are scored exactly once.
      */
     private $term_sim_cache = [];
+
+    /**
+     * Whether search logging is enabled (v1.31.0).
+     */
+    private $logging_enabled;
+
+    /**
+     * Search to write on shutdown, or null. Collected during the search so
+     * the request itself never waits on a database write (v1.31.0).
+     *
+     * @var array|null
+     */
+    private $pending_log = null;
 
     /**
      * Details of the last embedding failure from get_embedding(), or null.
@@ -178,6 +205,9 @@ class AI_Search {
         $this->term_embeddings_enabled = (bool) get_option( 'ai_search_term_embeddings_enabled', $default_term_enabled );
         $this->term_weight = (int) get_option( 'ai_search_term_weight', 20 );
         $this->disabled_taxonomies = (array) get_option( 'ai_search_disabled_taxonomies', [] );
+
+        // v1.31.0: search logging (Insights tab).
+        $this->logging_enabled = (bool) get_option( 'ai_search_logging_enabled', true );
 
         $this->register_hooks();
 
@@ -242,6 +272,12 @@ class AI_Search {
         add_action( 'wp_ajax_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
         add_action( 'wp_ajax_nopriv_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
         add_action( 'wp_ajax_ai_search_update_threshold', [ $this, 'ajax_update_threshold' ] );
+
+        // v1.31.0: search logging. The write happens on shutdown, after the
+        // response has been sent, so a search never waits on the database.
+        add_action( 'shutdown', [ $this, 'flush_search_log' ] );
+        add_action( 'plugins_loaded', [ $this, 'maybe_create_log_table' ] );
+        add_action( 'ai_search_purge_logs', [ $this, 'purge_old_logs' ] );
 
         // Admin hooks are now handled by AI_Search_Admin_Manager
     }
@@ -587,7 +623,7 @@ class AI_Search {
 
         // Handle WooCommerce products if applicable
         if ( $post_type === 'product' && class_exists( 'WooCommerce' ) ) {
-            $woo_fields = get_option( 'ai_search_woocommerce_fields', [] );
+            $woo_fields = get_option( 'ai_search_woocommerce_fields', self::default_woocommerce_fields() );
 
             if ( ! empty( $woo_fields ) && is_array( $woo_fields ) ) {
                 $product = wc_get_product( $post_id );
@@ -938,6 +974,10 @@ class AI_Search {
 
         arsort( $similarities );
 
+        // Keep the pre-merge semantic ids so logging can tell what the AI
+        // tier actually contributed (v1.31.0).
+        $semantic_ids = array_keys( $similarities );
+
         // Strict tier order via array union (left-hand keys and order win):
         // Tier 0 exact (1.0) → Tier 1 lexical (keyword score) → Tier 2
         // semantic extras. A post present in more than one tier appears
@@ -983,6 +1023,25 @@ class AI_Search {
             'exact'   => $exact_ids,
             'lexical' => self::$lexical_match_ids,
         ], 5 * MINUTE_IN_SECONDS );
+
+        // v1.31.0: remember this search for the Insights tab, but only when
+        // the AI tier surfaced something the other tiers had missed. The
+        // write itself happens on shutdown.
+        $lexical_ids = array_keys( $lexical_scores );
+        if ( $this->logging_enabled
+            && ! empty( $search_query )
+            && self::should_log_search( $exact_ids, $lexical_ids, $semantic_ids ) ) {
+            $result_ids = wp_list_pluck( $posts, 'ID' );
+            $this->pending_log = [
+                'query'         => mb_substr( $search_query, 0, 191 ),
+                'results_total' => count( $posts ),
+                'tier_exact'    => count( $exact_ids ),
+                'tier_lexical'  => count( $lexical_ids ),
+                'tier_ai'       => count( array_diff( $semantic_ids, $exact_ids, $lexical_ids ) ),
+                'top_ids'       => self::format_top_ids( $result_ids ),
+                'post_type'     => is_array( $post_type ) ? ( count( $post_type ) === 1 ? reset( $post_type ) : 'any' ) : (string) $post_type,
+            ];
+        }
 
         return $this->sync_query_counts( $query, $posts );
     }
@@ -1642,6 +1701,212 @@ class AI_Search {
     }
 
     /**
+     * Default WooCommerce product fields included in embeddings.
+     *
+     * The engine and the settings UI both read through this, so a store
+     * that has never opened the WooCommerce tab still indexes sensible
+     * fields - including the SKU, which powers exact-match search
+     * (v1.32.0; previously the UI showed defaults the engine ignored).
+     *
+     * @since 1.32.0
+     *
+     * @return string[]
+     */
+    public static function default_woocommerce_fields() {
+        return [
+            'product_description',
+            'product_short_description',
+            'product_sku',
+            'product_categories',
+            'product_tags',
+        ];
+    }
+
+    /**
+     * Name of the search log table.
+     *
+     * @since 1.31.0
+     *
+     * @return string
+     */
+    public static function log_table() {
+        global $wpdb;
+        return $wpdb->prefix . 'aisearch_logs';
+    }
+
+    /**
+     * Whether a search is worth logging: the AI tier must have surfaced at
+     * least one post the exact and keyword tiers did not already have.
+     *
+     * Pure decision logic, extracted so it can be unit-tested without a DB.
+     *
+     * @since 1.31.0
+     *
+     * @param int[] $exact_ids    Tier 0 post IDs.
+     * @param int[] $lexical_ids  Tier 1 post IDs.
+     * @param int[] $semantic_ids Tier 2 post IDs (before the tier merge).
+     * @return bool
+     */
+    public static function should_log_search( array $exact_ids, array $lexical_ids, array $semantic_ids ) {
+        if ( empty( $semantic_ids ) ) {
+            return false;
+        }
+        $added = array_diff(
+            array_map( 'intval', $semantic_ids ),
+            array_map( 'intval', $exact_ids ),
+            array_map( 'intval', $lexical_ids )
+        );
+        return ! empty( $added );
+    }
+
+    /**
+     * Serialize the first N result IDs for storage.
+     *
+     * @since 1.31.0
+     *
+     * @param int[] $ordered_ids Result IDs in display order.
+     * @param int   $limit       How many to keep.
+     * @return string Comma-separated IDs.
+     */
+    public static function format_top_ids( array $ordered_ids, $limit = self::LOG_TOP_IDS ) {
+        $ids = array_slice( array_map( 'intval', $ordered_ids ), 0, max( 0, (int) $limit ) );
+        $ids = array_filter( $ids, function ( $id ) {
+            return $id > 0;
+        } );
+        return implode( ',', $ids );
+    }
+
+    /**
+     * Parse a stored top_ids string back into post IDs.
+     *
+     * @since 1.31.0
+     *
+     * @param string $stored Comma-separated IDs.
+     * @return int[]
+     */
+    public static function parse_top_ids( $stored ) {
+        if ( ! is_string( $stored ) || '' === trim( $stored ) ) {
+            return [];
+        }
+        $ids = array_map( 'intval', explode( ',', $stored ) );
+        return array_values( array_filter( $ids, function ( $id ) {
+            return $id > 0;
+        } ) );
+    }
+
+    /**
+     * Create the search log table when missing, and schedule the daily
+     * retention cleanup. Runs on plugins_loaded so sites that update the
+     * plugin (rather than activate it) also get the table.
+     *
+     * @since 1.31.0
+     */
+    public function maybe_create_log_table() {
+        if ( get_option( 'ai_search_log_db_version' ) === self::LOG_DB_VERSION ) {
+            if ( ! wp_next_scheduled( 'ai_search_purge_logs' ) ) {
+                wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ai_search_purge_logs' );
+            }
+            return;
+        }
+
+        self::create_log_table();
+        update_option( 'ai_search_log_db_version', self::LOG_DB_VERSION, false );
+
+        if ( ! wp_next_scheduled( 'ai_search_purge_logs' ) ) {
+            wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ai_search_purge_logs' );
+        }
+    }
+
+    /**
+     * Create (or update) the search log table via dbDelta.
+     *
+     * One row per logged search - never one per result - and deliberately
+     * no IP, user id or any other personal data, so the log needs no
+     * consent banner and carries no privacy risk.
+     *
+     * @since 1.31.0
+     */
+    public static function create_log_table() {
+        global $wpdb;
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+        $table   = self::log_table();
+        $collate = $wpdb->get_charset_collate();
+
+        // 191 chars keeps the index inside utf8mb4's key length limit.
+        $sql = "CREATE TABLE {$table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            query varchar(191) NOT NULL DEFAULT '',
+            results_total smallint(5) unsigned NOT NULL DEFAULT 0,
+            tier_exact smallint(5) unsigned NOT NULL DEFAULT 0,
+            tier_lexical smallint(5) unsigned NOT NULL DEFAULT 0,
+            tier_ai smallint(5) unsigned NOT NULL DEFAULT 0,
+            top_ids varchar(255) NOT NULL DEFAULT '',
+            post_type varchar(20) NOT NULL DEFAULT '',
+            created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+            PRIMARY KEY  (id),
+            KEY query (query),
+            KEY created_at (created_at)
+        ) {$collate};";
+
+        dbDelta( $sql );
+    }
+
+    /**
+     * Write the pending search log row, if any.
+     *
+     * Hooked to `shutdown`: on FastCGI setups the response has already been
+     * flushed to the visitor by this point, so this single INSERT is free
+     * as far as the shopper is concerned.
+     *
+     * @since 1.31.0
+     */
+    public function flush_search_log() {
+        if ( empty( $this->pending_log ) ) {
+            return;
+        }
+
+        $row               = $this->pending_log;
+        $this->pending_log = null;
+
+        global $wpdb;
+        $wpdb->insert(
+            self::log_table(),
+            [
+                'query'         => $row['query'],
+                'results_total' => $row['results_total'],
+                'tier_exact'    => $row['tier_exact'],
+                'tier_lexical'  => $row['tier_lexical'],
+                'tier_ai'       => $row['tier_ai'],
+                'top_ids'       => $row['top_ids'],
+                'post_type'     => $row['post_type'],
+                'created_at'    => current_time( 'mysql' ),
+            ],
+            [ '%s', '%d', '%d', '%d', '%d', '%s', '%s', '%s' ]
+        );
+    }
+
+    /**
+     * Delete log rows older than the configured retention window.
+     *
+     * @since 1.31.0
+     */
+    public function purge_old_logs() {
+        global $wpdb;
+
+        $days = (int) get_option( 'ai_search_log_retention_days', 90 );
+        $days = max( 1, min( 365, $days ) );
+        $table = self::log_table();
+
+        $wpdb->query( $wpdb->prepare(
+            "DELETE FROM {$table} WHERE created_at < DATE_SUB( %s, INTERVAL %d DAY )",
+            current_time( 'mysql' ),
+            $days
+        ) );
+    }
+
+    /**
      * Score a synthetic result for a post found only through a matching
      * taxonomy term (phase two).
      *
@@ -1867,7 +2132,7 @@ class AI_Search {
 
         // Check WooCommerce fields for products
         if ( $post->post_type === 'product' && class_exists( 'WooCommerce' ) ) {
-            $woo_fields = get_option( 'ai_search_woocommerce_fields', [] );
+            $woo_fields = get_option( 'ai_search_woocommerce_fields', self::default_woocommerce_fields() );
             $product = wc_get_product( $post->ID );
 
             if ( $product ) {
@@ -2623,8 +2888,30 @@ function ai_search_activate_plugin() {
         update_option( 'ai_search_service_token', $service_token );
     }
 
+    // v1.31.0: search log table + daily retention cleanup.
+    AI_Search::create_log_table();
+    update_option( 'ai_search_log_db_version', AI_Search::LOG_DB_VERSION, false );
+    if ( ! wp_next_scheduled( 'ai_search_purge_logs' ) ) {
+        wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ai_search_purge_logs' );
+    }
+
     // Set activation redirect flag
     set_transient( 'ai_search_activation_redirect', true, 30 );
+}
+
+// Clear the retention cron on deactivation; the table and its data stay.
+register_deactivation_hook( __FILE__, 'ai_search_deactivate_plugin' );
+
+/**
+ * Plugin deactivation handler.
+ *
+ * @since 1.31.0
+ */
+function ai_search_deactivate_plugin() {
+    $timestamp = wp_next_scheduled( 'ai_search_purge_logs' );
+    if ( $timestamp ) {
+        wp_unschedule_event( $timestamp, 'ai_search_purge_logs' );
+    }
 }
 
 // Handle activation redirect
