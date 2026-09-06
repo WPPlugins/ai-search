@@ -85,6 +85,7 @@ class AI_Search_Admin_Manager {
         add_action( 'wp_ajax_ai_search_get_taxonomies', [ $this, 'ajax_get_taxonomies' ] );
         add_action( 'wp_ajax_ai_search_get_terms', [ $this, 'ajax_get_terms' ] );
         add_action( 'wp_ajax_ai_search_dismiss_woo_welcome', [ $this, 'ajax_dismiss_woo_welcome' ] );
+        add_action( 'admin_post_ai_search_dismiss_blocks_notice', [ $this, 'dismiss_blocks_notice' ] );
         add_action( 'wp_ajax_ai_search_wizard_generate_batch', [ $this->setup_wizard, 'ajax_generate_batch' ] );
     }
 
@@ -463,5 +464,27 @@ class AI_Search_Admin_Manager {
 
         update_option( 'ai_search_woo_welcome_dismissed', true );
         wp_send_json_success();
+    }
+
+    /**
+     * Dismiss the "search as you type" announcement on the General tab.
+     *
+     * A plain admin-post link rather than AJAX: the notice lives inside the
+     * settings form area, and a redirect back to the tab is the simplest
+     * thing that works without JavaScript.
+     *
+     * @since 1.33.0
+     */
+    public function dismiss_blocks_notice() {
+        check_admin_referer( 'ai_search_dismiss_blocks_notice' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+
+        update_option( 'ai_search_blocks_notice_dismissed', true );
+
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search' ) );
+        exit;
     }
 }

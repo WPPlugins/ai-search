@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.32.0
+ * Version: 1.33.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.32.0' );
+define( 'AI_SEARCH_VERSION', '1.33.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.32.0';
+    const VERSION = '1.33.0';
 
     /**
      * OpenAI API Key.
@@ -214,11 +214,41 @@ class AI_Search {
         // Initialize REST API
         new AI_Search_REST_API();
 
+        // v1.33.0: opt-in search box block. Registering it costs nothing
+        // on sites that never place it - no scripts are enqueued unless
+        // the block is on the page.
+        add_action( 'init', [ $this, 'register_blocks' ] );
+
         // Initialize admin interface if in admin area
         if ( is_admin() ) {
             $this->admin_manager = new AI_Search_Admin_Manager();
         }
 
+    }
+
+    /**
+     * Register the plugin's editor blocks.
+     *
+     * @since 1.33.0
+     */
+    public function register_blocks() {
+        if ( ! function_exists( 'register_block_type' ) ) {
+            return;
+        }
+
+        // The overlay renders the same result list as the box, so the box's
+        // stylesheet is registered under its own handle and listed as a
+        // second style on the button block. Duplicating the rules in both
+        // files means fixing every dropdown tweak twice.
+        wp_register_style(
+            'ai-search-box',
+            AI_SEARCH_URL . 'blocks/search-box/style.css',
+            [],
+            self::VERSION
+        );
+
+        register_block_type( AI_SEARCH_PATH . 'blocks/search-box' );
+        register_block_type( AI_SEARCH_PATH . 'blocks/search-button' );
     }
 
     /**

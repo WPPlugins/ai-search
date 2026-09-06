@@ -117,6 +117,31 @@ if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
 }
 ?>
 
+<?php
+// Blocks shipped in 1.33.0 and are entirely opt-in, which means a store
+// can update and never discover the headline feature. Announce it once,
+// dismissible, and only while it has not been dismissed.
+if ( ! get_option( 'ai_search_blocks_notice_dismissed', false ) ) :
+?>
+<div class="ai-search-panel ai-search-panel--highlight">
+    <h2><?php esc_html_e( 'New: search as you type', 'ai-search' ); ?></h2>
+    <p>
+        <?php esc_html_e( 'AI Search now includes two optional blocks that show results while your visitors type, without sending them to a results page first:', 'ai-search' ); ?>
+    </p>
+    <ul class="ai-search-list">
+        <li><strong><?php esc_html_e( 'AI Search Box', 'ai-search' ); ?></strong> &mdash; <?php esc_html_e( 'a search field with a live dropdown showing thumbnail, title and price.', 'ai-search' ); ?></li>
+        <li><strong><?php esc_html_e( 'AI Search Button', 'ai-search' ); ?></strong> &mdash; <?php esc_html_e( 'a search icon for your header that opens a full-screen search overlay.', 'ai-search' ); ?></li>
+    </ul>
+    <p class="description">
+        <?php esc_html_e( 'Add one from the block editor: click the + button and search for "AI Search". Typing costs no embeddings - only a pause in typing triggers a single AI request.', 'ai-search' ); ?>
+    </p>
+    <p>
+        <a href="<?php echo esc_url( admin_url( 'site-editor.php' ) ); ?>" class="button button-primary"><?php esc_html_e( 'Open the editor', 'ai-search' ); ?></a>
+        <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ai_search_dismiss_blocks_notice' ), 'ai_search_dismiss_blocks_notice' ) ); ?>" class="button button-secondary"><?php esc_html_e( 'Dismiss', 'ai-search' ); ?></a>
+    </p>
+</div>
+<?php endif; ?>
+
 <form method="post" action="">
     <?php wp_nonce_field( 'ai_search_save_settings' ); ?>
 

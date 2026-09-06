@@ -45,6 +45,7 @@ $ai_search_options = [
     'ai_search_badge_public',
     'ai_search_registered_origin',
     'ai_search_woo_welcome_dismissed',
+    'ai_search_blocks_notice_dismissed',
     'ai_search_logging_enabled',
     'ai_search_log_retention_days',
     'ai_search_log_db_version',

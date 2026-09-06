@@ -1,20 +1,27 @@
-=== AI Search for WooCommerce - Intelligent Product Search ===
+=== AI Search - Better Search Results, More Conversions ===
 Contributors: samuelsilvapt
-Tags: woocommerce, ecommerce, product search, semantic search, AI
+Tags: search as you type, ajax search, live search, woocommerce, semantic search
+Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.32.0
+Stable tag: 1.33.0
 Requires PHP: 8.0
 License: GPLv2
-AI-powered semantic search built for WooCommerce stores. Understands what shoppers actually want — even when they use different words than your product titles.
----
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Live search dropdown plus AI that finds what visitors mean, not just what they typed. For WooCommerce stores and any WordPress site.
 
 == Description ==
 
-**AI Search for WooCommerce** makes your store's search actually work. When a shopper types "summer blue dress" they find your "light cotton navy sundress". When they search "headphones for running" they find your sweat-resistant wireless earbuds — even if the word "running" isn't anywhere in the product description.
+**Two things your site search is missing: instant results while typing, and an AI that understands what visitors mean.**
 
-Default WooCommerce search matches keywords. AI Search matches *meaning*. It reads your entire product catalog — titles, descriptions, SKUs, categories, tags, and attributes — and converts each product into a vector that captures what it actually is. When a shopper searches, the plugin finds the closest matches by meaning, not by exact word overlap.
+Drop in the **AI Search Box block** and your visitors see results the moment they start typing — thumbnail, title and price, right there in a dropdown. No page reload, no waiting.
 
-The result: fewer empty search pages, more products surfaced for long-tail queries, and shoppers who find what they wanted on the first try.
+Then the part keyword search cannot do. A shopper who types "summer blue dress" finds your "light cotton navy sundress". Someone searching "headphones for running" finds your sweat-resistant wireless earbuds — even if the word "running" isn't anywhere in the description. A reader looking for "how to reduce hosting costs" finds the article you titled "cutting your server bill in half".
+
+WordPress search matches keywords. AI Search matches *meaning*. It reads your content — titles, descriptions, SKUs, categories, tags, attributes and custom fields — and converts each item into a vector that captures what it actually is. When someone searches, the plugin finds the closest matches by meaning, not by exact word overlap.
+
+The result: fewer empty search pages, more of your content surfaced for long-tail queries, and visitors who find what they wanted on the first try.
+
+**Works on any WordPress site.** Built with WooCommerce stores in mind — SKUs, variations, product attributes and catalog visibility are all handled properly — but the same search works for blog posts, pages, documentation, directories and any custom post type.
 
 **Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on three sample stores. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side:
 
@@ -22,7 +29,6 @@ The result: fewer empty search pages, more products surfaced for long-tail queri
 * [Bookstore](https://wp-search.ai/demos/bookstore/) - readers remember the theme, never the exact title
 * [Electronics](https://wp-search.ai/demos/electronics/) - model codes and specs, where exact SKU matching has to win
 
-Also works with blog posts, pages, and any custom post type — so you can use the same intelligent search across your whole site.
 
 ### Traditional Results First, AI Results After
 
@@ -34,8 +40,22 @@ AI Search **never replaces the results your search already finds — it adds to 
 
 So if a shopper searches for something that literally exists in your store, they see exactly what they would see without the plugin — just better ordered. The AI layer only ever *extends* the results with products the traditional search missed. Installing AI Search will not change or hide the results your customers already find today.
 
+### Search As You Type (new in 1.33.0)
+
+Two optional blocks bring live results to your storefront, without sending your shoppers to a results page first:
+
+* **AI Search Box** — a search field that shows results in a dropdown as the shopper types: thumbnail, product title and price on a single row.
+* **AI Search Button** — a search icon for your header or menu that opens a full-screen search overlay.
+
+They follow the same "traditional first" rule as the results page: keyword and SKU matches appear instantly on every keystroke, and AI suggestions are added underneath when typing pauses.
+
+**This keeps your quota intact.** Keystrokes cost nothing — only the pause triggers a single AI request. A ten-character search uses one embedding, not ten.
+
+Both blocks read your theme's own colours, fonts and corner radius, so they look like part of your site rather than something bolted on, on light and dark themes alike. They are fully keyboard and screen-reader accessible. And they are entirely optional: place one where you want it, or place none and nothing about your site changes.
+
 ### Key Features
 
+- **Search As You Type**: Optional search box and search button blocks with a live results dropdown — keyword matches instantly, AI suggestions on pause.
 - **WooCommerce Product Search**: Full product catalog indexing — titles, short and long descriptions, SKUs, categories, tags, and product attributes (size, color, material, etc.). Pre-configured defaults so you can go live in minutes.
 - **Understands Shoppers, Not Just Keywords**: Semantic search means "cozy winter sweater" matches your "merino wool pullover". Long-tail and descriptive queries stop returning empty pages.
 - **Traditional Results Are Never Lost**: Keyword matches always rank above AI suggestions — the AI extends your search results, it never replaces them.
@@ -95,6 +115,18 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 
 ### Is there a live demo?
 Yes - three of them. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live. Nothing there is staged.
+
+### How do I add the live search dropdown to my site?
+Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar.
+
+### Do the search blocks use up my embedding quota?
+Barely. Every keystroke runs a keyword and SKU search, which uses no embeddings at all. Only when the shopper stops typing does the plugin make a single AI request. So a ten-character search costs one embedding, not ten - and repeated searches are served from a five-minute cache, costing nothing.
+
+### Do I have to use the blocks?
+No. They are entirely optional. If you place no block, your storefront is untouched, no extra scripts load, and the plugin works exactly as it did before - improving the results page shoppers reach after pressing Enter.
+
+### Will the search blocks match my theme?
+Yes. They read your theme's own colour palette, typography and corner radius settings rather than shipping a fixed design, so they look native on light and dark themes alike. If you use a block theme, you can also adjust spacing and alignment from the block editor as usual.
 
 ### Will installing AI Search change the results my visitors already get?
 No. Results your search already finds are kept and shown first: exact SKU/title matches, then every traditional keyword match (ranked by relevance instead of date). AI results are only *added below* them — extra products the keyword search missed. If a shopper searches for something that literally exists on your site, they will still find it, in the same or a better position.
@@ -164,8 +196,11 @@ Yes. Search queries are processed through the embedding API but are not stored e
 
 == Screenshots ==
 
-1. AI Search Dashboard - Configure search settings and similarity threshold
-2. AI Search results on the frontend - Badge showing similarity score (visible to admins only by default)
+1. Traditional results first, AI results after - each result labeled by how it was found
+2. The AI finds what keyword search misses - shoppers describe what they want in their own words
+3. Live Search block - products appear in a dropdown with thumbnail, title and price as the shopper types
+4. Search settings - tune how strict or broad the AI matching should be
+5. WooCommerce panel - see how many products are indexed, how many have SKUs, and what still needs attention
 
 == External Service ==
 
@@ -178,6 +213,17 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.33.0 =
+- **New: AI Search Box block**: a search field with live results in a dropdown. Keyword and SKU matches appear as you type; AI suggestions are added underneath when you pause typing.
+- **New: AI Search Button block**: a search icon or button that opens a full-screen search overlay with the same live results. Ideal for headers and menus.
+- **Typing stays free**: every keystroke runs a keyword search, which costs no embeddings at all. Only one AI request is made once you stop typing, so a ten-character search uses one embedding, not ten.
+- Results show a thumbnail, the product title and the price on a single row, with a "See all results" link to the full search page.
+- Full keyboard and screen-reader support: arrow keys move through results, Enter opens one, Escape closes the list, and the whole dropdown follows the ARIA combobox pattern.
+- Styling comes from your theme. The blocks read your theme's own colour, typography and radius settings, so they look native on light and dark themes without any configuration.
+- Frontend text ships translated in Portuguese, Spanish and French.
+- Tier badges ("Exact", "Keyword", "AI") remain visible to editors only, unless you have chosen to show badges to all visitors.
+- Both blocks are entirely optional: if you do not place one, nothing on your site changes and no extra scripts are loaded.
 
 = 1.32.0 =
 - **WooCommerce has its own tab again**: product field settings moved out of Content into a dedicated WooCommerce tab, shown only on stores.

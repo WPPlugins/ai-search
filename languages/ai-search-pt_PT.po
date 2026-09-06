@@ -1165,3 +1165,30 @@ msgstr "— Nenhum termo encontrado —"
 
 msgid "— Select a term —"
 msgstr "— Selecionar um termo —"
+
+msgid "Search products..."
+msgstr "Pesquisar produtos..."
+
+msgid "What are you looking for?"
+msgstr "O que procura?"
+
+msgid "No results yet"
+msgstr "Ainda sem resultados"
+
+msgid "Searching..."
+msgstr "A pesquisar..."
+
+msgid "See all results"
+msgstr "Ver todos os resultados"
+
+msgid "AI suggestions"
+msgstr "Sugestões da AI"
+
+msgid "Search suggestions"
+msgstr "Sugestões de pesquisa"
+
+msgid "Close search"
+msgstr "Fechar pesquisa"
+
+msgid "%d results"
+msgstr "%d resultados"

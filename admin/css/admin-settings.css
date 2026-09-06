@@ -209,3 +209,14 @@
 .ai-search-checkcard--simple {
     align-items: center;
 }
+
+/* Announcement panel: a one-time pointer to a new feature. Uses the
+   admin's own accent rather than a colour of our own, and is dismissible
+   so it does not become permanent furniture. */
+.ai-search-panel--highlight {
+	border-left: 4px solid #2271b1;
+}
+
+.ai-search-panel--highlight h2 {
+	margin-top: 0;
+}
