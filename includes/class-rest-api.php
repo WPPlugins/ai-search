@@ -181,6 +181,8 @@ class AI_Search_REST_API {
 			add_filter( 'posts_results', [ $ai, 'filter_search_results' ], 10, 2 );
 		}
 
+		$posts = self::cap_results( $search->posts, $limit );
+
 		$response = [
 			'query'   => $query,
 			'mode'    => $mode,
@@ -188,13 +190,41 @@ class AI_Search_REST_API {
 				function ( $post ) use ( $mode ) {
 					return $this->shape_suggestion( $post, $mode );
 				},
-				$search->posts
+				$posts
 			),
 		];
 
 		set_transient( $cache_key, $response, 5 * MINUTE_IN_SECONDS );
 
 		return rest_ensure_response( $response );
+	}
+
+	/**
+	 * Cap the result set the tier system returned.
+	 *
+	 * `filter_search_results` replaces the whole result set in
+	 * `posts_results` so that `found_posts` can be corrected, which means
+	 * the query's own `posts_per_page` no longer limits what comes back. A
+	 * dropdown asking for six rows would otherwise receive every match in
+	 * the catalogue.
+	 *
+	 * @since 1.33.1
+	 *
+	 * @param array $posts Results from the query.
+	 * @param int   $limit Maximum to return.
+	 * @return array
+	 */
+	public static function cap_results( $posts, $limit ) {
+		if ( ! is_array( $posts ) ) {
+			return [];
+		}
+
+		$limit = (int) $limit;
+		if ( $limit < 1 ) {
+			return [];
+		}
+
+		return array_slice( $posts, 0, $limit );
 	}
 
 	/**
@@ -234,7 +264,10 @@ class AI_Search_REST_API {
 
 		return [
 			'id'    => (int) $post->ID,
-			'title' => wp_strip_all_tags( get_the_title( $post ) ),
+			// wptexturize turns quotes and dashes into entities. The dropdown
+			// inserts titles as text, so an undecoded title would render as
+			// a literal `Aurora 34&#8243; Ultrawide`.
+			'title' => html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' ),
 			'url'   => get_permalink( $post ),
 			'image' => $thumb ? $thumb : '',
 			'price' => $price,

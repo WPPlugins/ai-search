@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.33.0
+Stable tag: 1.33.1
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,6 +28,7 @@ The result: fewer empty search pages, more of your content surfaced for long-tai
 * [Clothing store](https://wp-search.ai/demos/clothing/) - shoppers describe an occasion, not a product name
 * [Bookstore](https://wp-search.ai/demos/bookstore/) - readers remember the theme, never the exact title
 * [Electronics](https://wp-search.ai/demos/electronics/) - model codes and specs, where exact SKU matching has to win
+* [Live search dropdown](https://wp-search.ai/demos/live-search/) - type in the box and watch results appear before you finish
 
 
 ### Traditional Results First, AI Results After
@@ -47,7 +48,11 @@ Two optional blocks bring live results to your storefront, without sending your 
 * **AI Search Box** — a search field that shows results in a dropdown as the shopper types: thumbnail, product title and price on a single row.
 * **AI Search Button** — a search icon for your header or menu that opens a full-screen search overlay.
 
+Both are **Gutenberg blocks**. Open any page, template or header in the editor, click the + button, search for "AI Search", and place the one you want - there is nothing to configure to get started.
+
 They follow the same "traditional first" rule as the results page: keyword and SKU matches appear instantly on every keystroke, and AI suggestions are added underneath when typing pauses.
+
+**[Try the live search demo](https://wp-search.ai/demos/live-search/)** - three real catalogues, type anything you like.
 
 **This keeps your quota intact.** Keystrokes cost nothing — only the pause triggers a single AI request. A ten-character search uses one embedding, not ten.
 
@@ -114,10 +119,12 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 == Frequently Asked Questions ==
 
 ### Is there a live demo?
-Yes - three of them. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live. Nothing there is staged.
+Yes - four. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live.
+
+There is also a [live search demo](https://wp-search.ai/demos/live-search/) for the dropdown: type into any of the three boxes and watch keyword matches appear as you type, with the AI suggestions joining when you pause. Nothing on any of these pages is staged.
 
 ### How do I add the live search dropdown to my site?
-Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar.
+The plugin ships two blocks. Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar. [See both in action](https://wp-search.ai/demos/live-search/).
 
 ### Do the search blocks use up my embedding quota?
 Barely. Every keystroke runs a keyword and SKU search, which uses no embeddings at all. Only when the shopper stops typing does the plugin make a single AI request. So a ten-character search costs one embedding, not ten - and repeated searches are served from a five-minute cache, costing nothing.
@@ -213,6 +220,10 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.33.1 =
+- **Fixed**: the search box and search button blocks showed every matching result instead of the number configured on the block. A dropdown set to six results could return the entire catalogue.
+- **Fixed**: product titles containing quotes or dashes displayed raw HTML codes in the dropdown (for example a 34" monitor showing as 34&#8243;).
 
 = 1.33.0 =
 - **New: AI Search Box block**: a search field with live results in a dropdown. Keyword and SKU matches appear as you type; AI suggestions are added underneath when you pause typing.
