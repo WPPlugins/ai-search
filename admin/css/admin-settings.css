@@ -220,3 +220,196 @@
 .ai-search-panel--highlight h2 {
 	margin-top: 0;
 }
+
+/* ---------------------------------------------------------------- *
+ * Claim celebration + reindex reminder (v1.34.0)
+ *
+ * The two panels the customer sees after activating a paid plan.
+ * Deliberately louder than the rest of the admin - the moment right
+ * after checkout is when they need to see they got what they paid for
+ * and know what to do next.
+ * ---------------------------------------------------------------- */
+
+.ais-hero {
+	position: relative;
+	overflow: hidden;
+	margin: 20px 0 24px;
+	padding: 32px 36px 36px;
+	border-radius: 14px;
+	color: #ffffff;
+	background: linear-gradient(135deg, #372696 0%, #f877e5 100%);
+	box-shadow: 0 6px 32px -8px rgba(55, 38, 150, 0.35);
+}
+
+.ais-hero__bg {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background:
+		radial-gradient(600px 200px at 90% -20%, rgba(255, 255, 255, 0.18), transparent 60%),
+		radial-gradient(400px 200px at 10% 120%, rgba(255, 255, 255, 0.12), transparent 60%);
+	z-index: 0;
+}
+
+.ais-hero__eyebrow,
+.ais-hero__title,
+.ais-hero__lede,
+.ais-hero__grid {
+	position: relative;
+	z-index: 1;
+}
+
+.ais-hero__eyebrow {
+	font-size: 12px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	font-weight: 700;
+	color: rgba(255, 255, 255, 0.85);
+	margin-bottom: 10px;
+}
+
+.ais-hero__title {
+	margin: 0 0 12px !important;
+	color: #ffffff !important;
+	font-size: 28px !important;
+	line-height: 1.15 !important;
+	font-weight: 700 !important;
+	padding: 0 !important;
+	border: 0 !important;
+}
+
+.ais-hero__lede {
+	margin: 0 0 22px;
+	font-size: 15px;
+	line-height: 1.55;
+	color: rgba(255, 255, 255, 0.9);
+	max-width: 620px;
+}
+
+.ais-hero__grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 14px;
+}
+
+@media (max-width: 782px) {
+	.ais-hero__grid { grid-template-columns: 1fr; }
+	.ais-hero { padding: 24px 22px 26px; }
+	.ais-hero__title { font-size: 22px !important; }
+}
+
+.ais-hero__card {
+	padding: 18px 20px;
+	background: rgba(255, 255, 255, 0.14);
+	border: 1px solid rgba(255, 255, 255, 0.22);
+	border-radius: 10px;
+	backdrop-filter: blur(4px);
+}
+
+.ais-hero__card-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	margin-bottom: 12px;
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.2);
+	color: #ffffff;
+}
+
+.ais-hero__card-title {
+	font-size: 15px;
+	font-weight: 700;
+	color: #ffffff;
+	margin-bottom: 4px;
+}
+
+.ais-hero__card-body {
+	font-size: 13px;
+	line-height: 1.5;
+	color: rgba(255, 255, 255, 0.9);
+}
+
+/* -- Reindex reminder card ---------------------------------------- */
+
+.ais-reindex-card {
+	display: flex;
+	gap: 18px;
+	align-items: flex-start;
+	margin: 0 0 24px;
+	padding: 22px 24px;
+	background: #ffffff;
+	border: 1px solid #e6e2f5;
+	border-left: 4px solid #372696;
+	border-radius: 10px;
+	box-shadow: 0 2px 10px rgba(55, 38, 150, 0.06);
+}
+
+.ais-reindex-card__icon {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	height: 46px;
+	margin-top: 2px;
+	color: #372696;
+	background: #f4f2fa;
+	border-radius: 10px;
+}
+
+.ais-reindex-card__body {
+	flex: 1;
+	min-width: 0;
+}
+
+.ais-reindex-card__title {
+	margin: 0 0 6px !important;
+	font-size: 16px !important;
+	font-weight: 700 !important;
+	color: #1e1e1e !important;
+}
+
+.ais-reindex-card__body p {
+	margin: 0 0 8px;
+	font-size: 14px;
+	line-height: 1.55;
+	color: #3a3e46;
+}
+
+.ais-reindex-card__meta {
+	color: #6d6489 !important;
+	font-size: 13px !important;
+}
+
+.ais-reindex-card__actions {
+	margin-top: 12px !important;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.ais-reindex-card__cta {
+	background: linear-gradient(135deg, #372696 0%, #f877e5 100%) !important;
+	border: none !important;
+	color: #ffffff !important;
+	font-weight: 600 !important;
+	padding: 6px 18px !important;
+	border-radius: 999px !important;
+	text-shadow: none !important;
+	box-shadow: 0 2px 8px rgba(55, 38, 150, 0.25) !important;
+}
+
+.ais-reindex-card__cta:hover,
+.ais-reindex-card__cta:focus {
+	opacity: 0.92;
+	background: linear-gradient(135deg, #372696 0%, #f877e5 100%) !important;
+	color: #ffffff !important;
+}
+
+.ais-reindex-card__dismiss {
+	color: #6d6489;
+	font-size: 13px;
+	text-decoration: underline;
+}

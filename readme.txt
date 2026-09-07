@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.33.1
+Stable tag: 1.34.0
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.0 =
+- **New: Paid plans**. Activate Standard or Pro directly from *AI Search &rarr; General* by pasting the activation key that arrives by email after checkout at [wp-search.ai/pricing](https://wp-search.ai/pricing/). Standard and Pro upgrade the site to `text-embedding-3-large` and raise the monthly quota.
+- **Manage subscription in-place**: the General tab now shows your current plan, trial status, and next renewal date. One click opens the billing portal to update your card, change plan, or cancel. Another click releases the site so you can move the subscription to a different WordPress install.
+- **Guidance after upgrading**: once you activate a paid plan the plugin walks you through regenerating your embeddings on the new, more precise model &mdash; content indexed on the Free plan uses a smaller vector shape and benefits from being refreshed.
+- **Cleaner settings header**: the redundant "AI Search Settings" heading was removed. The tab bar carries the same information without competing with page content for attention.
 
 = 1.33.1 =
 - **Fixed**: the search box and search button blocks showed every matching result instead of the number configured on the block. A dropdown set to six results could return the entire catalogue.

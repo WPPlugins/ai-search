@@ -45,9 +45,11 @@ class AI_Search_Settings_Pages {
 
         $active_tab = isset( $_GET['tab'] ) ? sanitize_text_field( $_GET['tab'] ) : 'general';
 
+        // No page-title H1: it added nothing on top of the tabs and, since
+        // 1.34.0, competed for attention with the celebration hero right
+        // after a claim.
         echo '<div class="wrap">';
-        echo '<h1>AI Search Settings</h1>';
-        
+
         $this->display_tab_navigation( $active_tab );
         $this->display_tab_content( $active_tab );
         
@@ -678,6 +680,98 @@ class AI_Search_Settings_Pages {
             wp_redirect( admin_url( 'admin.php?page=ai-search&tab=quota&quota_refreshed=error' ) );
         }
 
+        exit;
+    }
+
+    /**
+     * Handle the "Activate" button on the General tab. Called via admin-post.
+     *
+     * @since 1.34.0
+     */
+    public function handle_claim_subscription() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+        check_admin_referer( 'ai_search_claim_subscription' );
+
+        $claim_key = isset( $_POST['ai_search_claim_key'] ) ? sanitize_text_field( wp_unslash( $_POST['ai_search_claim_key'] ) ) : '';
+        $service   = new AI_Search_Service();
+        $result    = $service->claim_subscription( $claim_key );
+
+        if ( is_wp_error( $result ) ) {
+            // Persist the error briefly so the redirected page can render it.
+            set_transient( 'ai_search_claim_error', [
+                'code'    => $result->get_error_code(),
+                'message' => $result->get_error_message(),
+            ], 60 );
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&claim=error' ) );
+            exit;
+        }
+
+        // Fresh quota to reflect the new plan immediately in the Quota tab.
+        delete_transient( 'ai_search_quota_data' );
+
+        // Two persisted signals about the upgrade:
+        //
+        //  - `claim_success` is a short-lived transient so the "welcome"
+        //    banner renders exactly once on the redirected page.
+        //  - `upgrade_pending_reindex` is a real option that survives
+        //    reloads, because the reindex has to actually happen. It stays
+        //    true until the customer either dismisses it or (ideally)
+        //    finishes a bulk regeneration on the paid model.
+        set_transient( 'ai_search_claim_success', [
+            'plan_key'   => isset( $result['plan']['key'] )   ? (string) $result['plan']['key']   : '',
+            'plan_label' => isset( $result['plan']['label'] ) ? (string) $result['plan']['label'] : '',
+            'model'      => isset( $result['plan']['model'] ) ? (string) $result['plan']['model'] : '',
+        ], 60 );
+        update_option( 'ai_search_upgrade_pending_reindex', true );
+
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&claim=success' ) );
+        exit;
+    }
+
+    /**
+     * Handle the "Dismiss" on the "regenerate embeddings" panel. Sets the
+     * option to false so the panel goes away on the next reload.
+     *
+     * @since 1.34.0
+     */
+    public function handle_dismiss_reindex_notice() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+        check_admin_referer( 'ai_search_dismiss_reindex_notice' );
+        update_option( 'ai_search_upgrade_pending_reindex', false );
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general' ) );
+        exit;
+    }
+
+    /**
+     * Handle the "Release this site" button.
+     *
+     * @since 1.34.0
+     */
+    public function handle_release_slot() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+        check_admin_referer( 'ai_search_release_slot' );
+
+        $service = new AI_Search_Service();
+        $result  = $service->release_slot();
+
+        delete_transient( 'ai_search_quota_data' );
+        if ( is_wp_error( $result ) ) {
+            set_transient( 'ai_search_claim_error', [
+                'code'    => $result->get_error_code(),
+                'message' => $result->get_error_message(),
+            ], 60 );
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=error' ) );
+            exit;
+        }
+
+        set_transient( 'ai_search_release_success', true, 60 );
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=success' ) );
         exit;
     }
 

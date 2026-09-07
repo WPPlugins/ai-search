@@ -432,6 +432,129 @@ class AI_Search_Service {
             'daily_limit'            => isset( $body['limits']['daily'] ) ? intval( $body['limits']['daily'] ) : 1000,
             'daily_quota_exceeded'   => isset( $body['quotas_exceeded']['daily'] ) ? (bool) $body['quotas_exceeded']['daily'] : false,
             'total_quota_exceeded'   => isset( $body['quotas_exceeded']['total'] ) ? (bool) $body['quotas_exceeded']['total'] : false,
+            // Plan and subscription info returned since service v1.33
+            // (billing launch). Older service responses omit these keys;
+            // callers must tolerate them being null.
+            'plan'                   => isset( $body['plan'] ) && is_array( $body['plan'] ) ? $body['plan'] : null,
+            'subscription'           => isset( $body['subscription'] ) && is_array( $body['subscription'] ) ? $body['subscription'] : null,
         ];
+    }
+
+    /**
+     * Attach this site's origin to a paid subscription using the claim key
+     * the customer received by email after checkout.
+     *
+     * @since 1.34.0
+     *
+     * @param string $claim_key UUID handed to the customer by the service.
+     * @return array|WP_Error The service's success payload
+     *   `[plan => [...], subscription => [...]]`, or WP_Error on any 4xx/5xx.
+     *
+     * Error codes returned by this call:
+     *   `no_token`             - This site has never registered with the service.
+     *   `invalid_claim_key`    - Wrong shape (not a UUID).
+     *   `claim_key_unknown`    - Service does not recognize the key (404).
+     *   `claim_key_used`       - Already redeemed.
+     *   `claim_key_expired`    - Past its expiry.
+     *   `no_slots_available`   - Subscription has no free slot.
+     *   `already_attached`     - This site is already on a paid subscription.
+     *   `subscription_not_active` - Subscription is canceled/incomplete.
+     *   `http_error`           - Network / transport failure.
+     *   `service_error`        - Anything else non-2xx.
+     */
+    public function claim_subscription( $claim_key ) {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return new WP_Error( 'no_token', __( 'This site is not registered with the AI Search service. Complete setup first.', 'ai-search' ) );
+        }
+
+        $claim_key = trim( (string) $claim_key );
+        if ( ! preg_match( '/^[0-9a-f\-]{36}$/i', $claim_key ) ) {
+            return new WP_Error( 'invalid_claim_key', __( 'That does not look like a valid activation key. Copy it from your welcome email exactly as shown.', 'ai-search' ) );
+        }
+
+        $response = wp_remote_post( $this->service_url . 'clients/claim-subscription', [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => wp_json_encode( [ 'claim_key' => $claim_key ] ),
+            'timeout' => 20,
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error( 'http_error', sprintf(
+                /* translators: %s: transport error message */
+                __( 'Could not reach the AI Search service: %s', 'ai-search' ),
+                $response->get_error_message()
+            ) );
+        }
+
+        $status = wp_remote_retrieve_response_code( $response );
+        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( $status === 200 && is_array( $body ) && isset( $body['plan'] ) ) {
+            return $body;
+        }
+
+        // Map the specific 4xx errors the service returns to codes the UI
+        // can render with tailored messages.
+        $error_text = is_array( $body ) && isset( $body['error'] ) ? (string) $body['error'] : '';
+        $code       = 'service_error';
+        if ( $status === 404 ) {
+            $code = 'claim_key_unknown';
+        } elseif ( $status === 409 ) {
+            if ( stripos( $error_text, 'used' ) !== false )              $code = 'claim_key_used';
+            elseif ( stripos( $error_text, 'expired' ) !== false )       $code = 'claim_key_expired';
+            elseif ( stripos( $error_text, 'no slots' ) !== false )      $code = 'no_slots_available';
+            elseif ( stripos( $error_text, 'already attached' ) !== false ) $code = 'already_attached';
+            else                                                          $code = 'subscription_not_active';
+        }
+
+        return new WP_Error( $code, $error_text !== '' ? $error_text : sprintf(
+            /* translators: %d: HTTP status */
+            __( 'Activation failed (HTTP %d).', 'ai-search' ),
+            (int) $status
+        ), [ 'status' => $status ] );
+    }
+
+    /**
+     * Detach this site from its paid subscription so the slot can be
+     * reused on another site.
+     *
+     * @since 1.34.0
+     *
+     * @return true|WP_Error True on success, WP_Error otherwise.
+     */
+    public function release_slot() {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return new WP_Error( 'no_token', __( 'This site is not registered with the AI Search service.', 'ai-search' ) );
+        }
+
+        $response = wp_remote_post( $this->service_url . 'clients/release-slot', [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+                'Content-Type'  => 'application/json',
+            ],
+            'timeout' => 20,
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error( 'http_error', $response->get_error_message() );
+        }
+
+        $status = wp_remote_retrieve_response_code( $response );
+        if ( $status === 200 ) {
+            return true;
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( $status === 404 ) {
+            return new WP_Error( 'not_attached', __( 'This site was not attached to any subscription.', 'ai-search' ) );
+        }
+        return new WP_Error( 'service_error', is_array( $body ) && isset( $body['error'] ) ? $body['error'] : __( 'Could not release the site.', 'ai-search' ) );
     }
 }
