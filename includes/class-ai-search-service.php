@@ -17,7 +17,7 @@ class AI_Search_Service {
     private $last_error = null;
 
     public function __construct() {
-        $this->service_url = 'https://ai-search-service-production.up.railway.app/';
+        $this->service_url = 'https://service.wp-search.ai/';
     }
 
     /**

@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.2
+Stable tag: 1.34.3
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.3 =
+- **Service endpoint moved to service.wp-search.ai**. New installations point there for embeddings, quota checks, and billing. Existing installs continue to work against the previous Railway URL - no action needed. Both endpoints serve the same backend.
 
 = 1.34.2 =
 - **De-narrowed the copy**: rewrote the listing title, description and FAQ so blog owners, documentation sites and directories can tell at a glance that AI Search is for them too - not just WooCommerce stores. The plugin has always indexed posts, pages, custom post types and custom fields; only the framing was store-flavoured. New title: "Smarter WordPress Search That Understands Meaning".

@@ -1,0 +1,28 @@
+{
+    "$schema": "https://schemas.wp.org/trunk/block.json",
+    "apiVersion": 3,
+    "name": "ai-search/search-button",
+    "title": "AI Search Button",
+    "category": "widgets",
+    "icon": "search",
+    "description": "A search icon or button that opens a full-screen search overlay with live AI results.",
+    "textdomain": "ai-search",
+    "attributes": {
+        "label": { "type": "string", "default": "" },
+        "showLabel": { "type": "boolean", "default": false },
+        "placeholder": { "type": "string", "default": "" },
+        "postType": { "type": "string", "default": "" },
+        "limit": { "type": "number", "default": 6 },
+        "showImages": { "type": "boolean", "default": true },
+        "showPrice": { "type": "boolean", "default": true },
+        "showBadges": { "type": "boolean", "default": false }
+    },
+    "supports": {
+        "html": false,
+        "spacing": { "margin": true, "padding": true }
+    },
+    "editorScript": "file:./index.js",
+    "viewScript": "file:./view.js",
+    "style": [ "file:./style.css", "ai-search-box" ],
+    "render": "file:./render.php"
+}
