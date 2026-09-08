@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.4
+Stable tag: 1.34.5
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,10 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.5 =
+- **Setup Wizard stops nagging you once it's done.** After you finish the wizard, the persistent "Welcome to AI Search" bar at the top of every admin page is replaced by a one-shot success notice: *"AI Search is ready — check the Indexing tab if you still have content left to embed."* Dismissible, doesn't come back. The "Setup Wizard" submenu also drops out of the sidebar once setup is completed — the plugin isn't asking to be set up any more.
+- The wizard completion screen was also tightened: one clear congratulation and a direct link to the Indexing tab, replacing the old three-card grid that pointed at tab slugs the plugin renamed back in 1.29.
 
 = 1.34.4 =
 - **Fixed: setup wizard could die with "The link you followed has expired."** The General Settings tab guarded its save handler by checking for `provider` + `api_key` in the POST body, which collided with the same hidden fields the wizard's step 4 and step 5 forms carry as state pass-through. When wizard route delegation missed, the tab would then run WordPress's referer check against the wrong nonce and blow up. The save handler now requires an explicit form marker instead. New installs can complete the wizard end-to-end again.

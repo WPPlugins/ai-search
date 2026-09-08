@@ -45,36 +45,99 @@ class AI_Search_Setup_Wizard {
         echo '<a href="#" class="button ai-search-dismiss-setup">Skip for Now</a></p>';
         echo '</div>';
     }
+
+    /**
+     * Show a one-shot success notice after the wizard completes.
+     *
+     * The welcome notice hides itself the moment setup finishes, but going
+     * from "prompted everywhere" to silence is a bad landing — the user just
+     * did the work and deserves the acknowledgement. This notice fills the
+     * gap once, on every admin page, until the user dismisses it. Then it
+     * never comes back (option flips true).
+     */
+    public function show_setup_success_notice() {
+        if ( ! is_admin() || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+            return;
+        }
+
+        // Only after the wizard finishes.
+        if ( ! get_option( 'ai_search_setup_completed', false ) ) {
+            return;
+        }
+
+        // One-shot: user dismissed it once, we honour that.
+        if ( get_option( 'ai_search_setup_success_dismissed', false ) ) {
+            return;
+        }
+
+        // Don't stack on top of the completion screen (`&completed=true` on
+        // the wizard route) — the completion.php view already congratulates
+        // in-place, a notice above it would be duplication.
+        if ( isset( $_GET['page'] ) && $_GET['page'] === 'ai-search'
+            && isset( $_GET['setup'] ) && $_GET['setup'] === 'wizard' ) {
+            return;
+        }
+
+        $indexing_url = admin_url( 'admin.php?page=ai-search&tab=indexing' );
+
+        echo '<div class="notice notice-success is-dismissible ai-search-setup-success-notice">';
+        echo '<h3 style="margin-top:0;"><img src="' . esc_url( AI_SEARCH_URL . 'assets/icon.svg' ) . '" style="width:24px;height:24px;vertical-align:middle;margin-right:8px;"> ' . esc_html__( 'AI Search is ready!', 'ai-search' ) . '</h3>';
+        echo '<p>' . esc_html__( 'Setup is complete — semantic search is now live on your site.', 'ai-search' ) . '</p>';
+        echo '<p>' . esc_html__( 'On larger sites not everything is indexed yet. Check the Indexing tab to see how much is still pending — you can generate the rest in batches from there.', 'ai-search' ) . '</p>';
+        echo '<p><a href="' . esc_url( $indexing_url ) . '" class="button button-primary">' . esc_html__( 'Open the Indexing tab', 'ai-search' ) . '</a></p>';
+        echo '</div>';
+    }
     
     /**
      * Enqueue wizard scripts
      */
     public function enqueue_scripts( $hook ) {
-        // Only enqueue on admin pages
-        if ( ! get_option( 'ai_search_show_setup_wizard', false ) ) {
-            return;
+        // Welcome-notice dismiss ("Skip for Now") — only while the welcome
+        // notice is actually eligible to render.
+        if ( get_option( 'ai_search_show_setup_wizard', false ) ) {
+            wp_add_inline_script( 'jquery', '
+                jQuery(document).ready(function($) {
+                    $(".ai-search-dismiss-setup").on("click", function(e) {
+                        e.preventDefault();
+                        $.post(ajaxurl, {
+                            action: "ai_search_dismiss_wizard",
+                            nonce: "' . wp_create_nonce( 'ai_search_dismiss_wizard' ) . '"
+                        });
+                        $(".ai-search-setup-notice").fadeOut();
+                    });
+                });
+            ' );
+
+            add_action( 'wp_ajax_ai_search_dismiss_wizard', function() {
+                check_ajax_referer( 'ai_search_dismiss_wizard', 'nonce' );
+                delete_option( 'ai_search_show_setup_wizard' );
+                update_option( 'ai_search_setup_completed', true );
+                wp_die();
+            });
         }
 
-        wp_add_inline_script( 'jquery', '
-            jQuery(document).ready(function($) {
-                $(".ai-search-dismiss-setup").on("click", function(e) {
-                    e.preventDefault();
-                    $.post(ajaxurl, {
-                        action: "ai_search_dismiss_wizard",
-                        nonce: "' . wp_create_nonce( 'ai_search_dismiss_wizard' ) . '"
+        // Success-notice dismiss — hooks WordPress's own native "X" button
+        // on the .is-dismissible notice so the user's dismissal actually
+        // persists across page loads (without JS the X only hides in-tab).
+        if ( get_option( 'ai_search_setup_completed', false )
+            && ! get_option( 'ai_search_setup_success_dismissed', false ) ) {
+            wp_add_inline_script( 'jquery', '
+                jQuery(document).ready(function($) {
+                    $(document).on("click", ".ai-search-setup-success-notice .notice-dismiss", function() {
+                        $.post(ajaxurl, {
+                            action: "ai_search_dismiss_setup_success",
+                            nonce: "' . wp_create_nonce( 'ai_search_dismiss_setup_success' ) . '"
+                        });
                     });
-                    $(".ai-search-setup-notice").fadeOut();
                 });
-            });
-        ' );
+            ' );
 
-        // Add AJAX handler for dismissing wizard
-        add_action( 'wp_ajax_ai_search_dismiss_wizard', function() {
-            check_ajax_referer( 'ai_search_dismiss_wizard', 'nonce' );
-            delete_option( 'ai_search_show_setup_wizard' );
-            update_option( 'ai_search_setup_completed', true );
-            wp_die();
-        });
+            add_action( 'wp_ajax_ai_search_dismiss_setup_success', function() {
+                check_ajax_referer( 'ai_search_dismiss_setup_success', 'nonce' );
+                update_option( 'ai_search_setup_success_dismissed', true );
+                wp_die();
+            });
+        }
     }
     
     /**

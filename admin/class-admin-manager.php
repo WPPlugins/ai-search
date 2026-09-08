@@ -59,6 +59,7 @@ class AI_Search_Admin_Manager {
     private function register_hooks() {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
+        add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_success_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_woocommerce_welcome_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_pro_upgrade_banner' ] );
@@ -205,14 +206,22 @@ class AI_Search_Admin_Manager {
             [ $this->settings_pages, 'display_settings_page' ] // Callback
         );
 
-        add_submenu_page(
-            'ai-search',
-            'Setup Wizard',
-            'Setup Wizard',
-            'manage_options',
-            'ai-search&setup=wizard',
-            [ $this->settings_pages, 'display_settings_page' ]
-        );
+        // The Setup Wizard submenu only makes sense until the user has
+        // walked through it. After that it's noise: the same settings live
+        // in the tabs, and a permanent "Setup Wizard" item next to the
+        // General/Search/Indexing surface reads like the plugin still
+        // isn't configured. The wizard URL keeps working for anyone who
+        // navigates to it manually.
+        if ( ! get_option( 'ai_search_setup_completed', false ) ) {
+            add_submenu_page(
+                'ai-search',
+                'Setup Wizard',
+                'Setup Wizard',
+                'manage_options',
+                'ai-search&setup=wizard',
+                [ $this->settings_pages, 'display_settings_page' ]
+            );
+        }
 
         add_submenu_page(
             'ai-search',

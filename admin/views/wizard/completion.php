@@ -1,58 +1,40 @@
 <?php
 /**
  * Setup Wizard - Completion Page
+ *
+ * Shown once, right after the last wizard step. Keep it terse: the user
+ * has just clicked through five screens, they don't need a second grid
+ * of "next steps". One congratulation, one honest note that indexing
+ * may still be in progress on larger sites, one CTA into the tab that
+ * lets them do more.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
+
+$indexing_url = admin_url( 'admin.php?page=ai-search&tab=indexing' );
 ?>
 
 <div class="wrap ai-search-wizard-success">
     <h1>
-        <img src="<?php echo AI_SEARCH_URL; ?>assets/icon.svg" style="width: 32px; height: 32px; vertical-align: middle; margin-right: 12px;">
-        Setup Complete!
+        <img src="<?php echo esc_url( AI_SEARCH_URL . 'assets/icon.svg' ); ?>" style="width: 32px; height: 32px; vertical-align: middle; margin-right: 12px;">
+        <?php esc_html_e( 'AI Search is ready!', 'ai-search' ); ?>
     </h1>
-    
-    <div class="notice notice-success">
-        <h3>AI Search is now ready to use!</h3>
-        <p>Your intelligent search system has been configured successfully. Here's what happens next:</p>
-        <ul>
-            <li>✅ AI Search Service is configured and ready</li>
-            <li>✅ Default similarity threshold is set to 0.500</li>
-            <li>🔄 Start generating embeddings for your content</li>
-        </ul>
-    </div>
-    
-    <div class="ai-search-next-steps">
-        <h2>Next Steps:</h2>
-        <div class="ai-search-steps-grid">
-            
-            <div class="ai-search-step-card">
-                <h3>1. Generate Embeddings</h3>
-                <p>Create AI embeddings for your existing content to make it searchable.</p>
-                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=embeddings' ); ?>" class="button button-primary">Generate Embeddings</a>
-            </div>
 
-            <div class="ai-search-step-card">
-                <h3>2. Configure Custom Fields</h3>
-                <p>Select which custom fields to include in your search embeddings.</p>
-                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=custom-fields' ); ?>" class="button button-secondary">Setup Custom Fields</a>
-            </div>
-
-            <?php if ( class_exists( 'WooCommerce' ) ) : ?>
-            <div class="ai-search-step-card">
-                <h3>3. WooCommerce Settings</h3>
-                <p>Configure product fields and attributes for enhanced product search.</p>
-                <a href="<?php echo admin_url( 'admin.php?page=ai-search&tab=woocommerce' ); ?>" class="button button-secondary">Setup WooCommerce</a>
-            </div>
-            <?php endif; ?>
-            
-        </div>
+    <div class="notice notice-success" style="padding: 14px 18px;">
+        <p style="margin: 0 0 8px 0; font-size: 14px;">
+            <strong><?php esc_html_e( 'Setup complete — semantic search is live on your site.', 'ai-search' ); ?></strong>
+        </p>
+        <p style="margin: 0;">
+            <?php esc_html_e( 'On larger sites not everything is indexed yet. Check the Indexing tab to see how many posts still need embeddings — you can generate the rest in batches from there.', 'ai-search' ); ?>
+        </p>
     </div>
+
+    <p style="margin-top: 24px;">
+        <a href="<?php echo esc_url( $indexing_url ); ?>" class="button button-primary button-hero">
+            <?php esc_html_e( 'Open the Indexing tab', 'ai-search' ); ?>
+        </a>
+    </p>
 
     <style>
-        .ai-search-wizard-success { max-width: 800px; }
-        .ai-search-steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 20px; }
-        .ai-search-step-card { padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
-        .ai-search-step-card h3 { margin-top: 0; color: #2271b1; }
-        .ai-search-step-card p { margin-bottom: 15px; }
+        .ai-search-wizard-success { max-width: 720px; }
     </style>
 </div>

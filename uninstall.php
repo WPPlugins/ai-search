@@ -42,6 +42,7 @@ $ai_search_options = [
     'ai_search_woocommerce_fields',
     'ai_search_setup_completed',
     'ai_search_show_setup_wizard',
+    'ai_search_setup_success_dismissed',
     'ai_search_badge_public',
     'ai_search_registered_origin',
     'ai_search_woo_welcome_dismissed',
