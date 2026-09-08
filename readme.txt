@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.3
+Stable tag: 1.34.4
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.4 =
+- **Fixed: setup wizard could die with "The link you followed has expired."** The General Settings tab guarded its save handler by checking for `provider` + `api_key` in the POST body, which collided with the same hidden fields the wizard's step 4 and step 5 forms carry as state pass-through. When wizard route delegation missed, the tab would then run WordPress's referer check against the wrong nonce and blow up. The save handler now requires an explicit form marker instead. New installs can complete the wizard end-to-end again.
 
 = 1.34.3 =
 - **Service endpoint moved to service.wp-search.ai**. New installations point there for embeddings, quota checks, and billing. Existing installs continue to work against the previous Railway URL - no action needed. Both endpoints serve the same backend.

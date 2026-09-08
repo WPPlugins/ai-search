@@ -72,8 +72,17 @@ if ( isset( $_GET['token_validation'] ) ) {
     }
 }
 
-// Handle form submission
-if ( isset( $_POST['provider'], $_POST['api_key'] ) ) {
+// Handle form submission.
+//
+// Guard the save handler with a form-specific marker (ai_search_general_form).
+// The setup wizard's step 2 (provider), step 4 (generate) and step 5 (final)
+// forms all carry `provider` and `api_key` as hidden state pass-through, and
+// their POSTs land here whenever the wizard route delegation in
+// display_settings_page misfires (see class-settings-pages.php:40). Without a
+// marker, WordPress would then run check_admin_referer( 'ai_search_save_settings' )
+// against a wizard nonce and blow up with "The link you followed has expired."
+// — exactly what a user hit on step 4 → step 5 in 1.34.3.
+if ( isset( $_POST['ai_search_general_form'], $_POST['provider'], $_POST['api_key'] ) ) {
     check_admin_referer( 'ai_search_save_settings' );
 
     $new_provider = sanitize_text_field( $_POST['provider'] );
@@ -362,6 +371,7 @@ if ( ! get_option( 'ai_search_blocks_notice_dismissed', false ) ) :
 
 <form method="post" action="">
     <?php wp_nonce_field( 'ai_search_save_settings' ); ?>
+    <input type="hidden" name="ai_search_general_form" value="1">
 
     <table class="form-table">
         <tr>
