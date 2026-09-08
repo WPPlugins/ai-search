@@ -156,7 +156,7 @@
 			);
 		}
 
-		// The AI tier is the part shoppers do not expect, so it gets a quiet
+		// The AI tier is the part users do not expect, so it gets a quiet
 		// label when it appears below results the keyword pass already found.
 		// No label when AI is all there is - there is nothing to contrast it
 		// with, and a lone heading just adds noise.
@@ -181,7 +181,7 @@
 		function render( results, query, isPartial ) {
 			var idBase = input.id;
 			if ( ! results.length ) {
-				// Nothing found: say so rather than leaving the shopper
+				// Nothing found: say so rather than leaving the user
 				// staring at an empty box. During the keyword phase the
 				// AI pass may still rescue the query, so keep any results
 				// already on screen and only show the empty state when

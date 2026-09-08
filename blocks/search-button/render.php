@@ -33,7 +33,7 @@ $aisbtn_config = array(
     'limit'      => $aisbtn_limit,
     'showImages' => ! empty( $attributes['showImages'] ),
     'showPrice'  => ! empty( $attributes['showPrice'] ),
-    // Tier badges are diagnostic, not shopper-facing: only editors see
+    // Tier badges are diagnostic, not user-facing: only editors see
     // them, unless the site opted into public badges in General settings.
     'showBadges' => ! empty( $attributes['showBadges'] )
         && ( current_user_can( 'edit_posts' ) || get_option( 'ai_search_badge_public', false ) ),

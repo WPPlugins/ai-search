@@ -18,7 +18,7 @@ $is_woo = class_exists( 'WooCommerce' );
         <div>
             <?php if ( $is_woo ) : ?>
                 <h2 style="margin: 0; color: #96588a; font-size: 18px;"><?php esc_html_e( 'Welcome to AI Search for WooCommerce!', 'ai-search' ); ?></h2>
-                <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;"><?php esc_html_e( 'Built for WooCommerce stores — help shoppers find the right product every time.', 'ai-search' ); ?></p>
+                <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;"><?php esc_html_e( 'Semantic search for WordPress — help users find what they are looking for, every time.', 'ai-search' ); ?></p>
             <?php else : ?>
                 <h2 style="margin: 0; color: #2271b1; font-size: 18px;"><?php esc_html_e( 'Welcome to AI Search!', 'ai-search' ); ?></h2>
                 <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;"><?php esc_html_e( 'Transform your WordPress search with AI-powered intelligence', 'ai-search' ); ?></p>

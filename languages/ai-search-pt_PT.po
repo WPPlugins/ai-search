@@ -146,8 +146,8 @@ msgstr "Conteúdo básico disponível. Considere adicionar mais detalhes ou camp
 msgid "Best Practice:"
 msgstr "Boa prática:"
 
-msgid "Built for WooCommerce stores — help shoppers find the right product every time."
-msgstr "Feito para lojas WooCommerce — ajude os clientes a encontrar o produto certo à primeira."
+msgid "Semantic search for WordPress — help users find what they are looking for, every time."
+msgstr "Pesquisa semântica para WordPress — ajude os utilizadores a encontrar o que procuram, sempre à primeira."
 
 msgid "Cache & Clean"
 msgstr "Cache e limpeza"
@@ -470,8 +470,8 @@ msgstr "Notas importantes"
 msgid "Improves search relevance by understanding product classification."
 msgstr "Melhora a relevância da pesquisa ao entender a classificação dos produtos."
 
-msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
-msgstr "Além do embedding de cada post, o AI Search pode gerar um embedding separado para cada termo de taxonomia (categoria, etiqueta, atributo). Na pesquisa, cada post recebe um boost aditivo do termo que melhor corresponder — um cliente que pesquise \"ténis\" encontra produtos etiquetados \"Sneakers\" mesmo que nenhuma descrição mencione ténis."
+msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a user searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
+msgstr "Além do embedding de cada post, o AI Search pode gerar um embedding separado para cada termo de taxonomia (categoria, etiqueta, atributo). Na pesquisa, cada post recebe um boost aditivo do termo que melhor corresponder — um utilizador que pesquise \"ténis\" encontra produtos etiquetados \"Sneakers\" mesmo que nenhuma descrição mencione ténis."
 
 msgid "Index Your Existing Content"
 msgstr "Indexe o conteúdo existente"

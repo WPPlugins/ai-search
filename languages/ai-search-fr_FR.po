@@ -146,8 +146,8 @@ msgstr "Contenu basique disponible. Ajoutez plus de détails ou des champs perso
 msgid "Best Practice:"
 msgstr "Bonne pratique :"
 
-msgid "Built for WooCommerce stores — help shoppers find the right product every time."
-msgstr "Conçu pour les boutiques WooCommerce — aidez vos clients à trouver le bon produit à chaque fois."
+msgid "Semantic search for WordPress — help users find what they are looking for, every time."
+msgstr "Recherche sémantique pour WordPress — aidez vos utilisateurs à trouver ce qu'ils cherchent, à chaque fois."
 
 msgid "Cache & Clean"
 msgstr "Cache et nettoyage"
@@ -470,8 +470,8 @@ msgstr "Notes importantes"
 msgid "Improves search relevance by understanding product classification."
 msgstr "Améliore la pertinence en comprenant la classification des produits."
 
-msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
-msgstr "En plus de l'embedding de chaque contenu, AI Search peut générer un embedding distinct pour chaque terme de taxonomie (catégorie, étiquette, attribut). Lors de la recherche, chaque contenu reçoit un bonus additif de son terme le plus proche — un client qui cherche \"baskets\" trouve les produits étiquetés \"Sneakers\" même si aucune description ne mentionne baskets."
+msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a user searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
+msgstr "En plus de l'embedding de chaque contenu, AI Search peut générer un embedding distinct pour chaque terme de taxonomie (catégorie, étiquette, attribut). Lors de la recherche, chaque contenu reçoit un bonus additif de son terme le plus proche — un utilisateur qui cherche \"baskets\" trouve les produits étiquetés \"Sneakers\" même si aucune description ne mentionne baskets."
 
 msgid "Index Your Existing Content"
 msgstr "Indexez votre contenu existant"

@@ -146,8 +146,8 @@ msgstr "Contenido básico disponible. Considera añadir más detalles o campos p
 msgid "Best Practice:"
 msgstr "Buena práctica:"
 
-msgid "Built for WooCommerce stores — help shoppers find the right product every time."
-msgstr "Hecho para tiendas WooCommerce — ayuda a tus clientes a encontrar el producto correcto siempre."
+msgid "Semantic search for WordPress — help users find what they are looking for, every time."
+msgstr "Búsqueda semántica para WordPress — ayuda a tus usuarios a encontrar lo que buscan, siempre."
 
 msgid "Cache & Clean"
 msgstr "Caché y limpieza"
@@ -470,8 +470,8 @@ msgstr "Notas importantes"
 msgid "Improves search relevance by understanding product classification."
 msgstr "Mejora la relevancia al entender la clasificación de los productos."
 
-msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
-msgstr "Además del embedding de cada entrada, AI Search puede generar un embedding separado para cada término de taxonomía (categoría, etiqueta, atributo). En la búsqueda, cada entrada recibe un impulso aditivo de su término más afín — quien busca \"zapatillas\" encuentra productos etiquetados \"Sneakers\" aunque ninguna descripción mencione zapatillas."
+msgid "In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a user searching \"trainers\" surfaces products tagged \"Sneakers\" even when no description mentions trainers."
+msgstr "Además del embedding de cada entrada, AI Search puede generar un embedding separado para cada término de taxonomía (categoría, etiqueta, atributo). En la búsqueda, cada entrada recibe un impulso aditivo de su término más afín — un usuario que busca \"zapatillas\" encuentra productos etiquetados \"Sneakers\" aunque ninguna descripción mencione zapatillas."
 
 msgid "Index Your Existing Content"
 msgstr "Indexa tu contenido existente"

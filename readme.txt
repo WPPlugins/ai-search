@@ -1,9 +1,9 @@
-=== AI Search - Better Search Results, More Conversions ===
+=== AI Search - Smarter WordPress Search That Understands Meaning ===
 Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.1
+Stable tag: 1.34.2
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -15,7 +15,7 @@ Live search dropdown plus AI that finds what visitors mean, not just what they t
 
 Drop in the **AI Search Box block** and your visitors see results the moment they start typing — thumbnail, title and price, right there in a dropdown. No page reload, no waiting.
 
-Then the part keyword search cannot do. A shopper who types "summer blue dress" finds your "light cotton navy sundress". Someone searching "headphones for running" finds your sweat-resistant wireless earbuds — even if the word "running" isn't anywhere in the description. A reader looking for "how to reduce hosting costs" finds the article you titled "cutting your server bill in half".
+Then the part keyword search cannot do. Someone who types "summer blue dress" finds your "light cotton navy sundress". Someone searching "headphones for running" finds your sweat-resistant wireless earbuds — even if the word "running" isn't anywhere in the description. A reader looking for "how to reduce hosting costs" finds the article you titled "cutting your server bill in half".
 
 WordPress search matches keywords. AI Search matches *meaning*. It reads your content — titles, descriptions, SKUs, categories, tags, attributes and custom fields — and converts each item into a vector that captures what it actually is. When someone searches, the plugin finds the closest matches by meaning, not by exact word overlap.
 
@@ -25,7 +25,7 @@ The result: fewer empty search pages, more of your content surfaced for long-tai
 
 **Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on three sample stores. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side:
 
-* [Clothing store](https://wp-search.ai/demos/clothing/) - shoppers describe an occasion, not a product name
+* [Clothing store](https://wp-search.ai/demos/clothing/) - users describe an occasion, not a product name
 * [Bookstore](https://wp-search.ai/demos/bookstore/) - readers remember the theme, never the exact title
 * [Electronics](https://wp-search.ai/demos/electronics/) - model codes and specs, where exact SKU matching has to win
 * [Live search dropdown](https://wp-search.ai/demos/live-search/) - type in the box and watch results appear before you finish
@@ -39,13 +39,13 @@ AI Search **never replaces the results your search already finds — it adds to 
 2. **Traditional keyword results** — everything WordPress and WooCommerce search would normally find (products literally containing your search words) comes next, ranked by keyword relevance instead of publish date.
 3. **AI results** — only *below* those, semantic matches are added: products that mean the same thing even when they use different words.
 
-So if a shopper searches for something that literally exists in your store, they see exactly what they would see without the plugin — just better ordered. The AI layer only ever *extends* the results with products the traditional search missed. Installing AI Search will not change or hide the results your customers already find today.
+So if a user searches for something that literally exists on your site, they see exactly what they would see without the plugin — just better ordered. The AI layer only ever *extends* the results with products the traditional search missed. Installing AI Search will not change or hide the results your customers already find today.
 
 ### Search As You Type (new in 1.33.0)
 
-Two optional blocks bring live results to your storefront, without sending your shoppers to a results page first:
+Two optional blocks bring live results to your site, without sending your visitors to a results page first:
 
-* **AI Search Box** — a search field that shows results in a dropdown as the shopper types: thumbnail, product title and price on a single row.
+* **AI Search Box** — a search field that shows results in a dropdown as the user types: thumbnail, product title and price on a single row.
 * **AI Search Button** — a search icon for your header or menu that opens a full-screen search overlay.
 
 Both are **Gutenberg blocks**. Open any page, template or header in the editor, click the + button, search for "AI Search", and place the one you want - there is nothing to configure to get started.
@@ -62,11 +62,11 @@ Both blocks read your theme's own colours, fonts and corner radius, so they look
 
 - **Search As You Type**: Optional search box and search button blocks with a live results dropdown — keyword matches instantly, AI suggestions on pause.
 - **WooCommerce Product Search**: Full product catalog indexing — titles, short and long descriptions, SKUs, categories, tags, and product attributes (size, color, material, etc.). Pre-configured defaults so you can go live in minutes.
-- **Understands Shoppers, Not Just Keywords**: Semantic search means "cozy winter sweater" matches your "merino wool pullover". Long-tail and descriptive queries stop returning empty pages.
+- **Understands Meaning, Not Just Keywords**: Semantic search means "cozy winter sweater" matches your "merino wool pullover". Long-tail and descriptive queries stop returning empty pages.
 - **Traditional Results Are Never Lost**: Keyword matches always rank above AI suggestions — the AI extends your search results, it never replaces them.
 - **Cross-Lingual & Multilingual**: Works with 100+ languages — Portuguese, Spanish, French, German, Greek, Arabic, Chinese, Japanese, and more. International stores get consistent search quality across every language, and an English query can still match content in other languages.
 - **SKU & Attribute Matching**: Customers can search by SKU fragments, attribute values, or technical specs and still find the right product.
-- **Smart Fallback System**: 4-tier fallback ensures shoppers never hit a zero-result page — if AI search finds nothing, standard WordPress search takes over automatically.
+- **Smart Fallback System**: 4-tier fallback ensures users never hit a zero-result page — if AI search finds nothing, standard WordPress search takes over automatically.
 - **No OpenAI Account Required**: Uses our free embedding service (up to 10,000 embeddings per site). Works out of the box for most stores.
 - **Bring Your Own API Key**: Optionally use your own OpenAI API key for unlimited indexing.
 - **Bulk Embedding Generation**: Index your entire existing catalog in one click, filtered by post type or category.
@@ -79,7 +79,7 @@ Both blocks read your theme's own colours, fonts and corner radius, so they look
 ### Perfect For
 
 - **WooCommerce stores** with large or varied product catalogs
-- **Fashion & apparel** stores where shoppers describe products in their own words ("something flowy for summer")
+- **Fashion & apparel** stores where users describe products in their own words ("something flowy for summer")
 - **Electronics & home goods** stores with complex technical specs and model numbers
 - **Books, media, and marketplaces** with thousands of titles
 - **International stores** selling in multiple languages
@@ -88,10 +88,10 @@ Both blocks read your theme's own colours, fonts and corner radius, so they look
 ### How It Works
 
 1. Each product in your WooCommerce catalog is converted into a numeric "meaning fingerprint" (called an embedding) that captures its title, description, SKU, categories, tags, and attributes.
-2. When a shopper searches, the plugin first pins exact SKU/title matches, then lists every traditional keyword match (what your search finds today), ranked by relevance.
+2. When a user searches, the plugin first pins exact SKU/title matches, then lists every traditional keyword match (what your search finds today), ranked by relevance.
 3. The query then gets its own meaning fingerprint, which is compared against every product's fingerprint.
 4. The closest semantic matches are appended below the traditional results — extra products the keyword search missed, never replacements for it.
-5. If nothing at all is found, a multi-tier fallback kicks in so shoppers never hit an empty results page.
+5. If nothing at all is found, a multi-tier fallback kicks in so users never hit an empty results page.
 
 Embeddings are generated automatically when you publish or update products — no manual work after setup.
 
@@ -127,19 +127,19 @@ There is also a [live search demo](https://wp-search.ai/demos/live-search/) for 
 The plugin ships two blocks. Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar. [See both in action](https://wp-search.ai/demos/live-search/).
 
 ### Do the search blocks use up my embedding quota?
-Barely. Every keystroke runs a keyword and SKU search, which uses no embeddings at all. Only when the shopper stops typing does the plugin make a single AI request. So a ten-character search costs one embedding, not ten - and repeated searches are served from a five-minute cache, costing nothing.
+Barely. Every keystroke runs a keyword and SKU search, which uses no embeddings at all. Only when the user stops typing does the plugin make a single AI request. So a ten-character search costs one embedding, not ten - and repeated searches are served from a five-minute cache, costing nothing.
 
 ### Do I have to use the blocks?
-No. They are entirely optional. If you place no block, your storefront is untouched, no extra scripts load, and the plugin works exactly as it did before - improving the results page shoppers reach after pressing Enter.
+No. They are entirely optional. If you place no block, your site is untouched, no extra scripts load, and the plugin works exactly as it did before - improving the results page users reach after pressing Enter.
 
 ### Will the search blocks match my theme?
 Yes. They read your theme's own colour palette, typography and corner radius settings rather than shipping a fixed design, so they look native on light and dark themes alike. If you use a block theme, you can also adjust spacing and alignment from the block editor as usual.
 
 ### Will installing AI Search change the results my visitors already get?
-No. Results your search already finds are kept and shown first: exact SKU/title matches, then every traditional keyword match (ranked by relevance instead of date). AI results are only *added below* them — extra products the keyword search missed. If a shopper searches for something that literally exists on your site, they will still find it, in the same or a better position.
+No. Results your search already finds are kept and shown first: exact SKU/title matches, then every traditional keyword match (ranked by relevance instead of date). AI results are only *added below* them — extra content the keyword search missed. If a user searches for something that literally exists on your site, they will still find it, in the same or a better position.
 
 ### How do "term embeddings" improve search? (v1.26.0)
-On top of the per-post embedding, AI Search now generates one embedding per taxonomy term — every category, tag, and WooCommerce attribute term. At search time, each post's score gets an additive boost from its best-matching term. The practical effect: shoppers searching "trainers" surface products tagged "Sneakers" even when no product description contains the word "trainers". You can manage this on the new **Term Embeddings** tab (opt out of specific taxonomies, bulk-generate embeddings for existing terms) and tune the boost strength via the slider on **Search Configuration**.
+On top of the per-post embedding, AI Search now generates one embedding per taxonomy term — every category, tag, and WooCommerce attribute term. At search time, each post's score gets an additive boost from its best-matching term. The practical effect: a user searching "trainers" surfaces products tagged "Sneakers" even when no product description contains the word "trainers". You can manage this on the new **Term Embeddings** tab (opt out of specific taxonomies, bulk-generate embeddings for existing terms) and tune the boost strength via the slider on **Search Configuration**.
 
 **Cost note**: each unique taxonomy term consumes one embedding from your quota. A typical WooCommerce store has 50–500 unique terms, so the one-time cost is small — and because terms are shared across all your products, you embed each one only once. If you have an unusually large taxonomy (e.g., thousands of free-text tags), you can disable that specific taxonomy on the new tab.
 
@@ -172,7 +172,7 @@ The plugin indexes the parent product (including its attributes and description)
 Nothing if you use our free AI Search Service (up to 10,000 embeddings per site). If you want unlimited indexing, you can use your own OpenAI API key.
 
 ### What happens if the embedding API fails?
-The plugin logs the error and falls back to WordPress default search automatically, so shoppers never hit a broken search page.
+The plugin logs the error and falls back to WordPress default search automatically, so users never hit a broken search page.
 
 ### When are embeddings generated?
 Embeddings are automatically generated when you publish a post, page, or custom post type. You can also regenerate them manually from the post editor or bulk generate them from the settings page.
@@ -190,7 +190,7 @@ Yes! AI Search works with any public custom post type. You can select which post
 Yes! You can configure custom post meta fields to be included in the search index. This is perfect for ACF fields, custom taxonomies, and other metadata.
 
 ### What is the similarity threshold?
-The similarity threshold (0.1-1.0, displayed as 10%-100%) determines how closely search results must match the query. Higher values (70%-80%) give more precise results; lower values (30%-50%) return broader matches. The default is 30%, which is a good starting point for most stores — adjust down if shoppers see too few results, adjust up if results feel loosely related.
+The similarity threshold (0.1-1.0, displayed as 10%-100%) determines how closely search results must match the query. Higher values (70%-80%) give more precise results; lower values (30%-50%) return broader matches. The default is 30%, which is a good starting point for most sites — adjust down if users see too few results, adjust up if results feel loosely related.
 
 ### What happens if AI Search finds no results?
 AI Search has a smart 4-tier fallback system that ensures users always get results, falling back to WordPress default search if needed.
@@ -204,8 +204,8 @@ Yes. Search queries are processed through the embedding API but are not stored e
 == Screenshots ==
 
 1. Traditional results first, AI results after - each result labeled by how it was found
-2. The AI finds what keyword search misses - shoppers describe what they want in their own words
-3. Live Search block - products appear in a dropdown with thumbnail, title and price as the shopper types
+2. The AI finds what keyword search misses - users describe what they want in their own words
+3. Live Search block - results appear in a dropdown with thumbnail, title and price as the user types
 4. Search settings - tune how strict or broad the AI matching should be
 5. WooCommerce panel - see how many products are indexed, how many have SKUs, and what still needs attention
 
@@ -220,6 +220,10 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.2 =
+- **De-narrowed the copy**: rewrote the listing title, description and FAQ so blog owners, documentation sites and directories can tell at a glance that AI Search is for them too - not just WooCommerce stores. The plugin has always indexed posts, pages, custom post types and custom fields; only the framing was store-flavoured. New title: "Smarter WordPress Search That Understands Meaning".
+- Translations (pt_PT, es_ES, fr_FR) updated to match.
 
 = 1.34.1 =
 - **Small in-plugin nudge for Free users**: a compact card on the plugin's own admin pages introduces the Standard plan (larger embedding model, higher monthly cap, 7-day free trial). Never shown outside the plugin's own screens, never to customers already on Standard or Pro, and always dismissible - the "Not now" link snoozes it for two months.
@@ -254,14 +258,14 @@ https://platform.openai.com/docs/guides/embeddings
 - **Better WooCommerce defaults**: product description, short description, SKU, categories and tags are now included out of the box. Fixes a mismatch where the settings screen showed defaults the indexer did not actually apply on stores that never opened the tab - most importantly the SKU, which powers exact-match search.
 
 = 1.31.0 =
-- **New Insights tab**: see what shoppers searched for and which products they were shown. Only searches where the AI surfaced results that exact and keyword matching had missed are recorded - so the list is a running record of the plugin earning its keep.
+- **New Insights tab**: see what users searched for and which results they were shown. Only searches where the AI surfaced results that exact and keyword matching had missed are recorded - so the list is a running record of the plugin earning its keep.
 - **Private by design**: no IP addresses, no user accounts, no cookies - just the query, the result counts per tier, and the top result IDs. Nothing that needs a consent banner.
 - Logging can be switched off, records are kept for a configurable window (30/90/180/365 days, default 90) and cleaned up automatically, and the whole log can be cleared with one button.
 - Writes happen after the page has been sent to the visitor, so logging never slows a search down.
 - Added `uninstall.php`: removing the plugin now cleans up its settings and the log table. Post and term embeddings are intentionally left in place so an accidental uninstall does not cost you your whole index.
 
 = 1.30.0 =
-- **Products found by their categories and tags**: search now also finds products whose *category or tag* matches what you typed, even when the product's own text does not. A shopper searching "trainers" finds items tagged "Sneakers"; "running shoes" finds them too. Until now those products could stay invisible because their description never used your customer's word.
+- **Products found by their categories and tags**: search now also finds products whose *category or tag* matches what you typed, even when the product's own text does not. A user searching "trainers" finds items tagged "Sneakers"; "running shoes" finds them too. Until now those products could stay invisible because their description never used your visitor's word.
 - Term-only matches are scored conservatively and can never outrank an exact SKU/title match or a strong content match - they are added to the results, never in front of them.
 - New developer filter `ai_search_term_match_threshold` to tune (per taxonomy) how close a term must be to the query before it pulls in its products.
 - Requires term embeddings to be enabled (Indexing tab) - already the default on WooCommerce stores.
@@ -291,7 +295,7 @@ https://platform.openai.com/docs/guides/embeddings
 - Tested up to WordPress 7.0.
 
 = 1.26.0 =
-- **Per-Term Semantic Embeddings**: AI Search now generates a separate embedding for each taxonomy term (category, tag, WooCommerce attribute term) in addition to the post-level embedding. At search time each post gets an additive boost from its best-matching term — so a shopper searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers. Default ON for WooCommerce stores.
+- **Per-Term Semantic Embeddings**: AI Search now generates a separate embedding for each taxonomy term (category, tag, WooCommerce attribute term) in addition to the post-level embedding. At search time each post gets an additive boost from its best-matching term — so a user searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers. Default ON for WooCommerce stores.
 - **New "Term Embeddings" Settings Tab**: Toggle the feature, opt out of specific taxonomies (useful for huge tag taxonomies), and bulk-generate embeddings for terms that don't have one yet. A status box shows X of Y terms indexed at a glance.
 - **Term Boost Slider**: New 0–50% slider on the Search Configuration tab controls how much a matching term boosts a post's score. Default 20% — enough to widen recall without overpromoting tag-only matches.
 - **New Developer Hook**: `ai_search_term_embedding_content` lets you customize the text fed to the AI provider when embedding a term (parallel to `ai_search_embedding_content` for posts).

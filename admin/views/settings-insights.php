@@ -2,7 +2,7 @@
 /**
  * Insights Tab View (v1.31.0)
  *
- * Shows what shoppers searched for and which products the AI tier
+ * Shows what users searched for and which products the AI tier
  * surfaced for them. Only searches where AI added results the exact and
  * keyword tiers had missed are recorded, so this list is a log of the
  * plugin actually earning its keep.

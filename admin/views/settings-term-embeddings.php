@@ -80,7 +80,7 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
 <h2><?php esc_html_e( 'Term embeddings', 'ai-search' ); ?></h2>
 
 <p class="description">
-    <?php esc_html_e( 'In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a shopper searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers.', 'ai-search' ); ?>
+    <?php esc_html_e( 'In addition to embedding each post, AI Search can generate a separate embedding for every taxonomy term (category, tag, attribute). At search time, each post gets an additive boost based on its best-matching term — so a user searching "trainers" surfaces products tagged "Sneakers" even when no description mentions trainers.', 'ai-search' ); ?>
 </p>
 
 <!-- Status box -->
