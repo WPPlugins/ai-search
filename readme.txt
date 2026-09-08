@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.0
+Stable tag: 1.34.1
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,10 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.1 =
+- **Small in-plugin nudge for Free users**: a compact card on the plugin's own admin pages introduces the Standard plan (larger embedding model, higher monthly cap, 7-day free trial). Never shown outside the plugin's own screens, never to customers already on Standard or Pro, and always dismissible - the "Not now" link snoozes it for two months.
+- **Fixed**: after releasing the current site from a paid subscription, the "One last step: regenerate your embeddings" reminder no longer stays behind. It only appears when this site is actually on a paid plan.
 
 = 1.34.0 =
 - **New: Paid plans**. Activate Standard or Pro directly from *AI Search &rarr; General* by pasting the activation key that arrives by email after checkout at [wp-search.ai/pricing](https://wp-search.ai/pricing/). Standard and Pro upgrade the site to `text-embedding-3-large` and raise the monthly quota.

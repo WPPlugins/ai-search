@@ -61,6 +61,7 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_woocommerce_welcome_notice' ] );
+        add_action( 'admin_notices', [ $this, 'show_pro_upgrade_banner' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
@@ -89,6 +90,7 @@ class AI_Search_Admin_Manager {
         add_action( 'wp_ajax_ai_search_get_terms', [ $this, 'ajax_get_terms' ] );
         add_action( 'wp_ajax_ai_search_dismiss_woo_welcome', [ $this, 'ajax_dismiss_woo_welcome' ] );
         add_action( 'admin_post_ai_search_dismiss_blocks_notice', [ $this, 'dismiss_blocks_notice' ] );
+        add_action( 'admin_post_ai_search_snooze_pro_banner', [ $this, 'snooze_pro_banner' ] );
         add_action( 'wp_ajax_ai_search_wizard_generate_batch', [ $this->setup_wizard, 'ajax_generate_batch' ] );
     }
 
@@ -488,6 +490,97 @@ class AI_Search_Admin_Manager {
         update_option( 'ai_search_blocks_notice_dismissed', true );
 
         wp_safe_redirect( admin_url( 'admin.php?page=ai-search' ) );
+        exit;
+    }
+
+    /**
+     * Render a small "consider upgrading to a paid plan" banner on the
+     * plugin's own admin pages.
+     *
+     * Guardrails:
+     *   - never shown outside the plugin's own screens (wp.org guidelines
+     *     scold plugins that nag on Dashboard, Plugins, Users, etc.)
+     *   - never to paid customers (Standard/Pro users already have plan
+     *     info in the Subscription panel)
+     *   - never during the first-run experience (setup wizard not done
+     *     yet - the user is still figuring out the free tier)
+     *   - after the user dismisses it we back off for 60 days, then it
+     *     may return once
+     *
+     * @since 1.34.1
+     */
+    public function show_pro_upgrade_banner() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        $screen = get_current_screen();
+        if ( ! $screen || false === strpos( (string) $screen->id, 'ai-search' ) ) {
+            return;
+        }
+        // Do not stack on top of the Subscription hero after a fresh claim,
+        // or the reindex reminder card - both live on the General tab and
+        // deserve to be the star for that first load.
+        if ( get_transient( 'ai_search_claim_success' ) ) {
+            return;
+        }
+        if ( ! get_option( 'ai_search_setup_completed', false ) ) {
+            return;
+        }
+        $snoozed_until = (int) get_option( 'ai_search_pro_banner_snoozed_until', 0 );
+        if ( $snoozed_until > time() ) {
+            return;
+        }
+        // Skip paid customers.
+        $quota = get_transient( 'ai_search_quota_data' );
+        if ( is_array( $quota ) && isset( $quota['plan']['key'] ) && 'free' !== $quota['plan']['key'] ) {
+            return;
+        }
+
+        $pricing_url = 'https://wp-search.ai/pricing/';
+        $dismiss_url = wp_nonce_url(
+            admin_url( 'admin-post.php?action=ai_search_snooze_pro_banner' ),
+            'ai_search_snooze_pro_banner'
+        );
+        ?>
+        <div class="ai-search-pro-banner">
+            <div class="ai-search-pro-banner__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div class="ai-search-pro-banner__body">
+                <strong class="ai-search-pro-banner__title"><?php esc_html_e( 'Get materially more precise results', 'ai-search' ); ?></strong>
+                <span class="ai-search-pro-banner__lede">
+                    <?php esc_html_e( 'Standard upgrades this site to text-embedding-3-large and raises the monthly cap to 25,000. 7-day free trial - launch offer 35% off for six months.', 'ai-search' ); ?>
+                </span>
+            </div>
+            <div class="ai-search-pro-banner__actions">
+                <a href="<?php echo esc_url( $pricing_url ); ?>" class="ai-search-pro-banner__cta" target="_blank" rel="noopener"><?php esc_html_e( 'See plans', 'ai-search' ); ?></a>
+                <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-pro-banner__dismiss" aria-label="<?php esc_attr_e( 'Dismiss upgrade banner', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Snooze the Pro banner for 60 days. Not "dismiss forever" on purpose:
+     * a user who declined two months ago might be in a very different
+     * place now, and one gentle reappearance in that window is a fair
+     * trade for the noise it would take to build a full "reminders" UI.
+     *
+     * @since 1.34.1
+     */
+    public function snooze_pro_banner() {
+        check_admin_referer( 'ai_search_snooze_pro_banner' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+
+        update_option( 'ai_search_pro_banner_snoozed_until', time() + 60 * DAY_IN_SECONDS );
+
+        $referer = wp_get_referer();
+        wp_safe_redirect( $referer ? $referer : admin_url( 'admin.php?page=ai-search' ) );
         exit;
     }
 }

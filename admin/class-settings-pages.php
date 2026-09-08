@@ -747,7 +747,10 @@ class AI_Search_Settings_Pages {
     }
 
     /**
-     * Handle the "Release this site" button.
+     * Handle the "Move to another site" button. Internally still called
+     * release_slot because that is the service-side terminology (and the
+     * transient / admin-post action names would be painful to rename
+     * without breakage); the customer-facing label is the friendlier one.
      *
      * @since 1.34.0
      */
@@ -769,6 +772,13 @@ class AI_Search_Settings_Pages {
             wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=error' ) );
             exit;
         }
+
+        // Now that this site is back on Free, the "regenerate embeddings"
+        // reminder from the last claim is no longer relevant - the model
+        // switched back to text-embedding-3-small, so the existing large-
+        // model vectors are the wrong shape. That is a whole separate
+        // problem for another day; we do not want to nag about it either.
+        delete_option( 'ai_search_upgrade_pending_reindex' );
 
         set_transient( 'ai_search_release_success', true, 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=success' ) );

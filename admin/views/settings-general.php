@@ -176,6 +176,19 @@ if ( $claim_success && is_array( $claim_success ) ) {
     <?php
 }
 
+// Resolve the current plan for this site once, up front. Everything
+// below (the reindex reminder, the subscription panel, the paid/free
+// state) reads from these variables. Doing it here keeps the order of
+// conditionals easy to follow and avoids a "used before defined"
+// PHP notice the reindex block would otherwise raise.
+$sub_service = new AI_Search_Service();
+$sub_quota   = $sub_service->get_quota_info();
+$sub_plan    = is_array( $sub_quota ) && isset( $sub_quota['plan'] )         ? $sub_quota['plan']         : null;
+$sub_sub     = is_array( $sub_quota ) && isset( $sub_quota['subscription'] ) ? $sub_quota['subscription'] : null;
+$plan_key    = is_array( $sub_plan ) && isset( $sub_plan['key'] )   ? (string) $sub_plan['key']   : 'free';
+$plan_label  = is_array( $sub_plan ) && isset( $sub_plan['label'] ) ? (string) $sub_plan['label'] : ucfirst( $plan_key );
+$is_paid     = ( 'free' !== $plan_key ) && is_array( $sub_sub );
+
 // -------------------------------------------------------------------
 // Persistent reindex reminder. Set true by the claim handler; the
 // customer sees it every time they load the General tab until they
@@ -188,11 +201,17 @@ if ( $claim_success && is_array( $claim_success ) ) {
 // dominate them. Regeneration is the fix and it is worth being loud
 // about, because the customer is paying for a precision they will not
 // feel until they trigger it.
-if ( get_option( 'ai_search_upgrade_pending_reindex', false ) ) : ?>
+//
+// Belt-and-braces guard on top of the flag: if the current plan is
+// somehow back to Free (release-slot cleared the flag, or the flag
+// lingered from a past subscription that ended), the card is no
+// longer relevant - re-indexing on the small model gains nothing.
+if ( $is_paid && get_option( 'ai_search_upgrade_pending_reindex', false ) ) : ?>
     <div class="ais-reindex-card">
         <div class="ais-reindex-card__icon" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M20 12 A8 8 0 1 1 12 4 M20 4 V10 H14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-3-6.7"/>
+                <polyline points="21 3 21 9 15 9"/>
             </svg>
         </div>
         <div class="ais-reindex-card__body">
@@ -218,7 +237,7 @@ if ( get_option( 'ai_search_upgrade_pending_reindex', false ) ) : ?>
 $release_success = get_transient( 'ai_search_release_success' );
 if ( $release_success ) {
     delete_transient( 'ai_search_release_success' );
-    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'This site has been released. You can now use the same activation key on another WordPress install.', 'ai-search' ) . '</p></div>';
+    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'This site is back on the Free plan. Paste the same activation key on another WordPress install to use it there.', 'ai-search' ) . '</p></div>';
 }
 $claim_error = get_transient( 'ai_search_claim_error' );
 if ( $claim_error && is_array( $claim_error ) ) {
@@ -226,13 +245,6 @@ if ( $claim_error && is_array( $claim_error ) ) {
     echo '<div class="notice notice-error is-dismissible"><p><strong>' . esc_html__( 'Activation failed.', 'ai-search' ) . '</strong> ' . esc_html( $claim_error['message'] ) . '</p></div>';
 }
 
-$sub_service = new AI_Search_Service();
-$sub_quota   = $sub_service->get_quota_info();
-$sub_plan    = is_array( $sub_quota ) && isset( $sub_quota['plan'] )         ? $sub_quota['plan']         : null;
-$sub_sub     = is_array( $sub_quota ) && isset( $sub_quota['subscription'] ) ? $sub_quota['subscription'] : null;
-$plan_key    = is_array( $sub_plan ) && isset( $sub_plan['key'] )   ? (string) $sub_plan['key']   : 'free';
-$plan_label  = is_array( $sub_plan ) && isset( $sub_plan['label'] ) ? (string) $sub_plan['label'] : ucfirst( $plan_key );
-$is_paid     = ( 'free' !== $plan_key ) && is_array( $sub_sub );
 ?>
 
 <div class="ai-search-panel ai-search-panel--highlight">
@@ -289,8 +301,8 @@ $is_paid     = ( 'free' !== $plan_key ) && is_array( $sub_sub );
             <a href="https://wp-search.ai/account/" target="_blank" rel="noopener" class="button button-primary"><?php esc_html_e( 'Manage subscription', 'ai-search' ); ?></a>
             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ai_search_release_slot' ), 'ai_search_release_slot' ) ); ?>"
                class="button button-secondary"
-               onclick="return confirm('<?php echo esc_js( __( 'Release this site from the subscription? The slot can then be used on another WordPress install.', 'ai-search' ) ); ?>');">
-                <?php esc_html_e( 'Release this site', 'ai-search' ); ?>
+               onclick="return confirm('<?php echo esc_js( __( 'Move your AI Search subscription to a different site? This site drops back to the Free plan, and the activation key becomes available for another WordPress install.', 'ai-search' ) ); ?>');">
+                <?php esc_html_e( 'Move to another site', 'ai-search' ); ?>
             </a>
         </p>
     <?php else : ?>
