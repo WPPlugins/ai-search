@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.5
+Stable tag: 1.34.6
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.6 =
+- **New: "Upgrade — 7-day trial" entry in the AI Search menu.** Free-plan sites get a one-click way to compare Standard and Pro without leaving the WordPress dashboard: the pricing page opens right inside wp-admin as an embed. Only shown to Free-plan sites on the managed AI service — paid customers and BYO-OpenAI-key users don't see it.
 
 = 1.34.5 =
 - **Setup Wizard stops nagging you once it's done.** After you finish the wizard, the persistent "Welcome to AI Search" bar at the top of every admin page is replaced by a one-shot success notice: *"AI Search is ready — check the Indexing tab if you still have content left to embed."* Dismissible, doesn't come back. The "Setup Wizard" submenu also drops out of the sidebar once setup is completed — the plugin isn't asking to be set up any more.

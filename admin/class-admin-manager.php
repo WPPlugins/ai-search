@@ -223,6 +223,24 @@ class AI_Search_Admin_Manager {
             );
         }
 
+        // Upgrade submenu — Free plan only, AI Service provider only.
+        //   * Paid customers already got what they were pitched, a permanent
+        //     "Upgrade" item after checkout reads as unresolved status.
+        //   * OpenAI (BYO key) users pay OpenAI directly and have no plan
+        //     concept in our service — showing them "Upgrade — 7-day trial"
+        //     would be misleading, so hide it.
+        if ( 'ai_service' === get_option( 'ai_search_provider', 'ai_service' )
+            && $this->is_on_free_plan() ) {
+            add_submenu_page(
+                'ai-search',
+                __( 'Upgrade', 'ai-search' ),
+                __( 'Upgrade — 7-day trial', 'ai-search' ),
+                'manage_options',
+                'ai-search-upgrade',
+                [ $this, 'display_upgrade_page' ]
+            );
+        }
+
         add_submenu_page(
             'ai-search',
             'Support Forum',
@@ -242,6 +260,62 @@ class AI_Search_Admin_Manager {
         );
     }
     
+    /**
+     * Whether this site is currently on the Free plan.
+     *
+     * Reads from the quota transient the Quota Manager keeps (6h cache) —
+     * NEVER makes an HTTP call from here, because admin_menu fires on
+     * every wp-admin page load and blocking the sidebar on a 20s request
+     * to Railway would tank the whole dashboard. If the transient is
+     * empty, default to Free: worst case the paid customer sees an
+     * unnecessary "Upgrade" item until the next quota refresh — mildly
+     * annoying, not broken.
+     *
+     * @return bool
+     */
+    private function is_on_free_plan() {
+        $quota = get_transient( 'ai_search_quota_data' );
+        if ( ! is_array( $quota ) ) {
+            return true;
+        }
+        $plan = isset( $quota['plan'] )         ? $quota['plan']         : null;
+        $sub  = isset( $quota['subscription'] ) ? $quota['subscription'] : null;
+        $key  = is_array( $plan ) && isset( $plan['key'] ) ? (string) $plan['key'] : 'free';
+        return ! ( 'free' !== $key && is_array( $sub ) );
+    }
+
+    /**
+     * Render the Upgrade page — a full-height iframe of the pricing page
+     * in embed mode so the customer never leaves wp-admin.
+     */
+    public function display_upgrade_page() {
+        $pricing_url = 'https://wp-search.ai/pricing/?embed=1&utm_source=wp-admin&utm_medium=upgrade-menu';
+        ?>
+        <div class="wrap" style="margin:0;padding:0;max-width:none;">
+            <style>
+                #wpcontent, #wpbody-content { padding-left: 0 !important; }
+                #wpbody-content { padding-bottom: 0 !important; }
+                .ai-search-upgrade-frame {
+                    display: block;
+                    width: 100%;
+                    height: calc(100vh - 32px);
+                    border: 0;
+                    background: #ffffff;
+                }
+                @media (max-width: 782px) {
+                    .ai-search-upgrade-frame { height: calc(100vh - 46px); }
+                }
+            </style>
+            <iframe
+                class="ai-search-upgrade-frame"
+                src="<?php echo esc_url( $pricing_url ); ?>"
+                title="<?php esc_attr_e( 'AI Search pricing', 'ai-search' ); ?>"
+                loading="eager"
+                referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+        <?php
+    }
+
     /**
      * Get settings pages instance
      */
