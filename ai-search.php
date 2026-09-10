@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.34.6
+ * Version: 1.34.8
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.34.6' );
+define( 'AI_SEARCH_VERSION', '1.34.8' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.34.6';
+    const VERSION = '1.34.8';
 
     /**
      * OpenAI API Key.

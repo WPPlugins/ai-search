@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.6
+Stable tag: 1.34.8
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,12 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.8 =
+- Small label tweak: the Upgrade submenu now reads "Upgrade: 7-day trial" instead of "Upgrade — 7-day trial".
+
+= 1.34.7 =
+- **Fixed: the new "Upgrade" screen shipped in 1.34.6 was blank.** The plugin's embedded pricing iframe used `?embed=1`, which turns out to be a query variable WordPress core reserves for its oEmbed handler — so wp-search.ai returned the minimal oEmbed preview (a title and site name) instead of the actual pricing page. Switched to `?minimal=1`.
 
 = 1.34.6 =
 - **New: "Upgrade — 7-day trial" entry in the AI Search menu.** Free-plan sites get a one-click way to compare Standard and Pro without leaving the WordPress dashboard: the pricing page opens right inside wp-admin as an embed. Only shown to Free-plan sites on the managed AI service — paid customers and BYO-OpenAI-key users don't see it.

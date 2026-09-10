@@ -234,7 +234,7 @@ class AI_Search_Admin_Manager {
             add_submenu_page(
                 'ai-search',
                 __( 'Upgrade', 'ai-search' ),
-                __( 'Upgrade — 7-day trial', 'ai-search' ),
+                __( 'Upgrade: 7-day trial', 'ai-search' ),
                 'manage_options',
                 'ai-search-upgrade',
                 [ $this, 'display_upgrade_page' ]
@@ -289,7 +289,11 @@ class AI_Search_Admin_Manager {
      * in embed mode so the customer never leaves wp-admin.
      */
     public function display_upgrade_page() {
-        $pricing_url = 'https://wp-search.ai/pricing/?embed=1&utm_source=wp-admin&utm_medium=upgrade-menu';
+        // `?minimal=1` triggers our own embed-mode CSS on wp-search.ai (hides
+        // header/footer). Do NOT use `?embed=1` here: WordPress reserves that
+        // query var for its oEmbed handler and would serve the minimal oEmbed
+        // preview (title + excerpt + site name) instead of the actual page.
+        $pricing_url = 'https://wp-search.ai/pricing/?minimal=1&utm_source=wp-admin&utm_medium=upgrade-menu';
         ?>
         <div class="wrap" style="margin:0;padding:0;max-width:none;">
             <style>
