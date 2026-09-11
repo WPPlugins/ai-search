@@ -307,7 +307,7 @@ if ( $claim_error && is_array( $claim_error ) ) {
             endif; ?>
         </p>
         <p>
-            <a href="https://wp-search.ai/account/" target="_blank" rel="noopener" class="button button-primary"><?php esc_html_e( 'Manage subscription', 'ai-search' ); ?></a>
+            <a href="https://wp-search.ai/account/?utm_source=wp-admin&amp;utm_medium=general-tab&amp;utm_content=manage-subscription" target="_blank" rel="noopener" class="button button-primary"><?php esc_html_e( 'Manage subscription', 'ai-search' ); ?></a>
             <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ai_search_release_slot' ), 'ai_search_release_slot' ) ); ?>"
                class="button button-secondary"
                onclick="return confirm('<?php echo esc_js( __( 'Move your AI Search subscription to a different site? This site drops back to the Free plan, and the activation key becomes available for another WordPress install.', 'ai-search' ) ); ?>');">
@@ -336,7 +336,7 @@ if ( $claim_error && is_array( $claim_error ) ) {
             /* translators: 1: link opening, 2: link close */
             printf(
                 esc_html__( 'Do not have one yet? %1$sSee plans and pricing at wp-search.ai%2$s.', 'ai-search' ),
-                '<a href="https://wp-search.ai/pricing/" target="_blank" rel="noopener">',
+                '<a href="https://wp-search.ai/pricing/?utm_source=wp-admin&amp;utm_medium=general-tab&amp;utm_content=pricing-link" target="_blank" rel="noopener">',
                 '</a>'
             );
             ?>

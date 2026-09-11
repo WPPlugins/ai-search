@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.8
+Stable tag: 1.34.9
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -23,12 +23,12 @@ The result: fewer empty search pages, more of your content surfaced for long-tai
 
 **Works on any WordPress site.** Built with WooCommerce stores in mind — SKUs, variations, product attributes and catalog visibility are all handled properly — but the same search works for blog posts, pages, documentation, directories and any custom post type.
 
-**Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/) runs this exact plugin on three sample stores. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side:
+**Try it live before installing:** [wp-search.ai/demos](https://wp-search.ai/demos/?utm_source=wordpress.org&utm_medium=readme) runs this exact plugin on three sample stores. Type your own search - or a SKU - and see the traditional results next to the AI results, side by side:
 
-* [Clothing store](https://wp-search.ai/demos/clothing/) - users describe an occasion, not a product name
-* [Bookstore](https://wp-search.ai/demos/bookstore/) - readers remember the theme, never the exact title
-* [Electronics](https://wp-search.ai/demos/electronics/) - model codes and specs, where exact SKU matching has to win
-* [Live search dropdown](https://wp-search.ai/demos/live-search/) - type in the box and watch results appear before you finish
+* [Clothing store](https://wp-search.ai/demos/clothing/?utm_source=wordpress.org&utm_medium=readme) - users describe an occasion, not a product name
+* [Bookstore](https://wp-search.ai/demos/bookstore/?utm_source=wordpress.org&utm_medium=readme) - readers remember the theme, never the exact title
+* [Electronics](https://wp-search.ai/demos/electronics/?utm_source=wordpress.org&utm_medium=readme) - model codes and specs, where exact SKU matching has to win
+* [Live search dropdown](https://wp-search.ai/demos/live-search/?utm_source=wordpress.org&utm_medium=readme) - type in the box and watch results appear before you finish
 
 
 ### Traditional Results First, AI Results After
@@ -52,7 +52,7 @@ Both are **Gutenberg blocks**. Open any page, template or header in the editor, 
 
 They follow the same "traditional first" rule as the results page: keyword and SKU matches appear instantly on every keystroke, and AI suggestions are added underneath when typing pauses.
 
-**[Try the live search demo](https://wp-search.ai/demos/live-search/)** - three real catalogues, type anything you like.
+**[Try the live search demo](https://wp-search.ai/demos/live-search/?utm_source=wordpress.org&utm_medium=readme)** - three real catalogues, type anything you like.
 
 **This keeps your quota intact.** Keystrokes cost nothing — only the pause triggers a single AI request. A ten-character search uses one embedding, not ten.
 
@@ -98,7 +98,7 @@ Embeddings are generated automatically when you publish or update products — n
 ### Learn More
 
 Visit our website for documentation, demos, and examples:
-**https://wp-search.ai/**
+**https://wp-search.ai/?utm_source=wordpress.org&utm_medium=readme**
 
 Browse technical documentation, see live demos of the plugin in action, and learn best practices for AI-powered search.
 
@@ -119,12 +119,12 @@ Browse technical documentation, see live demos of the plugin in action, and lear
 == Frequently Asked Questions ==
 
 ### Is there a live demo?
-Yes - four. [wp-search.ai/demos](https://wp-search.ai/demos/) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live.
+Yes - four. [wp-search.ai/demos](https://wp-search.ai/demos/?utm_source=wordpress.org&utm_medium=readme) runs the real plugin on a clothing store, a bookstore and an electronics store, each with its own catalogue. Type any query - your own words, an exact product name, or a SKU - and the page shows traditional search results and AI Search results side by side, each result labeled by tier. You can also drag the similarity threshold and watch the AI results change live.
 
-There is also a [live search demo](https://wp-search.ai/demos/live-search/) for the dropdown: type into any of the three boxes and watch keyword matches appear as you type, with the AI suggestions joining when you pause. Nothing on any of these pages is staged.
+There is also a [live search demo](https://wp-search.ai/demos/live-search/?utm_source=wordpress.org&utm_medium=readme) for the dropdown: type into any of the three boxes and watch keyword matches appear as you type, with the AI suggestions joining when you pause. Nothing on any of these pages is staged.
 
 ### How do I add the live search dropdown to my site?
-The plugin ships two blocks. Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar. [See both in action](https://wp-search.ai/demos/live-search/).
+The plugin ships two blocks. Edit any page, template or header in the block editor, click the + button and search for "AI Search". Pick **AI Search Box** for a search field with a dropdown, or **AI Search Button** for a search icon that opens a full-screen overlay - the button works well in a site header. There is nothing to configure to get started, though you can turn thumbnails, prices and the result count on or off in the block sidebar. [See both in action](https://wp-search.ai/demos/live-search/?utm_source=wordpress.org&utm_medium=readme).
 
 ### Do the search blocks use up my embedding quota?
 Barely. Every keystroke runs a keyword and SKU search, which uses no embeddings at all. Only when the user stops typing does the plugin make a single AI request. So a ten-character search costs one embedding, not ten - and repeated searches are served from a five-minute cache, costing nothing.
@@ -220,6 +220,9 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.34.9 =
+- Outbound links to wp-search.ai (from the readme description/FAQ, the "Manage subscription" and pricing links on the General tab, the Pro banner, and the Upgrade menu iframe) now carry `utm_source` and `utm_medium` parameters so referrer traffic can be measured. Nothing user-facing changed.
 
 = 1.34.8 =
 - Small label tweak: the Upgrade submenu now reads "Upgrade: 7-day trial" instead of "Upgrade — 7-day trial".

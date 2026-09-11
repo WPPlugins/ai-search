@@ -623,7 +623,7 @@ class AI_Search_Admin_Manager {
             return;
         }
 
-        $pricing_url = 'https://wp-search.ai/pricing/';
+        $pricing_url = 'https://wp-search.ai/pricing/?utm_source=wp-admin&utm_medium=pro-banner';
         $dismiss_url = wp_nonce_url(
             admin_url( 'admin-post.php?action=ai_search_snooze_pro_banner' ),
             'ai_search_snooze_pro_banner'
