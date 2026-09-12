@@ -61,12 +61,44 @@ class AI_Search_Post_Meta_Box {
                     </p>
                 </div>
             <?php elseif ( $has_embedding ) : ?>
+                <?php
+                // v1.35.0: show the model + when it was generated so the user
+                // can confirm at a glance whether this post was indexed on the
+                // model their plan is actually paying for. Pre-1.35.0 posts
+                // won't have the sibling meta; fall back to inferring from
+                // the vector length so old data still reads accurately.
+                $stored_model = get_post_meta( $post->ID, '_ai_search_embedding_model', true );
+                $generated_at = (int) get_post_meta( $post->ID, '_ai_search_embedding_generated_at', true );
+
+                if ( ! $stored_model ) {
+                    $decoded_vec  = json_decode( (string) $embedding, true );
+                    $stored_model = AI_Search::infer_embedding_model( is_array( $decoded_vec ) ? $decoded_vec : [] );
+                }
+                ?>
                 <div class="ai-search-status-notice" style="background: #d4edda; border-left: 3px solid #28a745; padding: 10px; margin-bottom: 15px;">
                     <p style="margin: 0;">
                         <strong><?php esc_html_e( 'Ready for AI Search', 'ai-search' ); ?></strong>
                     </p>
                     <p style="margin: 5px 0 0 0; font-size: 12px;">
                         <?php esc_html_e( 'This post has an embedding and will appear in AI-powered search results.', 'ai-search' ); ?>
+                    </p>
+                    <p style="margin: 8px 0 0 0; font-size: 11px; color: #495057;">
+                        <?php
+                        if ( $stored_model ) {
+                            echo esc_html__( 'Model:', 'ai-search' )
+                                . ' <code style="font-size:11px;background:transparent;padding:0;">'
+                                . esc_html( $stored_model ) . '</code>';
+                        } else {
+                            esc_html_e( 'Model: unknown (regenerate to record)', 'ai-search' );
+                        }
+                        if ( $generated_at ) {
+                            echo ' &middot; ' . esc_html( sprintf(
+                                /* translators: %s: relative time, e.g. "3 days" */
+                                __( 'indexed %s ago', 'ai-search' ),
+                                human_time_diff( $generated_at, time() )
+                            ) );
+                        }
+                        ?>
                     </p>
                 </div>
             <?php else : ?>

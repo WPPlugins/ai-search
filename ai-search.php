@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
  * Description: Replaces the default search with an intelligent search system.
- * Version: 1.34.9
+ * Version: 1.35.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.34.9' );
+define( 'AI_SEARCH_VERSION', '1.35.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -39,7 +39,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.34.9';
+    const VERSION = '1.35.0';
 
     /**
      * OpenAI API Key.
@@ -423,6 +423,18 @@ class AI_Search {
 
         if ( $embedding ) {
             update_post_meta( $post_id, '_ai_search_embedding', wp_json_encode( $embedding ) );
+            // v1.35.0: record which model produced this vector + when.
+            // Inferred from the vector dimension (1536 = small, 3072 = large);
+            // this is 100% reliable, no dependency on quota state. Used by the
+            // post meta box display and by the "regenerate on current model"
+            // bulk-generation option.
+            $model = self::infer_embedding_model( $embedding );
+            if ( $model ) {
+                update_post_meta( $post_id, '_ai_search_embedding_model', $model );
+            } else {
+                delete_post_meta( $post_id, '_ai_search_embedding_model' );
+            }
+            update_post_meta( $post_id, '_ai_search_embedding_generated_at', time() );
             return true;
         }
 
@@ -432,6 +444,32 @@ class AI_Search {
             $error['message'] ?? __( 'The AI provider did not return an embedding.', 'ai-search' ),
             [ 'status' => $error['status'] ?? null ]
         );
+    }
+
+    /**
+     * Infer which embedding model produced a vector by its dimension count.
+     *
+     * OpenAI v3 embeddings: 1536 dims = text-embedding-3-small,
+     * 3072 dims = text-embedding-3-large. Any other length is treated as
+     * unknown and returns null. Doing this from the vector length is 100%
+     * reliable, whereas resolving from the plan/quota state would be stale
+     * for a post that was embedded before an upgrade or during a network
+     * blip.
+     *
+     * @since 1.35.0
+     *
+     * @param array|mixed $embedding The stored embedding vector (array of floats).
+     * @return string|null 'text-embedding-3-small' | 'text-embedding-3-large' | null.
+     */
+    public static function infer_embedding_model( $embedding ) {
+        $dims = is_array( $embedding ) ? count( $embedding ) : 0;
+        if ( $dims === 1536 ) {
+            return 'text-embedding-3-small';
+        }
+        if ( $dims === 3072 ) {
+            return 'text-embedding-3-large';
+        }
+        return null;
     }
 
     /**

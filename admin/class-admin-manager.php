@@ -62,7 +62,11 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_success_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_woocommerce_welcome_notice' ] );
+        add_action( 'admin_notices', [ $this, 'show_quota_warning_banner' ] );
         add_action( 'admin_notices', [ $this, 'show_pro_upgrade_banner' ] );
+        add_action( 'admin_post_ai_search_snooze_quota_banner', [ $this, 'snooze_quota_banner' ] );
+        add_action( 'admin_post_ai_search_dismiss_quota_banner_forever', [ $this, 'dismiss_quota_banner_forever' ] );
+        add_action( 'admin_post_ai_search_dismiss_pro_banner_forever', [ $this, 'dismiss_pro_banner_forever' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
         add_action( 'admin_enqueue_scripts', [ $this->setup_wizard, 'enqueue_scripts' ] );
         add_action( 'admin_head', [ $this, 'add_menu_icon_styles' ] );
@@ -613,6 +617,18 @@ class AI_Search_Admin_Manager {
         if ( ! get_option( 'ai_search_setup_completed', false ) ) {
             return;
         }
+        // v1.35.0: if the quota banner is going to render this request, don't
+        // stack another purple upsell above/below it - the quota story is
+        // more urgent and specific, let it stand alone.
+        if ( $this->resolve_quota_banner_variant() ) {
+            return;
+        }
+        // v1.35.0: permanent opt-out. The 60-day snooze is fine when the
+        // user is undecided; anyone who clicks "Don't show again" has
+        // decided, and we owe them silence.
+        if ( get_option( 'ai_search_pro_banner_dismissed_forever', false ) ) {
+            return;
+        }
         $snoozed_until = (int) get_option( 'ai_search_pro_banner_snoozed_until', 0 );
         if ( $snoozed_until > time() ) {
             return;
@@ -627,6 +643,10 @@ class AI_Search_Admin_Manager {
         $dismiss_url = wp_nonce_url(
             admin_url( 'admin-post.php?action=ai_search_snooze_pro_banner' ),
             'ai_search_snooze_pro_banner'
+        );
+        $forever_url = wp_nonce_url(
+            admin_url( 'admin-post.php?action=ai_search_dismiss_pro_banner_forever' ),
+            'ai_search_dismiss_pro_banner_forever'
         );
         ?>
         <div class="ai-search-pro-banner">
@@ -643,10 +663,212 @@ class AI_Search_Admin_Manager {
             </div>
             <div class="ai-search-pro-banner__actions">
                 <a href="<?php echo esc_url( $pricing_url ); ?>" class="ai-search-pro-banner__cta" target="_blank" rel="noopener"><?php esc_html_e( 'See plans', 'ai-search' ); ?></a>
-                <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-pro-banner__dismiss" aria-label="<?php esc_attr_e( 'Dismiss upgrade banner', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
+                <span class="ai-search-pro-banner__dismisses">
+                    <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-pro-banner__dismiss" aria-label="<?php esc_attr_e( 'Snooze upgrade banner for 60 days', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
+                    <span class="ai-search-pro-banner__dismiss-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?php echo esc_url( $forever_url ); ?>" class="ai-search-pro-banner__dismiss ai-search-pro-banner__dismiss--forever" aria-label="<?php esc_attr_e( 'Dismiss upgrade banner permanently', 'ai-search' ); ?>"><?php esc_html_e( 'Don\'t show again', 'ai-search' ); ?></a>
+                </span>
             </div>
         </div>
         <?php
+    }
+
+    /**
+     * Decide which quota-warning variant, if any, should render this
+     * request. Returns 'quota_warning' (>= 80% used), 'quota_exhausted'
+     * (>= 100% used), or null (do not show). Also honours the preview
+     * query var so the design can be reviewed on any account state.
+     *
+     * The 80/100 thresholds compare the WORSE of the daily and monthly
+     * fractions - a store that has burned 100% of today's throttle wants
+     * the same red banner as one that used up its monthly cap.
+     *
+     * @since 1.35.0
+     *
+     * @return string|null 'quota_warning' | 'quota_exhausted' | null
+     */
+    private function resolve_quota_banner_variant() {
+        // Preview mode: any admin can force a variant with ?ai_search_preview=...
+        // on a plugin page to review the design. This bypasses plan/quota
+        // checks so paid customers or fresh installs can see it too.
+        $preview = isset( $_GET['ai_search_preview'] ) ? sanitize_key( (string) $_GET['ai_search_preview'] ) : '';
+        if ( in_array( $preview, [ 'quota_warning', 'quota_exhausted' ], true ) ) {
+            return $preview;
+        }
+
+        $quota = get_transient( 'ai_search_quota_data' );
+        if ( ! is_array( $quota ) ) {
+            return null;
+        }
+        // Only nag Free plans. Paid customers already have room.
+        $plan_key = isset( $quota['plan']['key'] ) ? (string) $quota['plan']['key'] : 'free';
+        if ( 'free' !== $plan_key ) {
+            return null;
+        }
+
+        $used_daily  = (int) ( $quota['daily_usage'] ?? 0 );
+        $limit_daily = (int) ( $quota['daily_limit'] ?? 0 );
+        $used_total  = (int) ( $quota['total_embeddings_used'] ?? 0 );
+        $limit_total = (int) ( $quota['total_embeddings_limit'] ?? 0 );
+
+        $daily_pct = $limit_daily > 0 ? ( $used_daily / $limit_daily ) : 0;
+        $total_pct = $limit_total > 0 ? ( $used_total / $limit_total ) : 0;
+        $worst     = max( $daily_pct, $total_pct );
+
+        if ( $worst >= 1.0 ) {
+            return 'quota_exhausted';
+        }
+        if ( $worst >= 0.8 ) {
+            return 'quota_warning';
+        }
+        return null;
+    }
+
+    /**
+     * Render the quota-warning banner when Free-plan usage approaches or
+     * hits the cap. Two variants (see resolve_quota_banner_variant()),
+     * both dismissable via a short (3-day) snooze because the underlying
+     * situation is dynamic - a purchase reset or a fresh month can flip
+     * the state on its own.
+     *
+     * @since 1.35.0
+     */
+    public function show_quota_warning_banner() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+        $screen = get_current_screen();
+        if ( ! $screen || false === strpos( (string) $screen->id, 'ai-search' ) ) {
+            return;
+        }
+        // Do not stack on the claim-success hero or a fresh install without
+        // setup. Same reasoning as show_pro_upgrade_banner().
+        if ( get_transient( 'ai_search_claim_success' ) ) {
+            return;
+        }
+        if ( ! get_option( 'ai_search_setup_completed', false ) ) {
+            return;
+        }
+        // Snooze / permanent-dismiss respect - both ignored when previewing
+        // so the design can be reviewed even after the user opted out.
+        $preview = isset( $_GET['ai_search_preview'] ) ? sanitize_key( (string) $_GET['ai_search_preview'] ) : '';
+        if ( ! $preview && get_option( 'ai_search_quota_banner_dismissed_forever', false ) ) {
+            return;
+        }
+        $snoozed_until = (int) get_option( 'ai_search_quota_banner_snoozed_until', 0 );
+        if ( ! $preview && $snoozed_until > time() ) {
+            return;
+        }
+
+        $variant = $this->resolve_quota_banner_variant();
+        if ( ! $variant ) {
+            return;
+        }
+
+        $pricing_url = 'https://wp-search.ai/pricing/?utm_source=wp-admin&utm_medium=quota-banner&utm_content=' . rawurlencode( $variant );
+        $dismiss_url = wp_nonce_url(
+            admin_url( 'admin-post.php?action=ai_search_snooze_quota_banner' ),
+            'ai_search_snooze_quota_banner'
+        );
+        $forever_url = wp_nonce_url(
+            admin_url( 'admin-post.php?action=ai_search_dismiss_quota_banner_forever' ),
+            'ai_search_dismiss_quota_banner_forever'
+        );
+
+        if ( 'quota_exhausted' === $variant ) {
+            $title = __( 'Monthly cap reached - new content is no longer being indexed', 'ai-search' );
+            $lede  = __( 'You have used every embedding on the Free plan. Existing search keeps working, but new posts and updates will not be searchable until you upgrade or the monthly counter resets.', 'ai-search' );
+            $cta   = __( 'Upgrade to keep indexing', 'ai-search' );
+        } else {
+            $title = __( 'You are running low on Free-plan embeddings', 'ai-search' );
+            $lede  = __( 'At the current pace you will hit the monthly cap soon. Standard raises it to 25,000/month, runs on the more precise text-embedding-3-large model, and starts with a 7-day free trial.', 'ai-search' );
+            $cta   = __( 'See Standard', 'ai-search' );
+        }
+        ?>
+        <div class="ai-search-quota-banner ai-search-quota-banner--<?php echo esc_attr( $variant ); ?>">
+            <div class="ai-search-quota-banner__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 3 L22 20 H2 Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                    <path d="M12 10 V14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="12" cy="17" r="1" fill="currentColor"/>
+                </svg>
+            </div>
+            <div class="ai-search-quota-banner__body">
+                <strong class="ai-search-quota-banner__title"><?php echo esc_html( $title ); ?></strong>
+                <span class="ai-search-quota-banner__lede"><?php echo esc_html( $lede ); ?></span>
+            </div>
+            <div class="ai-search-quota-banner__actions">
+                <a href="<?php echo esc_url( $pricing_url ); ?>" class="ai-search-quota-banner__cta" target="_blank" rel="noopener"><?php echo esc_html( $cta ); ?></a>
+                <span class="ai-search-quota-banner__dismisses">
+                    <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-quota-banner__dismiss" aria-label="<?php esc_attr_e( 'Snooze quota banner for 3 days', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
+                    <span class="ai-search-quota-banner__dismiss-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?php echo esc_url( $forever_url ); ?>" class="ai-search-quota-banner__dismiss ai-search-quota-banner__dismiss--forever" aria-label="<?php esc_attr_e( 'Dismiss quota banner permanently', 'ai-search' ); ?>"><?php esc_html_e( 'Don\'t show again', 'ai-search' ); ?></a>
+                </span>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Snooze the quota banner for 3 days. Short window on purpose: at 80%
+     * or 100% usage, the underlying situation changes fast (a monthly
+     * reset, a claim, a spike), and hiding it for 60 days like the Pro
+     * banner would risk them missing a real block later.
+     *
+     * @since 1.35.0
+     */
+    public function snooze_quota_banner() {
+        check_admin_referer( 'ai_search_snooze_quota_banner' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+
+        update_option( 'ai_search_quota_banner_snoozed_until', time() + 3 * DAY_IN_SECONDS );
+
+        $referer = wp_get_referer();
+        wp_safe_redirect( $referer ? $referer : admin_url( 'admin.php?page=ai-search' ) );
+        exit;
+    }
+
+    /**
+     * Permanently dismiss the quota banner. Fired from the "Don't show
+     * again" link. The user has decided; respect it.
+     *
+     * @since 1.35.0
+     */
+    public function dismiss_quota_banner_forever() {
+        check_admin_referer( 'ai_search_dismiss_quota_banner_forever' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+
+        update_option( 'ai_search_quota_banner_dismissed_forever', true );
+
+        $referer = wp_get_referer();
+        wp_safe_redirect( $referer ? $referer : admin_url( 'admin.php?page=ai-search' ) );
+        exit;
+    }
+
+    /**
+     * Permanently dismiss the Pro upgrade banner. Fired from the "Don't
+     * show again" link that sits next to the 60-day snooze.
+     *
+     * @since 1.35.0
+     */
+    public function dismiss_pro_banner_forever() {
+        check_admin_referer( 'ai_search_dismiss_pro_banner_forever' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+
+        update_option( 'ai_search_pro_banner_dismissed_forever', true );
+
+        $referer = wp_get_referer();
+        wp_safe_redirect( $referer ? $referer : admin_url( 'admin.php?page=ai-search' ) );
+        exit;
     }
 
     /**

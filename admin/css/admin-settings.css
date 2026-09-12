@@ -494,6 +494,17 @@
 	color: #ffffff !important;
 }
 
+.ai-search-pro-banner__dismisses {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.ai-search-pro-banner__dismiss-sep {
+	color: #c8c2dc;
+	font-size: 12px;
+}
+
 .ai-search-pro-banner__dismiss {
 	font-size: 12px;
 	color: #6d6489 !important;
@@ -504,7 +515,133 @@
 	color: #372696 !important;
 }
 
+.ai-search-pro-banner__dismiss--forever {
+	color: #8a839f !important;
+}
+
 @media (max-width: 782px) {
 	.ai-search-pro-banner { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
 	.ai-search-pro-banner__actions { width: 100%; justify-content: space-between; margin-top: 4px; }
+}
+
+/* ------------------------------------------------------------------
+ * Quota-warning banner (v1.35.0)
+ *
+ * Same shape as .ai-search-pro-banner so the two never look like
+ * different systems, but a warning-tinted left border + icon well so
+ * the user reads it as urgent, not promotional. Two variants:
+ *  - .ai-search-quota-banner--quota_warning  (yellow/amber, 80% used)
+ *  - .ai-search-quota-banner--quota_exhausted (red, 100% used)
+ * ------------------------------------------------------------------ */
+
+.ai-search-quota-banner {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 12px 20px 20px 0;
+	padding: 14px 20px;
+	background: #ffffff;
+	border: 1px solid #f0d799;
+	border-left: 4px solid #d97706;
+	border-radius: 8px;
+	box-shadow: 0 1px 4px rgba(217, 119, 6, 0.08);
+}
+
+.ai-search-quota-banner--quota_exhausted {
+	border-color: #f2b8b5;
+	border-left-color: #b91c1c;
+	box-shadow: 0 1px 4px rgba(185, 28, 28, 0.10);
+}
+
+.ai-search-quota-banner__icon {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	color: #b45309;
+	background: #fef3c7;
+	border-radius: 8px;
+}
+
+.ai-search-quota-banner--quota_exhausted .ai-search-quota-banner__icon {
+	color: #b91c1c;
+	background: #fee2e2;
+}
+
+.ai-search-quota-banner__body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.ai-search-quota-banner__title {
+	font-size: 14px;
+	font-weight: 600;
+	color: #1e1e1e;
+	line-height: 1.35;
+}
+
+.ai-search-quota-banner__lede {
+	font-size: 13px;
+	color: #5c5c5c;
+	line-height: 1.45;
+}
+
+.ai-search-quota-banner__actions {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.ai-search-quota-banner__cta {
+	display: inline-block;
+	padding: 8px 20px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #ffffff !important;
+	text-decoration: none !important;
+	background: linear-gradient(135deg, #372696 0%, #f877e5 100%);
+	border-radius: 999px;
+	box-shadow: 0 2px 6px rgba(55, 38, 150, 0.2);
+}
+
+.ai-search-quota-banner__cta:hover,
+.ai-search-quota-banner__cta:focus {
+	opacity: 0.92;
+	color: #ffffff !important;
+}
+
+.ai-search-quota-banner__dismisses {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.ai-search-quota-banner__dismiss-sep {
+	color: #c8c2dc;
+	font-size: 12px;
+}
+
+.ai-search-quota-banner__dismiss {
+	font-size: 12px;
+	color: #6d6489 !important;
+	text-decoration: underline;
+}
+
+.ai-search-quota-banner__dismiss:hover {
+	color: #372696 !important;
+}
+
+.ai-search-quota-banner__dismiss--forever {
+	color: #8a839f !important;
+}
+
+@media (max-width: 782px) {
+	.ai-search-quota-banner { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+	.ai-search-quota-banner__actions { width: 100%; justify-content: space-between; margin-top: 4px; }
 }

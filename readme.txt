@@ -3,7 +3,7 @@ Contributors: samuelsilvapt
 Tags: search as you type, ajax search, live search, woocommerce, semantic search
 Requires at least: 6.0
 Tested up to: 7.1
-Stable tag: 1.34.9
+Stable tag: 1.35.0
 Requires PHP: 8.0
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,16 @@ Please read more here:
 https://platform.openai.com/docs/guides/embeddings
 
 == Changelog ==
+
+= 1.35.0 =
+- **New: "Regenerate posts that already have an embedding" checkbox on the Indexing tab.** Upgrading from Free to Standard or Pro switches every new embedding to the larger, more precise model — but old vectors stayed on the small one until you cleared them in Tools and then re-indexed from scratch. Now it is one step: tick the box, pick the post type, generate. Existing embeddings get overwritten on the current model, no separate clear-then-regenerate ritual.
+- **New: "By model" column in the index-status table.** For each content type, shows how many posts are on `text-embedding-3-large`, how many are on `text-embedding-3-small`, and how many were indexed before this version started recording the model (they show up as "unknown" and get resolved the moment you regenerate them).
+- **Auto-dismiss for the "regenerate your embeddings" reminder** that appears after activating a paid plan. Once every indexed post is confirmed on `text-embedding-3-large`, the reminder card removes itself — no more "Remind me later" click when you have already done the work.
+- **Auto-dismiss for the "search as you type" blocks announcement** on the General tab. Once any post, page, template or pattern on the site contains an AI Search Box or AI Search Button block, the card removes itself — because the site already found the feature.
+- **"Don't show again" links** on both the Pro upgrade banner and the quota-warning banner, next to the existing "Not now" snoozes. If you have decided you are staying on Free, one click silences the banner permanently instead of the 60-day (Pro banner) or 3-day (quota banner) reminder cycle.
+- **Longer TTL on the "Welcome to AI Search Standard/Pro" celebration** shown after activating a paid plan. Was 60 seconds; if you got sidetracked between clicking Activate and landing on the General tab you would miss it entirely. Now 24 hours — first view still consumes it, but coming back later today still gets you the hello.
+- **New: model + indexed-at line on every post's "AI Search Status" meta box.** Shows the exact model that produced the embedding (`text-embedding-3-small` or `text-embedding-3-large`) plus a "indexed 3 days ago"-style relative timestamp, inferred from the vector dimensions so it works retroactively on posts embedded by older plugin versions.
+- **New: quota-warning banner on the plugin's own admin screens.** Two states: an amber warning at ≥80% of the monthly cap ("You are running low"), and a red block at 100% ("New content is no longer being indexed"). Only shown on Free-plan sites, dismissible with a short 3-day snooze because the underlying state changes fast. Suppresses the general Pro upgrade nudge while active so the user sees one urgent message, not two.
 
 = 1.34.9 =
 - Outbound links to wp-search.ai (from the readme description/FAQ, the "Manage subscription" and pricing links on the General tab, the Pro banner, and the Upgrade menu iframe) now carry `utm_source` and `utm_medium` parameters so referrer traffic can be measured. Nothing user-facing changed.

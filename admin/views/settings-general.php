@@ -215,6 +215,29 @@ $is_paid     = ( 'free' !== $plan_key ) && is_array( $sub_sub );
 // somehow back to Free (release-slot cleared the flag, or the flag
 // lingered from a past subscription that ended), the card is no
 // longer relevant - re-indexing on the small model gains nothing.
+//
+// v1.35.0 auto-dismiss: once every indexed post has a confirmed
+// _ai_search_embedding_model = 'text-embedding-3-large' sidecar, the
+// regen is done and the reminder should not linger. "Unknown" (missing
+// sidecar, i.e. pre-1.35 embeddings) still counts as unfinished so
+// customers who upgraded plugin and plan around the same time still
+// get nudged. Cheap COUNT(*) with an indexed key, runs only when the
+// flag is set and the tab is being viewed.
+if ( $is_paid && get_option( 'ai_search_upgrade_pending_reindex', false ) ) {
+    global $wpdb;
+    $ais_needs_regen = (int) $wpdb->get_var(
+        "SELECT COUNT(*) FROM {$wpdb->postmeta} pm
+         LEFT JOIN {$wpdb->postmeta} mm
+           ON mm.post_id = pm.post_id
+          AND mm.meta_key = '_ai_search_embedding_model'
+         WHERE pm.meta_key = '_ai_search_embedding'
+           AND ( mm.meta_value IS NULL OR mm.meta_value != 'text-embedding-3-large' )"
+    );
+    if ( 0 === $ais_needs_regen ) {
+        delete_option( 'ai_search_upgrade_pending_reindex' );
+    }
+}
+
 if ( $is_paid && get_option( 'ai_search_upgrade_pending_reindex', false ) ) : ?>
     <div class="ais-reindex-card">
         <div class="ais-reindex-card__icon" aria-hidden="true">
@@ -348,6 +371,26 @@ if ( $claim_error && is_array( $claim_error ) ) {
 // Blocks shipped in 1.33.0 and are entirely opt-in, which means a store
 // can update and never discover the headline feature. Announce it once,
 // dismissible, and only while it has not been dismissed.
+//
+// v1.35.0 auto-dismiss: if the site already has an AI Search block
+// somewhere (post, page, template, pattern - any post_type with the
+// block marker in post_content), the user found the feature on their
+// own and the promo card is just noise. Mark it dismissed and never
+// render it again. Cheap LIKE query with LIMIT 1, runs once per view.
+if ( ! get_option( 'ai_search_blocks_notice_dismissed', false ) ) {
+    global $wpdb;
+    $ais_block_used = $wpdb->get_var(
+        "SELECT 1 FROM {$wpdb->posts}
+         WHERE post_status IN ( 'publish', 'draft', 'inherit' )
+           AND ( post_content LIKE '%wp:ai-search/search-box%'
+              OR post_content LIKE '%wp:ai-search/search-button%' )
+         LIMIT 1"
+    );
+    if ( $ais_block_used ) {
+        update_option( 'ai_search_blocks_notice_dismissed', true );
+    }
+}
+
 if ( ! get_option( 'ai_search_blocks_notice_dismissed', false ) ) :
 ?>
 <div class="ai-search-panel ai-search-panel--highlight">

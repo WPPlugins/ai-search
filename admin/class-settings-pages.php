@@ -155,18 +155,27 @@ class AI_Search_Settings_Pages {
         $limit = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 50;
         $limit = min( max( $limit, 1 ), 1000 );
 
+        // v1.35.0: "Regenerate posts that already have an embedding" checkbox.
+        // When unset (default), the run behaves as before: skips posts that
+        // already have _ai_search_embedding meta. When set, we drop the
+        // NOT EXISTS filter so every matching post is re-embedded (its
+        // previous vector is overwritten by generate_embedding()).
+        $regenerate = ! empty( $_POST['regenerate'] );
+
         // Build query args
         $query_args = [
             'numberposts' => $limit,
             'post_type'   => $cpt,
             'post_status' => 'publish',
-            'meta_query'  => [
+        ];
+        if ( ! $regenerate ) {
+            $query_args['meta_query'] = [
                 [
                     'key'     => '_ai_search_embedding',
-                    'compare' => 'NOT EXISTS'
-                ]
-            ]
-        ];
+                    'compare' => 'NOT EXISTS',
+                ],
+            ];
+        }
 
         // Add taxonomy filter if specified
         $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( $_POST['taxonomy'] ) : '';
@@ -462,10 +471,22 @@ class AI_Search_Settings_Pages {
     private function clear_post_meta_embeddings() {
         global $wpdb;
 
+        // Delete the vector AND the model/timestamp sidecars introduced in
+        // 1.35.0. Only the vector row counts for the returned "cleared"
+        // number so pre-1.35 sites don't suddenly appear to have deleted
+        // "twice as much".
         $result = $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s",
                 '_ai_search_embedding'
+            )
+        );
+
+        $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s)",
+                '_ai_search_embedding_model',
+                '_ai_search_embedding_generated_at'
             )
         );
 
@@ -523,6 +544,11 @@ class AI_Search_Settings_Pages {
                 if ( delete_post_meta( $post_id, '_ai_search_embedding' ) ) {
                     $cleared_count++;
                 }
+                // v1.35.0: keep the model + generated_at sidecars in sync
+                // with the vector meta so a later "regenerate" doesn't
+                // display stale info.
+                delete_post_meta( $post_id, '_ai_search_embedding_model' );
+                delete_post_meta( $post_id, '_ai_search_embedding_generated_at' );
             }
         }
 
@@ -719,11 +745,15 @@ class AI_Search_Settings_Pages {
         //    reloads, because the reindex has to actually happen. It stays
         //    true until the customer either dismisses it or (ideally)
         //    finishes a bulk regeneration on the paid model.
+        // v1.35.0: 24-hour TTL (was 60 seconds). The celebration is
+        // consumed by the first render on the General tab, so a longer
+        // window just means "if you got sidetracked after clicking
+        // Activate, you still see it when you come back today".
         set_transient( 'ai_search_claim_success', [
             'plan_key'   => isset( $result['plan']['key'] )   ? (string) $result['plan']['key']   : '',
             'plan_label' => isset( $result['plan']['label'] ) ? (string) $result['plan']['label'] : '',
             'model'      => isset( $result['plan']['model'] ) ? (string) $result['plan']['model'] : '',
-        ], 60 );
+        ], DAY_IN_SECONDS );
         update_option( 'ai_search_upgrade_pending_reindex', true );
 
         wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&claim=success' ) );
