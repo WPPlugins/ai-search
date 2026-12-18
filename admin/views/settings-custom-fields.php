@@ -16,11 +16,11 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
 
     <?php if ( isset( $_GET['custom_fields_saved'] ) && $_GET['custom_fields_saved'] === 'true' ) : ?>
         <div class="notice notice-success is-dismissible">
-            <p><?php esc_html_e( 'Custom field settings saved successfully! Remember to regenerate embeddings to include the new fields.', 'ai-search' ); ?></p>
+            <p><?php esc_html_e( 'Custom field settings saved! Remember to re-sync your content to include the new fields.', 'ai-search' ); ?></p>
         </div>
     <?php endif; ?>
 
-    <p><?php esc_html_e( 'Select which custom fields should be included when generating embeddings for each post type. This allows you to include additional metadata in your AI-powered search.', 'ai-search' ); ?></p>
+    <p><?php esc_html_e( 'Select which custom fields should be synced with AI for each post type. This lets you include additional metadata in your AI-powered search.', 'ai-search' ); ?></p>
 
     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
         <?php wp_nonce_field( 'ai_search_save_custom_fields' ); ?>
@@ -107,7 +107,7 @@ $post_types = get_post_types( [ 'public' => true ], 'objects' );
             <li><strong><?php esc_html_e( 'What are custom fields?', 'ai-search' ); ?></strong> <?php esc_html_e( 'Additional metadata stored with your posts (created by plugins like ACF, CMB2, or manually).', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Why include them?', 'ai-search' ); ?></strong> <?php esc_html_e( 'Custom fields can contain important searchable information like event dates, locations, product details, etc.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Performance tip:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Only select fields that contain meaningful text content relevant to search.', 'ai-search' ); ?></li>
-            <li><strong><?php esc_html_e( 'After saving:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Go to the "Generate Embeddings" tab to regenerate embeddings with the new fields.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'After saving:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Open the Sync with AI tab and run it to include the new fields.', 'ai-search' ); ?></li>
         </ul>
     </div>
 

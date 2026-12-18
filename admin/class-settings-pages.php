@@ -70,28 +70,48 @@ class AI_Search_Settings_Pages {
             'embeddings'      => 'indexing',
             'term-embeddings' => 'indexing',
             'custom-fields'   => 'content',
-            'cache'           => 'tools',
+            // Tools folded into Advanced in 1.38.0 — the two were both
+            // "settings you rarely need to touch". Old `tools` and even
+            // older `cache` links still resolve.
+            'cache'           => 'advanced',
+            'tools'           => 'advanced',
         ];
         return isset( $aliases[ $tab ] ) ? $aliases[ $tab ] : $tab;
     }
 
     private function display_tab_navigation( $active_tab ) {
         $active_tab = $this->normalize_tab( $active_tab );
+
+        // Rename the Upgrade tab dynamically: paid customers see "Subscription"
+        // (the tab is where they manage their existing plan), free users see
+        // "Upgrade" (the tab is where they activate one). Same slug either
+        // way so bookmarks and deep links keep working.
+        $sub_service   = new AI_Search_Service();
+        $sub_quota     = $sub_service->get_quota_info();
+        $sub_plan_key  = ( is_array( $sub_quota ) && isset( $sub_quota['plan']['key'] ) ) ? (string) $sub_quota['plan']['key'] : 'free';
+        $is_paid       = ( 'free' !== $sub_plan_key ) && is_array( $sub_quota ) && isset( $sub_quota['subscription'] );
+        $upgrade_label = $is_paid ? __( 'Subscription', 'ai-search' ) : __( 'Upgrade', 'ai-search' );
+
         $tabs = [
-            'general'  => __( 'General', 'ai-search' ),
-            'search'   => __( 'Search', 'ai-search' ),
-            'indexing' => __( 'Indexing', 'ai-search' ),
-            'content'  => __( 'Content', 'ai-search' ),
-            'insights' => __( 'Insights', 'ai-search' ),
-            'tools'    => __( 'Tools', 'ai-search' ),
+            'general'    => __( 'General', 'ai-search' ),
+            'appearance' => __( 'Appearance', 'ai-search' ),
+            'search'     => __( 'Search', 'ai-search' ),
+            'indexing'   => __( 'Sync with AI', 'ai-search' ),
+            'test'       => __( 'Test search', 'ai-search' ),
+            'content'    => __( 'Content', 'ai-search' ),
+            'insights'   => __( 'Insights', 'ai-search' ),
+            'advanced'   => __( 'Advanced', 'ai-search' ),
+            'upgrade'    => $upgrade_label,
         ];
 
         // WooCommerce gets its own tab on stores (v1.32.0), sitting right
-        // after Content where its fields used to live.
+        // after Content where its fields used to live. Post-1.38.0 the
+        // Content tab is at position 6 (General, Appearance, Search,
+        // Indexing, Test search, Content), so Woo slots in after 6.
         if ( class_exists( 'WooCommerce' ) ) {
-            $tabs = array_slice( $tabs, 0, 4, true )
+            $tabs = array_slice( $tabs, 0, 6, true )
                 + [ 'woocommerce' => __( 'WooCommerce', 'ai-search' ) ]
-                + array_slice( $tabs, 4, null, true );
+                + array_slice( $tabs, 6, null, true );
         }
         echo '<h2 class="nav-tab-wrapper">';
         foreach ( $tabs as $slug => $label ) {
@@ -121,8 +141,21 @@ class AI_Search_Settings_Pages {
             case 'insights':
                 include $views . 'settings-insights.php';
                 break;
-            case 'tools':
+            case 'advanced':
+                // 1.38.0: Tools (cache) merged into Advanced. Two panels
+                // stacked — provider chooser on top, cache management
+                // below. Both are "settings a merchant rarely touches".
+                include $views . 'settings-advanced.php';
                 include $views . 'settings-cache.php';
+                break;
+            case 'upgrade':
+                include $views . 'settings-upgrade.php';
+                break;
+            case 'appearance':
+                include $views . 'settings-appearance.php';
+                break;
+            case 'test':
+                include $views . 'settings-test.php';
                 break;
             case 'general':
             default:
@@ -132,107 +165,11 @@ class AI_Search_Settings_Pages {
         }
     }
     
-    /**
-     * Generate embedding for selected custom post type.
-     */
-    public function generate_selected_embeddings() {
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_die( __( 'Unauthorized access', 'ai-search' ) );
-        }
-
-        check_admin_referer( 'ai_search_generate_embeddings' );
-
-        if ( ! isset( $_POST['cpt'] ) ) {
-            wp_die( __( 'No post type selected', 'ai-search' ) );
-        }
-
-        // Increase execution time for large batches
-        if ( function_exists( 'set_time_limit' ) ) {
-            @set_time_limit( 300 ); // 5 minutes
-        }
-
-        $cpt = sanitize_text_field( $_POST['cpt'] );
-        $limit = isset( $_POST['limit'] ) ? intval( $_POST['limit'] ) : 50;
-        $limit = min( max( $limit, 1 ), 1000 );
-
-        // v1.35.0: "Regenerate posts that already have an embedding" checkbox.
-        // When unset (default), the run behaves as before: skips posts that
-        // already have _ai_search_embedding meta. When set, we drop the
-        // NOT EXISTS filter so every matching post is re-embedded (its
-        // previous vector is overwritten by generate_embedding()).
-        $regenerate = ! empty( $_POST['regenerate'] );
-
-        // Build query args
-        $query_args = [
-            'numberposts' => $limit,
-            'post_type'   => $cpt,
-            'post_status' => 'publish',
-        ];
-        if ( ! $regenerate ) {
-            $query_args['meta_query'] = [
-                [
-                    'key'     => '_ai_search_embedding',
-                    'compare' => 'NOT EXISTS',
-                ],
-            ];
-        }
-
-        // Add taxonomy filter if specified
-        $taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( $_POST['taxonomy'] ) : '';
-        $term_id = isset( $_POST['term'] ) ? intval( $_POST['term'] ) : 0;
-
-        if ( ! empty( $taxonomy ) && taxonomy_exists( $taxonomy ) && $term_id > 0 ) {
-            $query_args['tax_query'] = [
-                [
-                    'taxonomy' => $taxonomy,
-                    'field'    => 'term_id',
-                    'terms'    => $term_id,
-                ]
-            ];
-        }
-
-        $posts = get_posts( $query_args );
-
-        // Per-run report so the UI can say exactly what happened instead of
-        // "generated!" regardless of outcome (v1.27.0).
-        $report = [
-            'post_type' => $cpt,
-            'requested' => count( $posts ),
-            'ok'        => [],
-            'failed'    => [],
-            'stopped'   => false,
-        ];
-
-        $ai_search = AI_Search::get_instance();
-        foreach ( $posts as $post ) {
-            $result = $ai_search->generate_embedding( $post->ID );
-
-            if ( is_wp_error( $result ) ) {
-                $data = $result->get_error_data();
-                $report['failed'][] = [
-                    'id'      => $post->ID,
-                    'title'   => $post->post_title,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                    'status'  => is_array( $data ) && isset( $data['status'] ) ? $data['status'] : null,
-                ];
-
-                // Provider-level failures will repeat for every post — stop
-                // early instead of burning the whole batch on the same error.
-                if ( in_array( $result->get_error_code(), [ 'no_token', 'no_api_key', 'invalid_token', 'invalid_api_key', 'quota_exceeded', 'http_error', 'service_unavailable' ], true ) ) {
-                    $report['stopped'] = true;
-                    break;
-                }
-                continue;
-            }
-
-            $report['ok'][] = $post->post_title;
-        }
-
-        set_transient( 'ai_search_generation_report', $report, 5 * MINUTE_IN_SECONDS );
-        wp_redirect( admin_url( 'admin.php?page=ai-search&embeddings_generated=true&tab=embeddings' ) );
-        exit;
-    }
+    // (v1.42.0) `generate_selected_embeddings()` is gone. The Indexing tab
+    // now drives the same batched AJAX handler the setup wizard uses
+    // (`wp_ajax_ai_search_generate_batch`), which fixes the shared-host
+    // timeouts that a synchronous 500-post loop caused. See
+    // AI_Search_Setup_Wizard::ajax_generate_batch() for the current path.
 
     /**
      * Bulk-generate embeddings for taxonomy terms that don't have one yet.
@@ -730,7 +667,7 @@ class AI_Search_Settings_Pages {
                 'code'    => $result->get_error_code(),
                 'message' => $result->get_error_message(),
             ], 60 );
-            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&claim=error' ) );
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=upgrade&claim=error' ) );
             exit;
         }
 
@@ -756,7 +693,87 @@ class AI_Search_Settings_Pages {
         ], DAY_IN_SECONDS );
         update_option( 'ai_search_upgrade_pending_reindex', true );
 
-        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&claim=success' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=upgrade&claim=success' ) );
+        exit;
+    }
+
+    /**
+     * Handle the "Start 14-day free trial" / "Subscribe monthly" buttons on
+     * the native Upgrade page (v1.49.0, replaces the iframe to
+     * wp-search.ai/pricing).
+     *
+     * Posts the plan + cycle to the service via its authenticated
+     * /billing/create-session-from-plugin endpoint. The service enriches
+     * the Stripe Checkout Session with the admin email, the site UUID,
+     * the plugin version, and metadata.origin='wp_admin' - everything we
+     * need to track the wp-admin funnel separately from the pricing-page
+     * one, and to prefill Stripe's email for abandoned-cart recovery.
+     *
+     * The handler is accepted via POST (the two visible CTA buttons) AND
+     * via GET (the "or subscribe monthly" secondary links, which carry
+     * the nonce in the URL). Nonce is validated the same way in both.
+     *
+     * @since 1.49.0
+     */
+    public function handle_start_trial() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
+        }
+        check_admin_referer( 'ai_search_start_trial' );
+
+        $plan  = isset( $_REQUEST['plan'] )  ? sanitize_key( wp_unslash( $_REQUEST['plan'] ) )  : 'standard';
+        $cycle = isset( $_REQUEST['cycle'] ) ? sanitize_key( wp_unslash( $_REQUEST['cycle'] ) ) : 'annual';
+        if ( ! in_array( $plan,  [ 'standard', 'pro' ],     true ) ) $plan  = 'standard';
+        if ( ! in_array( $cycle, [ 'annual', 'monthly' ],   true ) ) $cycle = 'annual';
+
+        $token = (string) get_option( 'ai_search_service_token', '' );
+        if ( '' === $token ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search-upgrade&error=start_trial_failed' ) );
+            exit;
+        }
+
+        $service_url = defined( 'AI_SEARCH_SERVICE_URL' )
+            ? rtrim( (string) AI_SEARCH_SERVICE_URL, '/' )
+            : 'https://ai-search-proxy.ancient-shadow-2a64.workers.dev';
+
+        $body = wp_json_encode( [
+            'plan'           => $plan,
+            'cycle'          => $cycle,
+            'email'          => sanitize_email( get_option( 'admin_email' ) ),
+            'origin'         => 'wp_admin',
+            'plugin_version' => defined( 'AI_SEARCH_VERSION' ) ? AI_SEARCH_VERSION : '',
+            'site_url'       => home_url(),
+        ] );
+
+        $response = wp_remote_post( $service_url . '/billing/create-session-from-plugin', [
+            'timeout' => 15,
+            'headers' => [
+                'Content-Type'  => 'application/json',
+                'Accept'        => 'application/json',
+                'Authorization' => 'Bearer ' . $token,
+                'X-Site-UUID'   => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
+                'Origin'        => home_url(),
+            ],
+            'body' => $body,
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search-upgrade&error=start_trial_failed' ) );
+            exit;
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+        $data   = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+        if ( $status < 200 || $status >= 300 || empty( $data['url'] ) ) {
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search-upgrade&error=start_trial_failed' ) );
+            exit;
+        }
+
+        // Hop off to Stripe. The Session carries email + metadata we set
+        // server-side, so Stripe can send a recovery email if the checkout
+        // is abandoned and the Dashboard shows origin=wp_admin.
+        wp_redirect( (string) $data['url'] );
         exit;
     }
 
@@ -784,6 +801,115 @@ class AI_Search_Settings_Pages {
      *
      * @since 1.34.0
      */
+    /**
+     * AJAX: run a search twice — once with the AI Search filter attached,
+     * once with it detached — and return both result sets so the Test
+     * search tab can show them side by side.
+     *
+     * The purpose is a demonstrable "AI Search is doing work" moment for
+     * merchants who install the plugin, complete the wizard, and want to
+     * feel the difference on their own content before deciding to keep
+     * the plugin around.
+     *
+     * @since 1.38.0
+     */
+    public function ajax_test_query() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Unauthorized access', 'ai-search' ) ], 403 );
+        }
+        check_ajax_referer( 'ai_search_test_query', 'nonce' );
+
+        $query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
+        if ( '' === $query || strlen( $query ) > 200 ) {
+            wp_send_json_error( [ 'message' => __( 'Query missing or too long.', 'ai-search' ) ], 400 );
+        }
+
+        // Optional per-run threshold override (0.10 - 1.00). Applied via
+        // the plugin's own ai_search_similarity_threshold filter so the
+        // engine treats it like a merchant-configured value.
+        $threshold_override = null;
+        if ( isset( $_POST['threshold'] ) ) {
+            $t = (float) $_POST['threshold'];
+            if ( $t >= 0.10 && $t <= 1.00 ) {
+                $threshold_override = $t;
+            }
+        }
+        if ( null !== $threshold_override ) {
+            $t = $threshold_override;
+            add_filter( 'ai_search_similarity_threshold', function () use ( $t ) { return $t; }, 99 );
+        }
+
+        // Reset the fallback flag so a stale one from a previous request
+        // does not leak into the "AI worked" narrative.
+        delete_transient( 'ai_search_used_fallback' );
+
+        // First query: WordPress default. Detach posts_results, run, reattach.
+        $ai_search = AI_Search::get_instance();
+        remove_filter( 'posts_results', [ $ai_search, 'filter_search_results' ], 10, 2 );
+        $wp_query = new WP_Query( [
+            's'              => $query,
+            'posts_per_page' => 8,
+            'post_status'    => 'publish',
+        ] );
+        $wp_results = [];
+        foreach ( $wp_query->posts as $p ) {
+            $wp_results[] = [
+                'id'    => $p->ID,
+                'title' => wp_strip_all_tags( get_the_title( $p ) ),
+                'url'   => get_permalink( $p ),
+                'type'  => $p->post_type,
+            ];
+        }
+        wp_reset_postdata();
+
+        // Reattach and run again with the AI Search pipeline active.
+        // ai_search_force_run tells filter_search_results to skip its
+        // is_admin() short-circuit - otherwise the filter no-ops for
+        // every request coming from wp-admin AJAX and $ai_results ends
+        // up identical to $wp_results (v1.41.1 fix for the Test Search
+        // tab that customers noticed was returning "always the same
+        // results").
+        add_filter( 'posts_results', [ $ai_search, 'filter_search_results' ], 10, 2 );
+        $ai_query = new WP_Query( [
+            's'                    => $query,
+            'posts_per_page'       => 8,
+            'post_status'          => 'publish',
+            'ai_search_force_run'  => 1,
+        ] );
+        $ai_results = [];
+        foreach ( $ai_query->posts as $p ) {
+            $ai_results[] = [
+                'id'      => $p->ID,
+                'title'   => wp_strip_all_tags( get_the_title( $p ) ),
+                'url'     => get_permalink( $p ),
+                'type'    => $p->post_type,
+                'exact'   => method_exists( 'AI_Search', 'is_exact_match' )   ? AI_Search::is_exact_match( $p->ID )   : false,
+                'lexical' => method_exists( 'AI_Search', 'is_lexical_match' ) ? AI_Search::is_lexical_match( $p->ID ) : false,
+            ];
+        }
+        wp_reset_postdata();
+
+        // Diff by ID so the front-end can highlight the new items.
+        $wp_ids   = array_column( $wp_results, 'id' );
+        $new_ids  = [];
+        foreach ( $ai_results as $r ) {
+            if ( ! in_array( $r['id'], $wp_ids, true ) ) {
+                $new_ids[] = $r['id'];
+            }
+        }
+
+        wp_send_json_success( [
+            'query'       => $query,
+            'threshold'   => $threshold_override,
+            'wp'          => $wp_results,
+            'ai'          => $ai_results,
+            'new_ids'     => $new_ids,
+            'wp_count'    => count( $wp_results ),
+            'ai_count'    => count( $ai_results ),
+            'fallback'    => (bool) get_transient( 'ai_search_used_fallback' ),
+        ] );
+    }
+
     public function handle_release_slot() {
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
@@ -799,7 +925,7 @@ class AI_Search_Settings_Pages {
                 'code'    => $result->get_error_code(),
                 'message' => $result->get_error_message(),
             ], 60 );
-            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=error' ) );
+            wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=upgrade&release=error' ) );
             exit;
         }
 
@@ -811,7 +937,7 @@ class AI_Search_Settings_Pages {
         delete_option( 'ai_search_upgrade_pending_reindex' );
 
         set_transient( 'ai_search_release_success', true, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=general&release=success' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=ai-search&tab=upgrade&release=success' ) );
         exit;
     }
 

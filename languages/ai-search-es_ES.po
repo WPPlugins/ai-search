@@ -320,8 +320,8 @@ msgstr "La generación de embeddings ha fallado."
 msgid "Embedding generation finished: %1$d generated, %2$d failed (of %3$d selected)."
 msgstr "Generación de embeddings terminada: %1$d generados, %2$d fallidos (de %3$d seleccionados)."
 
-msgid "Embedding quota exceeded (daily or total). Check the Quota tab; generation resumes when the quota resets."
-msgstr "Cuota de embeddings superada (diaria o total). Revisa la pestaña de cuota; la generación se reanuda cuando la cuota se renueve."
+msgid "Embedding quota exceeded (daily or total). Check your usage on the General tab; syncing resumes when the quota resets."
+msgstr "Cuota de embeddings superada (diaria o total). Comprueba tu uso en la pestaña General; la sincronización se reanuda cuando se restablece la cuota."
 
 msgid "Embedding regenerated successfully!"
 msgstr "¡Embedding regenerado correctamente!"
@@ -530,8 +530,8 @@ msgstr "En marcha en minutos, no en horas"
 msgid "Loading..."
 msgstr "Cargando..."
 
-msgid "Manage which taxonomies are indexed"
-msgstr "Gestionar qué taxonomías se indexan"
+msgid "Manage which taxonomies are synced"
+msgstr "Gestionar qué taxonomías se sincronizan"
 
 msgid "Matches based on material and product type"
 msgstr "Coincide por material y tipo de producto"
@@ -1192,3 +1192,1029 @@ msgstr "Cerrar búsqueda"
 
 msgid "%d results"
 msgstr "%d resultados"
+
+msgid "%d AI"
+msgstr "%d AI"
+
+msgid "%d days"
+msgstr "%d días"
+
+msgid "%d exact"
+msgstr "%d exactos"
+
+msgid "%d keyword"
+msgstr "%d por palabra clave"
+
+msgid "%s ago"
+msgstr "hace %s"
+
+msgid "%s posts were indexed before this version started recording the model. Regenerate them (see the checkbox below) to fill in the \"By model\" column."
+msgstr "%s entradas se indexaron antes de que esta versión empezara a registrar el modelo. Regenéralas (mira la casilla abajo) para rellenar la columna \"Por modelo\"."
+
+msgid "%s published items are not synced with AI yet. Sync them below - new content is synced automatically when published."
+msgstr "%s elementos publicados aún no están sincronizados con IA. Sincronízalos abajo - el contenido nuevo se sincroniza automáticamente al publicar."
+
+msgid "%s searches recorded."
+msgstr "%s búsquedas registradas."
+
+msgid "(removed)"
+msgstr "(eliminado)"
+
+msgid "A better model"
+msgstr "Un modelo mejor"
+
+msgid "AI Search Box"
+msgstr "AI Search Box"
+
+msgid "AI Search Button"
+msgstr "AI Search Button"
+
+msgid "AI Search Service is temporarily unavailable. Please try again in a few minutes, or use your own OpenAI API key on the Advanced tab after the wizard."
+msgstr "El AI Search Service está temporalmente no disponible. Inténtalo de nuevo en unos minutos, o usa tu propia clave de API de OpenAI en la pestaña Advanced después del asistente."
+
+msgid "AI Search is ready!"
+msgstr "¡AI Search está listo!"
+
+msgid "AI Search needs to sync your existing content with AI before semantic search can find it. New and updated posts sync automatically from here on out."
+msgstr "AI Search necesita sincronizar tu contenido existente con IA antes de que la búsqueda semántica pueda encontrarlo. Las publicaciones nuevas y actualizadas se sincronizan automáticamente a partir de ahora."
+
+msgid "AI Search now includes two optional blocks that show results while your visitors type, without sending them to a results page first:"
+msgstr "AI Search incluye ahora dos bloques opcionales que muestran resultados mientras tus visitantes escriben, sin enviarlos primero a una página de resultados:"
+
+msgid "AI Search pricing"
+msgstr "Precios de AI Search"
+
+msgid "Activate"
+msgstr "Activar"
+
+msgid "Activate a paid plan"
+msgstr "Activar un plan de pago"
+
+msgid "Activation failed (HTTP %d)."
+msgstr "Fallo la activación (HTTP %d)."
+
+msgid "Activation failed."
+msgstr "Fallo la activación."
+
+msgid "Activation successful"
+msgstr "Activación correcta"
+
+msgid "Add one from the block editor: click the + button and search for \"AI Search\". Typing costs no embeddings - only a pause in typing triggers a single AI request."
+msgstr "Añade uno desde el editor de bloques: pulsa el botón + y busca \"AI Search\". Escribir no consume embeddings - solo una pausa al escribir lanza una única solicitud a la IA."
+
+msgid "Advanced"
+msgstr "Avanzado"
+
+msgid "Are you sure? You will need to re-sync these posts after clearing."
+msgstr "¿Seguro? Tendrás que volver a sincronizar estas entradas después de limpiar."
+
+msgid "Are you sure? You will need to re-sync your content after clearing."
+msgstr "¿Seguro? Tendrás que volver a sincronizar tu contenido después de limpiar."
+
+msgid "At the current pace you will hit the monthly cap soon. Standard raises it to 25,000/month, runs on the more precise text-embedding-3-large model, and starts with a 7-day free trial."
+msgstr "Al ritmo actual, alcanzarás el tope mensual pronto. Standard lo eleva a 25.000/mes, funciona sobre el modelo más preciso text-embedding-3-large y comienza con una prueba gratis de 7 días."
+
+msgid "Avg. results"
+msgstr "Media de resultados"
+
+msgid "By model"
+msgstr "Por modelo"
+
+msgid "Cancelling - active until %s, then this site drops back to the Free plan."
+msgstr "Cancelando - activo hasta el %s, después este sitio vuelve al plan gratuito."
+
+msgid "Capped to stay under your remaining daily quota (%s left). Sync more tomorrow, or from AI Search \\u2192 Indexing."
+msgstr "Limitado para no superar la cuota diaria restante (%s disponibles). Sincroniza más mañana, o desde AI Search \\u2192 Indexing."
+
+msgid "Categories &amp; tags indexed"
+msgstr "Categorías &amp; etiquetas indexadas"
+
+msgid "Choose which type of cache you want to clear. This can help if you're experiencing issues or want to force a full re-sync."
+msgstr "Elige qué tipo de caché quieres limpiar. Útil si tienes problemas o quieres forzar una resincronización completa."
+
+msgid "Clear search log"
+msgstr "Limpiar registro de búsquedas"
+
+msgid "Click this to re-sync this post with AI. Use it after changing content or custom fields."
+msgstr "Pulsa para volver a sincronizar esta entrada con IA. Úsalo tras cambiar contenido o campos personalizados."
+
+msgid "Connected & Working"
+msgstr "Conectado y funcionando"
+
+msgid "Connecting your site"
+msgstr "Conectando tu sitio"
+
+msgid "Content you synced on the Free plan was fingerprinted with a smaller model. Re-sync now so every item benefits from the bigger, more precise one you just upgraded to."
+msgstr "El contenido que sincronizaste en el plan gratuito se procesó con un modelo más pequeño. Vuelve a sincronizarlo ahora para que cada elemento se beneficie del modelo mayor y más preciso al que acabas de actualizar."
+
+msgid "Continue &rarr;"
+msgstr "Continuar &rarr;"
+
+msgid "Could not reach the AI Search service: %s"
+msgstr "No se pudo conectar con el AI Search service: %s"
+
+msgid "Could not release the site."
+msgstr "No se pudo liberar el sitio."
+
+msgid "Custom field settings saved! Remember to re-sync your content to include the new fields."
+msgstr "¡Ajustes de campos personalizados guardados! Recuerda volver a sincronizar tu contenido para incluir los nuevos campos."
+
+msgid "Daily quota hit. Synced items are saved — come back tomorrow to finish, or open AI Search → Indexing."
+msgstr "Cuota diaria alcanzada. Los elementos sincronizados están guardados — vuelve mañana para terminar, o abre AI Search → Indexing."
+
+msgid "Delete every recorded search? This cannot be undone."
+msgstr "¿Eliminar todas las búsquedas registradas? Esta acción no se puede deshacer."
+
+msgid "Dismiss"
+msgstr "Descartar"
+
+msgid "Dismiss quota banner permanently"
+msgstr "Ocultar permanentemente el aviso de cuota"
+
+msgid "Dismiss upgrade banner permanently"
+msgstr "Ocultar permanentemente el aviso de mejora"
+
+msgid "Do not have one yet? %1$sSee plans and pricing at wp-search.ai%2$s."
+msgstr "¿Aún no tienes una? %1$sVer planes y precios en wp-search.ai%2$s."
+
+msgid "Don't show again"
+msgstr "No volver a mostrar"
+
+msgid "Failed to sync with AI: %s"
+msgstr "Fallo al sincronizar con IA: %s"
+
+msgid "Free trial - your card is charged on %s unless you cancel before then."
+msgstr "Prueba gratuita - se cobrará a tu tarjeta el %s salvo que canceles antes."
+
+msgid "Get materially more precise results"
+msgstr "Obtén resultados sustancialmente más precisos"
+
+msgid "Hidden from search"
+msgstr "Ocultos de la búsqueda"
+
+msgid "Your catalogue is now synced with text-embedding-3-large - twice the descriptive resolution, materially better on multilingual queries."
+msgstr "Tu catálogo ahora se sincroniza con text-embedding-3-large - el doble de resolución descriptiva, materialmente mejor en consultas multilingües."
+
+msgid "Insights"
+msgstr "Insights"
+
+msgid "Insights settings saved."
+msgstr "Ajustes de Insights guardados."
+
+msgid "It runs in the background and does not disrupt live search. Larger catalogues can take a few minutes."
+msgstr "Se ejecuta en segundo plano y no interrumpe la búsqueda en vivo. Catálogos grandes pueden tardar unos minutos."
+
+msgid "Keep records for"
+msgstr "Conservar registros durante"
+
+msgid "Last seen"
+msgstr "Última vez"
+
+msgid "Logging"
+msgstr "Registro"
+
+msgid "Logging is currently switched off. Enable it below to start collecting searches."
+msgstr "El registro está desactivado. Actívalo abajo para empezar a recolectar búsquedas."
+
+msgid "Manage subscription"
+msgstr "Gestionar suscripción"
+
+msgid "Model:"
+msgstr "Modelo:"
+
+msgid "Model: unknown (re-sync to record)"
+msgstr "Modelo: desconocido (vuelve a sincronizar para registrarlo)"
+
+msgid "Monthly cap reached - new content is no longer being synced with AI"
+msgstr "Límite mensual alcanzado - el nuevo contenido ya no se está sincronizando con IA"
+
+msgid "More capacity"
+msgstr "Más capacidad"
+
+msgid "Move to another site"
+msgstr "Mover a otro sitio"
+
+msgid "Move your AI Search subscription to a different site? This site drops back to the Free plan, and the activation key becomes available for another WordPress install."
+msgstr "¿Mover tu suscripción de AI Search a otro sitio? Este sitio volverá al plan gratuito y la clave de activación quedará disponible para otra instalación WordPress."
+
+msgid "Network error. Your progress is saved — try again from AI Search → Indexing."
+msgstr "Error de red. Tu progreso está guardado — inténtalo de nuevo desde AI Search → Indexing."
+
+msgid "New: search as you type"
+msgstr "Nuevo: búsqueda mientras escribes"
+
+msgid "No content available to sync."
+msgstr "No hay contenido disponible para sincronizar."
+
+msgid "No searches recorded yet. Once visitors search your site and the AI surfaces something new, it will show up here."
+msgstr "Aún no hay búsquedas registradas. Cuando los visitantes busquen en tu sitio y la IA descubra algo nuevo, aparecerá aquí."
+
+msgid "None of your products are synced with AI yet, so AI results will be empty. Run \"Sync content with AI\" from the Sync with AI tab to switch semantic search on for this store."
+msgstr "Ninguno de tus productos está sincronizado con IA todavía, así que los resultados de IA estarán vacíos. Ejecuta \"Sync content with AI\" desde la pestaña Sincronizar con IA para activar la búsqueda semántica en esta tienda."
+
+msgid "Not now"
+msgstr "Ahora no"
+
+msgid "Not synced with AI"
+msgstr "No sincronizado con IA"
+
+msgid "Nothing to do: every published item of the selected type is already synced. To force a re-sync, delete existing data in the Cache & Clean tab first."
+msgstr "Nada que hacer: todos los elementos publicados del tipo seleccionado ya están sincronizados. Para forzar una resincronización, elimina antes los datos existentes en la pestaña Cache & Clean."
+
+msgid "Older records are deleted automatically once a day."
+msgstr "Los registros más antiguos se eliminan automáticamente una vez al día."
+
+msgid "On larger sites not everything is indexed yet. Check the Indexing tab to see how many posts still need embeddings — you can generate the rest in batches from there."
+msgstr "En sitios más grandes no todo está indexado aún. Consulta la pestaña Indexing para ver cuántas entradas siguen necesitando embeddings — puedes generar el resto por lotes desde ahí."
+
+msgid "On larger sites not everything is synced with AI yet. Check the Sync with AI tab to see how much is still pending — you can sync the rest in batches from there."
+msgstr "En sitios grandes no todo está sincronizado con IA todavía. Mira la pestaña Sincronizar con IA para ver cuánto queda pendiente — puedes sincronizar el resto por lotes desde ahí."
+
+msgid "One last step: re-sync your content with AI"
+msgstr "Un último paso: vuelve a sincronizar tu contenido con IA"
+
+msgid "Only published posts are synced with AI. Publish this post to enable AI Search."
+msgstr "Solo las entradas publicadas se sincronizan con IA. Publica esta entrada para activar AI Search."
+
+msgid "Open Sync with AI"
+msgstr "Abrir Sincronizar con IA"
+
+msgid "Open the Sync with AI tab and run it for the \"product\" post type."
+msgstr "Abre la pestaña Sincronizar con IA y ejecútala para el tipo de contenido \"product\"."
+
+msgid "Open the Sync with AI tab and run it to include the new fields."
+msgstr "Abre la pestaña Sincronizar con IA y ejecútala para incluir los nuevos campos."
+
+msgid "Open the editor"
+msgstr "Abrir el editor"
+
+msgid "Past due"
+msgstr "Pago pendiente"
+
+msgid "Payment failed on the last charge. Update your card in the billing portal to keep the plan active."
+msgstr "El pago falló en el último cargo. Actualiza tu tarjeta en el portal de facturación para mantener el plan activo."
+
+msgid "Pick a post type (and optionally a taxonomy) and AI Search will sync each item — every synced item becomes findable through semantic search."
+msgstr "Elige un tipo de contenido (y opcionalmente una taxonomía) y AI Search sincronizará cada elemento — cada elemento sincronizado se vuelve localizable mediante búsqueda semántica."
+
+msgid "Post synced with AI successfully!"
+msgstr "¡Entrada sincronizada con IA correctamente!"
+
+msgid "Prefer to use your own OpenAI API key? Configure it in %sAdvanced settings%s after the wizard."
+msgstr "¿Prefieres usar tu propia clave de API de OpenAI? Configúrala en los %sajustes avanzados%s tras el asistente."
+
+msgid "Product variations"
+msgstr "Variaciones de producto"
+
+msgid "Products with a SKU"
+msgstr "Productos con SKU"
+
+msgid "Published products indexed"
+msgstr "Productos publicados indexados"
+
+msgid "Re-sync posts that are already synced"
+msgstr "Volver a sincronizar entradas ya sincronizadas"
+
+msgid "Re-sync with AI"
+msgstr "Volver a sincronizar con IA"
+
+msgid "Recent searches"
+msgstr "Búsquedas recientes"
+
+msgid "Record searches where AI Search adds results"
+msgstr "Registrar búsquedas donde AI Search añade resultados"
+
+msgid "Remind me later"
+msgstr "Recordarme más tarde"
+
+msgid "Renews %1$s on %2$s."
+msgstr "Se renueva %1$s el %2$s."
+
+msgid "SKU field is not included in embeddings - tick it below"
+msgstr "El campo SKU no está incluido en los embeddings - márcalo abajo"
+
+msgid "Search log cleared."
+msgstr "Registro de búsquedas limpiado."
+
+msgid "See Standard"
+msgstr "Ver Standard"
+
+msgid "See plans"
+msgstr "Ver planes"
+
+msgid "Select which custom fields should be synced with AI for each post type. This lets you include additional metadata in your AI-powered search."
+msgstr "Selecciona qué campos personalizados deben sincronizarse con IA para cada tipo de contenido. Esto te permite incluir metadatos adicionales en tu búsqueda con IA."
+
+msgid "Setup complete — semantic search is live on your site."
+msgstr "Configuración completa — la búsqueda semántica está activa en tu sitio."
+
+msgid "Setup is complete — semantic search is now live on your site."
+msgstr "La configuración está completa — la búsqueda semántica ya está activa en tu sitio."
+
+msgid "Snooze quota banner for 3 days"
+msgstr "Posponer aviso de cuota 3 días"
+
+msgid "Snooze upgrade banner for 60 days"
+msgstr "Posponer aviso de mejora 60 días"
+
+msgid "Standard upgrades this site to text-embedding-3-large and raises the monthly cap to 25,000. 7-day free trial - launch offer 35% off for six months."
+msgstr "Standard actualiza este sitio a text-embedding-3-large y sube el tope mensual a 25.000. Prueba gratis de 7 días - oferta de lanzamiento 35% de descuento durante seis meses."
+
+msgid "Store status"
+msgstr "Estado de la tienda"
+
+msgid "Sync content with AI"
+msgstr "Sincronizar contenido con IA"
+
+msgid "Sync failed."
+msgstr "Fallo la sincronización."
+
+msgid "Sync finished: %1$d synced, %2$d failed (of %3$d selected)."
+msgstr "Sincronización finalizada: %1$d sincronizados, %2$d fallaron (de %3$d seleccionados)."
+
+msgid "Sync taxonomy terms with AI"
+msgstr "Sincronizar términos de taxonomía con IA"
+
+msgid "Sync was stopped early because the provider returned an error that would repeat for every item. Fix the cause below and run again — items already synced are kept."
+msgstr "La sincronización se detuvo antes de tiempo porque el proveedor devolvió un error que se repetiría en cada elemento. Corrige la causa abajo y vuelve a ejecutarla — los elementos ya sincronizados se mantienen."
+
+msgid "Sync your existing content"
+msgstr "Sincroniza tu contenido existente"
+
+msgid "Synced items are saved — fix the cause and continue from AI Search → Indexing."
+msgstr "Los elementos sincronizados están guardados — corrige la causa y continúa desde AI Search → Indexing."
+
+msgid "Syncing…"
+msgstr "Sincronizando…"
+
+msgid "Syncs each taxonomy term that is not yet synced with AI. Run this once after enabling the feature, and again whenever you add a lot of new terms at once."
+msgstr "Sincroniza cada término de taxonomía que aún no está sincronizado con IA. Ejecútalo una vez tras activar la función, y de nuevo cuando añadas muchos términos nuevos a la vez."
+
+msgid "Term embeddings are off - products cannot be found through their categories"
+msgstr "Los embeddings de términos están desactivados - los productos no se pueden encontrar por sus categorías"
+
+msgid "That does not look like a valid activation key. Copy it from your welcome email exactly as shown."
+msgstr "Esto no parece una clave de activación válida. Cópiala de tu correo de bienvenida tal cual aparece."
+
+msgid "The search log is being set up. Reload this page in a moment."
+msgstr "El registro de búsquedas se está preparando. Recarga esta página en un momento."
+
+msgid "The sync report has expired. Run Sync content with AI again to see results."
+msgstr "El informe de sincronización ha caducado. Ejecuta Sync content with AI de nuevo para ver los resultados."
+
+msgid "These are searches where the AI found products that exact and keyword matching had missed - in other words, searches the plugin rescued. Nothing personal is recorded: no IP addresses, no user accounts, just the query and what it returned."
+msgstr "Son búsquedas en las que la IA encontró productos que la coincidencia exacta y por palabra clave se perdieron - dicho de otro modo, búsquedas que el plugin rescató. No se registra nada personal: sin direcciones IP, sin cuentas de usuario, solo la consulta y lo que devolvió."
+
+msgid "These settings are optional. The default configuration works for most sites — only change them if you know what you are doing."
+msgstr "Estos ajustes son opcionales. La configuración por defecto funciona en la mayoría de sitios — cámbialos solo si sabes lo que haces."
+
+msgid "This is the text sent to the AI to build a semantic representation of the post. It includes the title, content, and any configured custom fields (HTML and shortcodes removed)."
+msgstr "Este es el texto enviado a la IA para construir una representación semántica de la entrada. Incluye el título, el contenido y los campos personalizados configurados (HTML y shortcodes eliminados)."
+
+msgid "This post is not synced with AI yet. Click \"Sync with AI\" below."
+msgstr "Esta entrada aún no está sincronizada con IA. Pulsa \"Sync with AI\" abajo."
+
+msgid "This site is back on the Free plan. Paste the same activation key on another WordPress install to use it there."
+msgstr "Este sitio ha vuelto al plan gratuito. Pega la misma clave de activación en otra instalación WordPress para usarla allí."
+
+msgid "This site is not registered with the AI Search service."
+msgstr "Este sitio no está registrado en el AI Search service."
+
+msgid "This site is not registered with the AI Search service. Complete setup first."
+msgstr "Este sitio no está registrado en el AI Search service. Completa la configuración primero."
+
+msgid "This site is on the Free plan. Paste an activation key below to upgrade to Standard or Pro - your welcome email has one."
+msgstr "Este sitio está en el plan gratuito. Pega una clave de activación abajo para pasar a Standard o Pro - tu correo de bienvenida contiene una."
+
+msgid "This site was not attached to any subscription."
+msgstr "Este sitio no estaba asociado a ninguna suscripción."
+
+msgid "Tiers"
+msgstr "Niveles"
+
+msgid "Times"
+msgstr "Veces"
+
+msgid "Top searches"
+msgstr "Búsquedas más frecuentes"
+
+msgid "Trial"
+msgstr "Prueba"
+
+msgid "Upgrade"
+msgstr "Mejorar"
+
+msgid "Upgrade to keep syncing"
+msgstr "Mejora el plan para seguir sincronizando"
+
+msgid "Upgrade: 7-day trial"
+msgstr "Mejora: 7 días de prueba"
+
+msgid "Use the \"Sync taxonomy terms with AI\" button below to fill the gap. Each missing term consumes one embedding from your quota."
+msgstr "Usa el botón \"Sync taxonomy terms with AI\" abajo para rellenar el hueco. Cada término faltante consume un embedding de tu cuota."
+
+msgid "Use this after upgrading your plan to re-sync existing content on the new model (Standard/Pro = text-embedding-3-large). Every post in the selected type and taxonomy will be re-synced, replacing its previous vector."
+msgstr "Usa esto tras mejorar tu plan para volver a sincronizar el contenido existente en el nuevo modelo (Standard/Pro = text-embedding-3-large). Cada entrada del tipo y taxonomía seleccionados se resincronizará, reemplazando su vector anterior."
+
+msgid "View synced content"
+msgstr "Ver contenido sincronizado"
+
+msgid "Welcome to AI Search %s."
+msgstr "Bienvenido a AI Search %s."
+
+msgid "What AI Search is finding"
+msgstr "Lo que AI Search está encontrando"
+
+msgid "What they saw"
+msgstr "Lo que vieron"
+
+msgid "When"
+msgstr "Cuándo"
+
+msgid "WooCommerce"
+msgstr "WooCommerce"
+
+msgid "WooCommerce field settings saved! Remember to re-sync your products to include the new fields."
+msgstr "¡Ajustes de campos WooCommerce guardados! Recuerda volver a sincronizar tus productos para incluir los nuevos campos."
+
+msgid "You are on the %s plan."
+msgstr "Estás en el plan %s."
+
+msgid "You are running low on Free-plan embeddings"
+msgstr "Te quedan pocos embeddings del plan gratuito"
+
+msgid "You do not have permission to do this."
+msgstr "No tienes permiso para hacer esto."
+
+msgid "You have used every embedding on the Free plan. Existing search keeps working, but new posts and updates will not be searchable until you upgrade or the monthly counter resets."
+msgstr "Has usado todos los embeddings del plan gratuito. La búsqueda existente sigue funcionando, pero las nuevas entradas y actualizaciones no se podrán buscar hasta que mejores o el contador mensual se reinicie."
+
+msgid "You will need to re-sync these posts after clearing."
+msgstr "Tendrás que volver a sincronizar estas entradas después de limpiar."
+
+msgid "You will need to re-sync your content manually after this."
+msgstr "Tendrás que volver a sincronizar tu contenido manualmente después de esto."
+
+msgid "Your monthly embedding cap and daily throttle both went up. See the General tab for the new numbers."
+msgstr "Tu límite mensual de embeddings y el throttle diario han subido. Mira la pestaña General para ver los nuevos números."
+
+msgid "Your site is registered with the AI Search Service. Free tier includes 10,000 embeddings — enough for most small and mid-size sites."
+msgstr "Tu sitio está registrado en el AI Search Service. El plan gratuito incluye 10.000 embeddings — suficiente para la mayoría de sitios pequeños y medianos."
+
+msgid "Your subscription is live. Two things just changed on this site:"
+msgstr "Tu suscripción está activa. Acaban de cambiar dos cosas en este sitio:"
+
+msgid "a paid plan"
+msgstr "un plan de pago"
+
+msgid "a search field with a live dropdown showing thumbnail, title and price."
+msgstr "un campo de búsqueda con un desplegable en vivo que muestra miniatura, título y precio."
+
+msgid "a search icon for your header that opens a full-screen search overlay."
+msgstr "un icono de búsqueda para tu cabecera que abre una superposición de búsqueda a pantalla completa."
+
+msgid "annual"
+msgstr "anual"
+
+msgid "excluded by catalog visibility, and excluded from AI results too"
+msgstr "excluidos por la visibilidad del catálogo, y también excluidos de los resultados de IA"
+
+msgid "generate the missing ones"
+msgstr "generar los que faltan"
+
+msgid "index the remaining %s"
+msgstr "indexar los %s restantes"
+
+msgid "indexed %s ago"
+msgstr "indexado hace %s"
+
+msgid "monthly"
+msgstr "mensual"
+
+msgid "on large"
+msgstr "en large"
+
+msgid "on small"
+msgstr "en small"
+
+msgid "unknown"
+msgstr "desconocido"
+
+msgid "variation SKUs resolve to their parent product"
+msgstr "los SKU de variación se resuelven al producto padre"
+
+msgid "%1$sSee plans and pricing at wp-search.ai%2$s."
+msgstr "%1$sConsulta los planes y precios en wp-search.ai%2$s."
+
+msgid "AI Search works fully on the Free plan. Upgrade only when you outgrow the monthly quota, or when you want the larger, more precise embedding model that Standard and Pro run on."
+msgstr "AI Search funciona completamente en el plan Free. Actualiza solo cuando superes la cuota mensual, o cuando quieras el modelo de embeddings más grande y preciso que usan Standard y Pro."
+
+msgid "Have an activation key?"
+msgstr "¿Tienes una clave de activación?"
+
+msgid "Subscription"
+msgstr "Suscripción"
+
+msgid "The email you receive after checkout contains a 36-character activation key. Paste it here to attach your paid plan to this site."
+msgstr "El correo que recibes tras el pago contiene una clave de activación de 36 caracteres. Pégala aquí para asociar tu plan de pago a este sitio."
+
+msgid "This search result was generated by an AI system."
+msgstr "Este resultado de búsqueda fue generado por un sistema de IA."
+
+msgid "Upgrade to Standard or Pro"
+msgstr "Actualiza a Standard o Pro"
+
+msgid "A discrete round AI badge appears next to search results the AI surfaced — the ones a keyword search would have missed. Hovering the badge shows a tooltip explaining that the result was generated by an AI system. Exact matches, keyword matches and regular results show no badge."
+msgstr "Junto a los resultados que la IA ha encontrado — los que una búsqueda por palabras clave habría perdido — aparece una pequeña insignia redonda con \"AI\". Al pasar el cursor, un tooltip explica que el resultado fue generado por un sistema de IA. Las coincidencias exactas, las coincidencias por palabra clave y los resultados normales no muestran insignia."
+
+msgid "AI badge on results"
+msgstr "Insignia de IA en los resultados"
+
+msgid "Preview:"
+msgstr "Vista previa:"
+
+msgid "Show the AI badge to all visitors"
+msgstr "Mostrar la insignia de IA a todos los visitantes"
+
+msgid "What visitors see"
+msgstr "Lo que ven los visitantes"
+
+msgid "When disabled, only editors and administrators see the badge on search results — visitors see the plain result title."
+msgstr "Cuando está desactivado, solo editores y administradores ven la insignia en los resultados — los visitantes ven el título normal."
+
+msgid "Appearance"
+msgstr "Apariencia"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Control how the AI badge and its tooltip look on your search results."
+msgstr "Controla cómo se muestran la insignia de IA y su tooltip en los resultados de búsqueda."
+
+msgid "Hover the preview badge above to see the tooltip update as you change colors."
+msgstr "Pasa el cursor sobre la insignia de vista previa para ver el tooltip actualizarse al cambiar los colores."
+
+msgid "Reset to defaults"
+msgstr "Restablecer valores predeterminados"
+
+msgid "Text color"
+msgstr "Color del texto"
+
+msgid "Tooltip colors"
+msgstr "Colores del tooltip"
+
+msgid "AI Search doesn't replace your theme's search UI. You can drop in our AI Search Box block for a live-typing dropdown, or keep your theme's native search widget — either way, semantic results are included automatically."
+msgstr "AI Search no reemplaza la UI de búsqueda de tu tema. Puedes usar nuestro bloque AI Search Box para un desplegable en vivo, o mantener el widget de búsqueda nativo del tema — en cualquier caso, los resultados semánticos se incluyen automáticamente."
+
+msgid "Even when the two columns above look identical, AI Search is still working — it just happens that the keyword results were already relevant. On descriptive or multilingual queries, the difference is bigger."
+msgstr "Incluso cuando las dos columnas de arriba parecen idénticas, AI Search sigue funcionando — simplemente ocurre que los resultados por palabras clave ya eran relevantes. En consultas descriptivas o multilingües, la diferencia es mayor."
+
+msgid "Everything is synced. The Test bench below reflects your entire searchable content."
+msgstr "Todo está sincronizado. El banco de pruebas de abajo refleja todo tu contenido buscable."
+
+msgid "Exact"
+msgstr "Exacto"
+
+msgid "Keyword"
+msgstr "Palabra clave"
+
+msgid "No results."
+msgstr "Sin resultados."
+
+msgid "Pending"
+msgstr "Pendientes"
+
+msgid "Query missing or too long."
+msgstr "Consulta ausente o demasiado larga."
+
+msgid "Run a search above to see results."
+msgstr "Ejecuta una búsqueda arriba para ver resultados."
+
+msgid "Run any query the way a visitor would. Left column is what WordPress default search returns. Right column is what AI Search returns. The difference is what the plugin adds."
+msgstr "Ejecuta cualquier consulta como lo haría un visitante. La columna izquierda es lo que devuelve la búsqueda por defecto de WordPress. La derecha es lo que devuelve AI Search. La diferencia es lo que añade el plugin."
+
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgid "Some items are not synced yet."
+msgstr "Algunos elementos aún no están sincronizados."
+
+msgid "Something went wrong. Try again."
+msgstr "Algo salió mal. Inténtalo de nuevo."
+
+msgid "Sync now"
+msgstr "Sincronizar ahora"
+
+msgid "Synced"
+msgstr "Sincronizados"
+
+msgid "Test"
+msgstr "Probar"
+
+msgid "Test bench"
+msgstr "Banco de pruebas"
+
+msgid "Test results only include synced items. If you want the Test bench below to reflect your real content, sync the pending items first."
+msgstr "Los resultados de la prueba solo incluyen elementos sincronizados. Si quieres que el banco de pruebas de abajo refleje tu contenido real, sincroniza primero los pendientes."
+
+msgid "Test search"
+msgstr "Probar búsqueda"
+
+msgid "Test search on your own content"
+msgstr "Prueba la búsqueda en tu propio contenido"
+
+msgid "The plugin works in the background"
+msgstr "El plugin trabaja en segundo plano"
+
+msgid "Type a search query…"
+msgstr "Escribe una consulta…"
+
+msgid "Visitors won't see anything different from what your theme already renders. The AI enhances the ranking, not the interface. Same search box, better results."
+msgstr "Los visitantes no verán nada distinto de lo que ya muestra tu tema. La IA mejora el ranking, no la interfaz. La misma caja de búsqueda, mejores resultados."
+
+msgid "What is ready to test"
+msgstr "Lo que está listo para probar"
+
+msgid "WordPress default"
+msgstr "WordPress por defecto"
+
+msgid "more results"
+msgstr "más resultados"
+
+msgid "stricter"
+msgstr "más estricto"
+
+msgid "The AI Search Service provides a monthly quota of embeddings. Usage resets automatically every month."
+msgstr "AI Search Service ofrece una cuota mensual de embeddings. El uso se restablece automáticamente cada mes."
+
+msgid "This month"
+msgstr "Este mes"
+
+msgid "This month: %1$s of %2$s"
+msgstr "Este mes: %1$s de %2$s"
+
+msgid "Before you leave &mdash; help us improve AI Search"
+msgstr "Antes de irte &mdash; ayúdanos a mejorar AI Search"
+
+msgid "What was the main reason for deactivating? This takes 5 seconds and shapes the next release."
+msgstr "¿Cuál fue el motivo principal para desactivar? Tarda 5 segundos y da forma a la próxima versión."
+
+msgid "Too complicated to set up or use"
+msgstr "Demasiado complicado de configurar o usar"
+
+msgid "Search results were poor"
+msgstr "Los resultados de búsqueda fueron pobres"
+
+msgid "Something broke or errored on my site"
+msgstr "Algo se rompió o dio error en mi sitio"
+
+msgid "Switched to another plugin"
+msgstr "Cambié a otro plugin"
+
+msgid "Just testing / temporary site"
+msgstr "Solo probando / sitio temporal"
+
+msgid "Other"
+msgstr "Otro"
+
+msgid "Which plugin? (optional)"
+msgstr "¿Qué plugin? (opcional)"
+
+msgid "Anything else you want to share? (optional)"
+msgstr "¿Algo más que quieras compartir? (opcional)"
+
+msgid "Send and deactivate"
+msgstr "Enviar y desactivar"
+
+msgid "Skip and deactivate"
+msgstr "Omitir y desactivar"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Thanks &mdash; deactivating&hellip;"
+msgstr "Gracias &mdash; desactivando&hellip;"
+
+msgid "%s items are indexed with AI. New and updated content will sync automatically from now on."
+msgstr "%s elementos están indexados con IA. El contenido nuevo y actualizado se sincronizará automáticamente a partir de ahora."
+
+msgid "%s pending"
+msgstr "%s pendientes"
+
+msgid "AI Search is installed but hasn't indexed your content yet. Sync once and it takes over — new posts flow automatically after that."
+msgstr "AI Search está instalado pero aún no ha indexado tu contenido. Sincroniza una vez y él se encarga — las nuevas publicaciones fluyen automáticamente después."
+
+msgid "AI Search will index every published item across every content type. Custom fields and product taxonomies are auto-detected — press the button and it starts."
+msgstr "AI Search indexará cada elemento publicado en cada tipo de contenido. Los campos personalizados y las taxonomías de productos se detectan automáticamente — pulsa el botón y arranca."
+
+msgid "All synced!"
+msgstr "¡Todo sincronizado!"
+
+msgid "Applying defaults…"
+msgstr "Aplicando valores predeterminados…"
+
+msgid "Come back tomorrow to finish syncing, or switch to your own OpenAI key from the Advanced tab."
+msgstr "Vuelve mañana para terminar de sincronizar, o cambia a tu propia clave OpenAI desde la pestaña Avanzado."
+
+msgid "Could not prepare sync."
+msgstr "No se pudo preparar la sincronización."
+
+msgid "Daily quota reached."
+msgstr "Cuota diaria alcanzada."
+
+msgid "Daily quota reached. Everything synced so far is saved — come back tomorrow to finish, or continue from AI Search → Sync with AI."
+msgstr "Cuota diaria alcanzada. Todo lo sincronizado hasta ahora está guardado — vuelve mañana para terminar, o continúa desde AI Search → Sincronizar con IA."
+
+msgid "Done — semantic search is live on your site."
+msgstr "Listo — la búsqueda semántica está activa en tu sitio."
+
+msgid "Everything is already synced."
+msgstr "Todo ya está sincronizado."
+
+msgid "Getting ready…"
+msgstr "Preparando…"
+
+msgid "Synced items are saved — fix the cause and continue from AI Search → Sync with AI."
+msgstr "Los elementos sincronizados están guardados — corrige la causa y continúa desde AI Search → Sincronizar con IA."
+
+msgid "Network error while preparing sync."
+msgstr "Error de red al preparar la sincronización."
+
+msgid "Network hiccup. Progress is saved — try again from AI Search → Sync with AI."
+msgstr "Error de red. El progreso está guardado — vuelve a intentarlo desde AI Search → Sincronizar con IA."
+
+msgid "New and updated content will sync automatically"
+msgstr "El contenido nuevo y actualizado se sincronizará automáticamente"
+
+msgid "New and updated content will sync automatically from here. If anything is still pending (very large catalogues), the Sync with AI tab picks up where the sync left off."
+msgstr "El contenido nuevo y actualizado se sincroniza automáticamente desde aquí. Si queda algo pendiente (catálogos muy grandes), la pestaña Sincronizar con IA continúa donde se detuvo la sincronización."
+
+msgid "Nothing to sync yet."
+msgstr "Nada que sincronizar aún."
+
+msgid "One click and semantic search goes live"
+msgstr "Un clic y la búsqueda semántica se activa"
+
+msgid "Only want to sync some fields? Advanced settings →"
+msgstr "¿Solo quieres sincronizar algunos campos? Ajustes avanzados →"
+
+msgid "Product categories and tags get their own vectors"
+msgstr "Las categorías y etiquetas de productos obtienen sus propios vectores"
+
+msgid "Publish some content first, then come back here."
+msgstr "Publica algo de contenido primero y vuelve aquí."
+
+msgid "Quota available: %1$s this month, %2$s today."
+msgstr "Cuota disponible: %1$s este mes, %2$s hoy."
+
+msgid "Ready to sync"
+msgstr "Listo para sincronizar"
+
+msgid "See what's still pending →"
+msgstr "Ver qué queda pendiente →"
+
+msgid "Sync content"
+msgstr "Sincronizar contenido"
+
+msgid "Sync failed mid-run."
+msgstr "La sincronización falló a mitad."
+
+msgid "Sync your content with AI"
+msgstr "Sincroniza tu contenido con IA"
+
+msgid "Syncing"
+msgstr "Sincronizando"
+
+msgid "Test your search now"
+msgstr "Prueba tu búsqueda ahora"
+
+msgid "already synced"
+msgstr "ya sincronizado"
+
+msgid "custom fields auto-detected"
+msgstr "campos personalizados detectados automáticamente"
+
+msgid "no custom fields"
+msgstr "sin campos personalizados"
+
+
+msgid "Available on %s — Upgrade"
+msgstr "Disponible en %s — Mejorar"
+
+msgid "Smart embeddings"
+msgstr "Smart embeddings"
+
+msgid "Smart embeddings setting saved."
+msgstr "Ajustes de Smart embeddings guardados."
+
+msgid "Our LLM enriches each product with 3-5 alternative phrasings before the vector is generated, so queries like \"cheap sofa\" match products titled \"affordable couch\". The enrichment happens once per product on publish — zero latency added to your visitor's search."
+msgstr "Nuestro LLM enriquece cada producto con 3-5 frases alternativas antes de generar el vector, para que búsquedas como \"sofá barato\" encuentren productos titulados \"sofá económico\". El enriquecimiento ocurre una vez por producto al publicar — cero latencia añadida a la búsqueda del visitante."
+
+msgid "Our LLM enriches each product with 3-5 alternative phrasings before the vector is generated — so queries like \"cheap sofa\" start matching products titled \"affordable couch\". The enrichment runs once per item at publish or sync time, then is cached forever. Zero latency added to your visitor's search."
+msgstr "Nuestro LLM enriquece cada producto con 3-5 frases alternativas antes de generar el vector — para que búsquedas como \"sofá barato\" empiecen a encontrar productos titulados \"sofá económico\". El enriquecimiento se ejecuta una vez por elemento al publicar o sincronizar y queda en caché para siempre. Cero latencia añadida a la búsqueda del visitante."
+
+msgid "Enable Smart embeddings for new publishes and future syncs"
+msgstr "Activar Smart embeddings para nuevas publicaciones y futuras sincronizaciones"
+
+msgid "When on, every item published or re-synced goes through LLM enrichment before being embedded. Items already synced stay as-is until you re-sync them below (tick \"Re-sync posts that are already synced\")."
+msgstr "Cuando esté activo, cada elemento publicado o re-sincronizado pasa por enriquecimiento LLM antes de ser embebido. Los elementos ya sincronizados permanecen como están hasta que los re-sincronices abajo (marca \"Re-sync posts that are already synced\")."
+
+msgid "Save Smart embeddings setting"
+msgstr "Guardar ajuste de Smart embeddings"
+
+msgid "Boost this sync with Smart embeddings"
+msgstr "Potencia esta sincronización con Smart embeddings"
+
+msgid "7-day free trial"
+msgstr "Prueba gratuita de 7 días"
+
+msgid "Our LLM enriches each item with 3-5 alternative phrasings before it is embedded — so \"cheap sofa\" starts matching \"affordable couch\", \"linen trousers\" matches \"beige pants\", and so on. One-time cost per item at sync, zero latency at search."
+msgstr "Nuestro LLM enriquece cada elemento con 3-5 frases alternativas antes de ser embebido — para que \"sofá barato\" empiece a encontrar \"sofá económico\", \"pantalones de lino\" encuentre \"pantalones beige\", y así sucesivamente. Coste único por elemento en la sincronización, cero latencia en la búsqueda."
+
+msgid "Smart embeddings on every item you sync"
+msgstr "Smart embeddings en todos los elementos que sincronices"
+
+msgid "Standard embedding model (text-embedding-3-large)"
+msgstr "Modelo de embedding Standard (text-embedding-3-large)"
+
+msgid "Higher monthly quota during and after the trial"
+msgstr "Cuota mensual más alta durante y después de la prueba"
+
+msgid "Start 7-day free trial"
+msgstr "Iniciar prueba de 7 días"
+
+msgid "Card required. 7 days free, then €14.90/month. Cancel anytime from the plugin — no charge if you cancel before day 7."
+msgstr "Se requiere tarjeta. 7 días gratis, luego 14,90 €/mes. Cancela cuando quieras desde el plugin — sin cargo si cancelas antes del día 7."
+
+# v1.45.0 — vector format migration UI
+
+msgid "Not allowed."
+msgstr "No permitido."
+
+msgid "Still have pending rows. Run more batches first."
+msgstr "Aún quedan filas pendientes. Ejecute más lotes primero."
+
+msgid "AI Search index upgraded."
+msgstr "Índice de AI Search actualizado."
+
+msgid "Your search vectors were converted to the new packed format in the background. Searches now run on a smaller, faster index — no action needed from you."
+msgstr "Tus vectores de búsqueda se convirtieron al nuevo formato compactado en segundo plano. Las búsquedas ahora corren sobre un índice más pequeño y rápido — no necesitas hacer nada."
+
+msgid "Make search faster — new index format available"
+msgstr "Haz la búsqueda más rápida — nuevo formato de índice disponible"
+
+msgid "AI Search 1.45 stores search vectors in a more efficient packed-binary format that is roughly 5× smaller on disk and 3× faster to compare. Your current index was built with the older JSON format — running the migration converts it in place."
+msgstr "AI Search 1.45 almacena los vectores de búsqueda en un formato binario compactado que ocupa unas 5× menos espacio en disco y es 3× más rápido al comparar. Tu índice actual se construyó con el formato JSON antiguo — ejecutar la migración lo convierte en el sitio."
+
+msgid "No risk of data loss."
+msgstr "Sin riesgo de pérdida de datos."
+
+msgid "The migration writes the new format to a separate database field. Your original index is kept intact until you confirm the new one works, and you can roll back with one click at any time."
+msgstr "La migración escribe el nuevo formato en un campo separado de la base de datos. Tu índice original se conserva intacto hasta que confirmes que el nuevo funciona, y puedes revertir con un clic en cualquier momento."
+
+msgid "%s posts in your catalog have search vectors to convert. The job runs in the background and keeps your site working the whole time — searches stay on the old format until the migration finalises."
+msgstr "%s publicaciones de tu catálogo tienen vectores de búsqueda por convertir. El trabajo se ejecuta en segundo plano y el sitio sigue funcionando todo el tiempo — las búsquedas permanecen en el formato antiguo hasta que la migración termine."
+
+msgid "Start migration"
+msgstr "Iniciar migración"
+
+msgid "Preparing…"
+msgstr "Preparando…"
+
+msgid "Migrating %1$s of %2$s posts…"
+msgstr "Migrando %1$s de %2$s publicaciones…"
+
+msgid "Finalising…"
+msgstr "Finalizando…"
+
+msgid "Migration complete. Searches are now running on the new, faster index."
+msgstr "Migración completada. Las búsquedas ya corren sobre el nuevo índice, más rápido."
+
+msgid "Migration failed. The old index is still active and your searches keep working. Error:"
+msgstr "La migración falló. El índice antiguo sigue activo y tus búsquedas siguen funcionando. Error:"
+
+msgid "You can run this again any time from Tools. Hide this card for 30 days?"
+msgstr "Puedes volver a ejecutar esto en cualquier momento. ¿Ocultar esta tarjeta durante 30 días?"
+
+msgid "Retry"
+msgstr "Reintentar"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "New posts sync automatically. For your existing catalogue, run the one-time backfill on the Sync with AI tab."
+msgstr "Las nuevas publicaciones se sincronizan automáticamente. Para tu catálogo existente, ejecuta el backfill único en la pestaña Sincronizar con IA."
+
+msgid "Push to Fast Search"
+msgstr "Enviar a Fast Search"
+
+msgid "New publishes are pushed to Fast Search automatically. Use this once after upgrading your plan so your existing catalogue starts serving semantic results through Fast Search."
+msgstr "Las publicaciones nuevas se envían automáticamente a Fast Search. Usa esto una vez tras mejorar tu plan para que tu catálogo existente empiece a servir resultados semánticos a través de Fast Search."
+
+msgid "Nothing to push yet. Sync your content with AI first (panel above)."
+msgstr "Todavía nada que enviar. Sincroniza primero tu contenido con IA (panel de arriba)."
+
+msgid "%s synced items are ready to push to Fast Search."
+msgstr "%s elementos sincronizados están listos para enviar a Fast Search."
+
+msgid "Push catalogue to Fast Search"
+msgstr "Enviar catálogo a Fast Search"
+
+msgid "Keep this tab open until it finishes — closing it mid-run means you have to start again (progress is not resumable)."
+msgstr "Mantén esta pestaña abierta hasta que termine — cerrarla a mitad del proceso te obliga a empezar de nuevo (el progreso no se reanuda)."
+
+msgid "Pushing…"
+msgstr "Enviando…"
+
+msgid "Catalogue pushed to Fast Search."
+msgstr "Catálogo enviado a Fast Search."
+
+msgid "Backfill failed mid-run."
+msgstr "El envío falló a mitad."
+
+msgid "Network error. Try again — items already pushed are kept."
+msgstr "Error de red. Vuelve a intentarlo — los elementos ya enviados se conservan."
+
+msgid "On your plan, Sync also sends each item to our Fast Search cloud index so your visitors get sub-30ms semantic results. One click, both layers covered."
+msgstr "En tu plan, Sync también envía cada elemento a nuestro índice Fast Search en la nube, para que tus visitantes obtengan resultados semánticos en menos de 30ms. Un clic, ambas capas cubiertas."
+
+msgid "Also pushed to Fast Search:"
+msgstr "También enviado a Fast Search:"
+
+msgid "Paid support"
+msgstr "Soporte de pago"
+
+msgid "Priority email support from the AI Search team, included in the Standard and Pro plans. We usually reply within one business day."
+msgstr "Soporte prioritario por correo del equipo de AI Search, incluido en los planes Standard y Pro. Normalmente respondemos en un día laborable."
+
+msgid "Request sent. Your ticket is %s - we emailed you a copy and will reply by email."
+msgstr "Solicitud enviada. Tu ticket es %s: te hemos enviado una copia y responderemos por correo."
+
+msgid "Available on Standard and Pro."
+msgstr "Disponible en Standard y Pro."
+
+msgid "Upgrade to open priority tickets from here. Free sites can ask in the community forum."
+msgstr "Mejora tu plan para abrir tickets prioritarios desde aquí. Los sitios con plan Free pueden preguntar en el foro de la comunidad."
+
+msgid "Community forum"
+msgstr "Foro de la comunidad"
+
+msgid "This form is disabled on the Free plan."
+msgstr "Este formulario está desactivado en el plan Free."
+
+msgid "Reply to"
+msgstr "Responder a"
+
+msgid "Topic"
+msgstr "Tema"
+
+msgid "Subject"
+msgstr "Asunto"
+
+msgid "What is happening?"
+msgstr "¿Qué está pasando?"
+
+msgid "What you expected, what happened instead, and a link to the page if you can."
+msgstr "Qué esperabas, qué ocurrió en su lugar y, si puedes, un enlace a la página."
+
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+msgid "Include site details (plugin, WordPress, PHP and WooCommerce versions, theme, locale). No content or personal data."
+msgstr "Incluir detalles del sitio (versiones del plugin, WordPress, PHP y WooCommerce, tema, idioma). Sin contenido ni datos personales."
+
+msgid "Send request"
+msgstr "Enviar solicitud"
+
+msgid "Search results"
+msgstr "Resultados de búsqueda"
+
+msgid "Indexing / sync"
+msgstr "Indexación / sincronización"
+
+msgid "Billing"
+msgstr "Facturación"
+
+msgid "Something else"
+msgstr "Otra cosa"
+
+msgid "Paid support is included in the Standard and Pro plans. Your site is on the Free plan."
+msgstr "El soporte de pago está incluido en los planes Standard y Pro. Tu sitio está en el plan Free."
+
+msgid "Please check the form: a valid email, a subject, and a message of at least 10 characters."
+msgstr "Revisa el formulario: un correo válido, un asunto y un mensaje de al menos 10 caracteres."
+
+msgid "You have opened 3 tickets today. Reply to one of the ticket emails to add details."
+msgstr "Has abierto 3 tickets hoy. Responde a uno de los correos de los tickets para añadir detalles."
+
+msgid "This site is not connected to the AI Search Service. Open General Settings and run the connection check."
+msgstr "Este sitio no está conectado a AI Search Service. Abre los ajustes generales y ejecuta la comprobación de conexión."
+
+msgid "We could not send your request. Please try again in a few minutes."
+msgstr "No hemos podido enviar tu solicitud. Inténtalo de nuevo en unos minutos."
+
+msgid "This site is not connected to the AI Search Service."
+msgstr "Este sitio no está conectado a AI Search Service."
+
+msgid "The AI Search Service response did not contain embeddings."
+msgstr "La respuesta de AI Search Service no contenía embeddings."

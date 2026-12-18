@@ -32,7 +32,7 @@ $aisb_config = array(
     // Tier badges are diagnostic, not user-facing: only editors see
     // them, unless the site opted into public badges in General settings.
     'showBadges' => ! empty( $attributes['showBadges'] )
-        && ( current_user_can( 'edit_posts' ) || get_option( 'ai_search_badge_public', false ) ),
+        && ( current_user_can( 'edit_posts' ) || get_option( 'ai_search_badge_public', true ) ),
     'i18n'       => array(
         'noResults' => __( 'No results yet', 'ai-search' ),
         'searching' => __( 'Searching...', 'ai-search' ),

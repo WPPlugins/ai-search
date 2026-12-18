@@ -71,7 +71,7 @@ $cache_stats = $this->get_cache_statistics();
 
     <div class="ai-search-panel">
         <h3><?php esc_html_e( 'Clear Cache', 'ai-search' ); ?></h3>
-        <p><?php esc_html_e( 'Choose which type of cache you want to clear. This can help if you\'re experiencing issues or want to regenerate embeddings.', 'ai-search' ); ?></p>
+        <p><?php esc_html_e( 'Choose which type of cache you want to clear. This can help if you\'re experiencing issues or want to force a full re-sync.', 'ai-search' ); ?></p>
 
         <div class="ai-search-tool-row">
             <h4><?php esc_html_e( 'Clear Embedding Cache (Transients)', 'ai-search' ); ?></h4>
@@ -86,8 +86,8 @@ $cache_stats = $this->get_cache_statistics();
 
         <div class="ai-search-tool-row ai-search-tool-row--sep">
             <h4><?php esc_html_e( 'Clear Post Meta Embeddings (All)', 'ai-search' ); ?></h4>
-            <p><?php esc_html_e( 'This will remove all stored embeddings from post metadata.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings manually after this.', 'ai-search' ); ?></strong></p>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings after clearing.', 'ai-search' ) ); ?>');">
+            <p><?php esc_html_e( 'This will remove all stored embeddings from post metadata.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to re-sync your content manually after this.', 'ai-search' ); ?></strong></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to re-sync your content after clearing.', 'ai-search' ) ); ?>');">
                 <?php wp_nonce_field( 'ai_search_clear_cache' ); ?>
                 <input type="hidden" name="action" value="ai_search_clear_cache">
                 <input type="hidden" name="cache_type" value="post_meta">
@@ -97,8 +97,8 @@ $cache_stats = $this->get_cache_statistics();
 
         <div class="ai-search-tool-row ai-search-tool-row--sep">
             <h4><?php esc_html_e( 'Clear Post Meta Embeddings (By Post Type / Taxonomy)', 'ai-search' ); ?></h4>
-            <p><?php esc_html_e( 'Select a post type and optionally filter by taxonomy to clear embeddings only for specific posts.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ); ?></strong></p>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache_filtered' ) ); ?>" id="ai-search-clear-filtered-form" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to regenerate embeddings for these posts after clearing.', 'ai-search' ) ); ?>');">
+            <p><?php esc_html_e( 'Select a post type and optionally filter by taxonomy to clear embeddings only for specific posts.', 'ai-search' ); ?> <strong><?php esc_html_e( 'You will need to re-sync these posts after clearing.', 'ai-search' ); ?></strong></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_clear_cache_filtered' ) ); ?>" id="ai-search-clear-filtered-form" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure? You will need to re-sync these posts after clearing.', 'ai-search' ) ); ?>');">
                 <?php wp_nonce_field( 'ai_search_clear_cache_filtered' ); ?>
                 <?php
                 $form_id = 'ai-search-clear-filtered';

@@ -23,6 +23,13 @@ if ( isset( $_POST['ai_search_save_insights'] ) ) {
     $retention = isset( $_POST['ai_search_log_retention_days'] ) ? (int) $_POST['ai_search_log_retention_days'] : 90;
     update_option( 'ai_search_log_retention_days', max( 1, min( 365, $retention ) ) );
 
+    // v1.49.0: weekly digest toggle. Changing it re-runs the scheduler on
+    // the next plugins_loaded, which (un)schedules the cron automatically.
+    update_option( 'ai_search_weekly_digest_enabled', isset( $_POST['ai_search_weekly_digest_enabled'] ) && '1' === $_POST['ai_search_weekly_digest_enabled'] );
+    if ( class_exists( 'AI_Search_Insights_Mailer' ) ) {
+        AI_Search_Insights_Mailer::ensure_scheduled();
+    }
+
     echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Insights settings saved.', 'ai-search' ) . '</p></div>';
 }
 
@@ -34,6 +41,8 @@ if ( isset( $_POST['ai_search_clear_logs'] ) ) {
 
 $logging_enabled = (bool) get_option( 'ai_search_logging_enabled', true );
 $retention_days  = (int) get_option( 'ai_search_log_retention_days', 90 );
+$digest_enabled  = (bool) get_option( 'ai_search_weekly_digest_enabled', true );
+$digest_last     = (int) get_option( 'ai_search_weekly_digest_last_sent', 0 );
 
 // Does the table exist yet? (Sites that updated rather than activated get
 // it on the next load; be graceful in the meantime.)
@@ -104,6 +113,48 @@ $top_searches = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQ
         </tbody>
     </table>
 </div>
+
+<?php
+// v1.49.0: no-results content-gap report. Rolls up queries that returned
+// nothing at all over the current retention window.
+$no_results = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    "SELECT query, COUNT(*) AS hits, MAX(created_at) AS last_seen
+     FROM {$ai_log_table}
+     WHERE results_total = 0
+     GROUP BY query
+     ORDER BY hits DESC, last_seen DESC
+     LIMIT 20"
+);
+?>
+<?php if ( ! empty( $no_results ) ) : ?>
+<div class="ai-search-panel">
+    <h2><?php esc_html_e( 'Searches that returned nothing', 'ai-search' ); ?></h2>
+    <p class="description">
+        <?php esc_html_e( 'Shoppers typed these and saw an empty results page. Consider adding content or products for the queries that repeat - these are the clearest signal of what your catalogue is missing.', 'ai-search' ); ?>
+    </p>
+    <table class="widefat striped ai-search-maxw">
+        <thead>
+            <tr>
+                <th><?php esc_html_e( 'Search', 'ai-search' ); ?></th>
+                <th><?php esc_html_e( 'Times', 'ai-search' ); ?></th>
+                <th><?php esc_html_e( 'Last seen', 'ai-search' ); ?></th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ( $no_results as $row ) : ?>
+            <tr>
+                <td><strong><?php echo esc_html( $row->query ); ?></strong></td>
+                <td><?php echo esc_html( number_format_i18n( (int) $row->hits ) ); ?></td>
+                <td><?php
+                    /* translators: %s: human-readable time difference */
+                    printf( esc_html__( '%s ago', 'ai-search' ), esc_html( human_time_diff( strtotime( $row->last_seen ), current_time( 'timestamp' ) ) ) );
+                ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+<?php endif; ?>
 
 <?php
 $recent = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -229,4 +280,70 @@ if ( ! empty( $all_ids ) ) {
         <input type="submit" class="button" value="<?php esc_attr_e( 'Clear search log', 'ai-search' ); ?>" />
     </form>
     <?php endif; ?>
+</div>
+
+<div class="ai-search-panel" id="weekly-digest">
+    <h2><?php esc_html_e( 'Weekly email summary', 'ai-search' ); ?></h2>
+    <p class="description">
+        <?php
+        /* translators: %s: admin email address */
+        printf(
+            esc_html__( 'Once a week we send a short digest of these searches to %s. You can turn it off here, or send yourself a copy right now.', 'ai-search' ),
+            '<code>' . esc_html( get_option( 'admin_email' ) ) . '</code>'
+        );
+        ?>
+    </p>
+
+    <form method="post" action="" style="margin-top:12px;">
+        <?php wp_nonce_field( 'ai_search_save_insights' ); ?>
+        <input type="hidden" name="ai_search_save_insights" value="1" />
+        <input type="hidden" name="ai_search_logging_enabled" value="<?php echo $logging_enabled ? '1' : '0'; ?>" />
+        <input type="hidden" name="ai_search_log_retention_days" value="<?php echo esc_attr( $retention_days ); ?>" />
+
+        <p>
+            <label>
+                <input type="checkbox" name="ai_search_weekly_digest_enabled" value="1" <?php checked( $digest_enabled ); ?> />
+                <?php esc_html_e( 'Email me a weekly summary (every Monday)', 'ai-search' ); ?>
+            </label>
+        </p>
+
+        <?php if ( $digest_last ) : ?>
+        <p class="description" style="margin:0 0 10px;">
+            <?php
+            /* translators: %s: human-readable time difference */
+            printf( esc_html__( 'Last email sent %s ago.', 'ai-search' ), esc_html( human_time_diff( $digest_last, current_time( 'timestamp' ) ) ) );
+            ?>
+        </p>
+        <?php endif; ?>
+
+        <p class="submit">
+            <input type="submit" class="button button-primary" value="<?php esc_attr_e( 'Save Changes', 'ai-search' ); ?>" />
+            <button type="button" class="button" id="ai-search-digest-test"><?php esc_html_e( 'Send me a test now', 'ai-search' ); ?></button>
+            <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ai_search_digest_preview' ), 'ai_search_digest_preview' ) ); ?>" class="button" target="_blank" rel="noopener"><?php esc_html_e( 'Preview in browser', 'ai-search' ); ?></a>
+            <span id="ai-search-digest-test-status" style="margin-left:10px;color:#6b7280;"></span>
+        </p>
+    </form>
+
+    <script>
+    (function(){
+        var btn = document.getElementById('ai-search-digest-test');
+        var out = document.getElementById('ai-search-digest-test-status');
+        if (!btn) return;
+        btn.addEventListener('click', function(){
+            btn.disabled = true;
+            out.textContent = <?php echo wp_json_encode( __( 'Sending…', 'ai-search' ) ); ?>;
+            var body = new URLSearchParams();
+            body.append('action', 'ai_search_digest_test_send');
+            body.append('_ajax_nonce', <?php echo wp_json_encode( wp_create_nonce( 'ai_search_digest_test_send' ) ); ?>);
+            fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: body })
+                .then(function(r){ return r.json(); })
+                .then(function(j){
+                    out.textContent = (j && j.data && j.data.message) ? j.data.message : (j && j.success ? 'Sent.' : 'Failed.');
+                    out.style.color = (j && j.success) ? '#19b36a' : '#c0392b';
+                })
+                .catch(function(){ out.textContent = 'Failed.'; out.style.color = '#c0392b'; })
+                .finally(function(){ btn.disabled = false; });
+        });
+    })();
+    </script>
 </div>

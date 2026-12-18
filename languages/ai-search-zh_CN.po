@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AI Search 1.43.1\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2026-10-04 20:00+0000\n"
+"Language: zh_CN\n"
+"Plural-Forms: nplurals=1; plural=0;;\n"
+
+
+msgid "Available on %s — Upgrade"
+msgstr "可用于 %s 套餐 — 升级"
+
+msgid "Smart embeddings"
+msgstr "智能嵌入"
+
+msgid "Smart embeddings setting saved."
+msgstr "智能嵌入设置已保存。"
+
+msgid "Our LLM enriches each product with 3-5 alternative phrasings before the vector is generated — so queries like \"cheap sofa\" start matching products titled \"affordable couch\". The enrichment runs once per item at publish or sync time, then is cached forever. Zero latency added to your visitor's search."
+msgstr "我们的 LLM 在生成向量之前为每个产品添加 3-5 个替代表述 — 这样像\"便宜沙发\"这样的查询就能开始匹配名为\"实惠沙发\"的产品。强化在发布或同步时每个条目运行一次,然后永久缓存。不会给访客搜索增加任何延迟。"
+
+msgid "Enable Smart embeddings for new publishes and future syncs"
+msgstr "为新发布和未来同步启用智能嵌入"
+
+msgid "When on, every item published or re-synced goes through LLM enrichment before being embedded. Items already synced stay as-is until you re-sync them below (tick \"Re-sync posts that are already synced\")."
+msgstr "开启后,每个发布或重新同步的条目在嵌入前都会经过 LLM 强化。已同步的条目保持原样,除非您在下方重新同步它们(勾选\"Re-sync posts that are already synced\")。"
+
+msgid "Save Smart embeddings setting"
+msgstr "保存智能嵌入设置"
+
+msgid "Boost this sync with Smart embeddings"
+msgstr "使用智能嵌入增强此次同步"
+
+msgid "7-day free trial"
+msgstr "7 天免费试用"
+
+msgid "Our LLM enriches each item with 3-5 alternative phrasings before it is embedded — so \"cheap sofa\" starts matching \"affordable couch\", \"linen trousers\" matches \"beige pants\", and so on. One-time cost per item at sync, zero latency at search."
+msgstr "我们的 LLM 在嵌入前为每个条目添加 3-5 个替代表述 — 这样\"便宜沙发\"开始匹配\"实惠沙发\",\"亚麻裤\"匹配\"米色裤子\",依此类推。同步时每个条目一次性成本,搜索时零延迟。"
+
+msgid "Smart embeddings on every item you sync"
+msgstr "您同步的每个条目都应用智能嵌入"
+
+msgid "Standard embedding model (text-embedding-3-large)"
+msgstr "标准嵌入模型 (text-embedding-3-large)"
+
+msgid "Higher monthly quota during and after the trial"
+msgstr "试用期间及之后更高的月度配额"
+
+msgid "Start 7-day free trial"
+msgstr "开始 7 天免费试用"
+
+msgid "Not now"
+msgstr "暂不"
+
+msgid "Card required. 7 days free, then €14.90/month. Cancel anytime from the plugin — no charge if you cancel before day 7."
+msgstr "需要信用卡。7 天免费,之后每月 €14.90。随时可从插件取消 — 第 7 天前取消不产生费用。"
+
+msgid "Paid support"
+msgstr "付费支持"
+
+msgid "Priority email support from the AI Search team, included in the Standard and Pro plans. We usually reply within one business day."
+msgstr "AI Search 团队提供的优先邮件支持，包含在 Standard 和 Pro 套餐中。我们通常在一个工作日内回复。"
+
+msgid "Request sent. Your ticket is %s - we emailed you a copy and will reply by email."
+msgstr "请求已发送。您的工单编号为 %s，我们已通过邮件发送副本，并将通过邮件回复。"
+
+msgid "Available on Standard and Pro."
+msgstr "Standard 和 Pro 套餐可用。"
+
+msgid "Upgrade to open priority tickets from here. Free sites can ask in the community forum."
+msgstr "升级后即可在此提交优先工单。Free 套餐的网站可以在社区论坛提问。"
+
+msgid "Community forum"
+msgstr "社区论坛"
+
+msgid "This form is disabled on the Free plan."
+msgstr "此表单在 Free 套餐中不可用。"
+
+msgid "Reply to"
+msgstr "回复至"
+
+msgid "Topic"
+msgstr "主题"
+
+msgid "Subject"
+msgstr "标题"
+
+msgid "What is happening?"
+msgstr "发生了什么？"
+
+msgid "What you expected, what happened instead, and a link to the page if you can."
+msgstr "您期望的结果、实际发生的情况，以及（如可能）页面链接。"
+
+msgid "Diagnostics"
+msgstr "诊断信息"
+
+msgid "Include site details (plugin, WordPress, PHP and WooCommerce versions, theme, locale). No content or personal data."
+msgstr "包含网站信息（插件、WordPress、PHP 和 WooCommerce 版本、主题、语言）。不含内容或个人数据。"
+
+msgid "Send request"
+msgstr "发送请求"
+
+msgid "Search results"
+msgstr "搜索结果"
+
+msgid "Indexing / sync"
+msgstr "索引 / 同步"
+
+msgid "Billing"
+msgstr "账单"
+
+msgid "Something else"
+msgstr "其他"
+
+msgid "Paid support is included in the Standard and Pro plans. Your site is on the Free plan."
+msgstr "付费支持包含在 Standard 和 Pro 套餐中。您的网站当前为 Free 套餐。"
+
+msgid "Please check the form: a valid email, a subject, and a message of at least 10 characters."
+msgstr "请检查表单：有效的邮箱地址、标题，以及至少 10 个字符的消息。"
+
+msgid "You have opened 3 tickets today. Reply to one of the ticket emails to add details."
+msgstr "您今天已提交 3 个工单。请回复任一工单邮件以补充详情。"
+
+msgid "This site is not connected to the AI Search Service. Open General Settings and run the connection check."
+msgstr "此网站未连接到 AI Search Service。请打开常规设置并运行连接检查。"
+
+msgid "We could not send your request. Please try again in a few minutes."
+msgstr "无法发送您的请求。请几分钟后重试。"
+
+msgid "This site is not connected to the AI Search Service."
+msgstr "此网站未连接到 AI Search Service。"
+
+msgid "The AI Search Service response did not contain embeddings."
+msgstr "AI Search Service 的响应中不包含嵌入向量。"

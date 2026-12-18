@@ -98,7 +98,7 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
     </strong>
     <?php if ( $total_terms > 0 && $indexed_terms < $total_terms ) : ?>
         <p>
-            <?php esc_html_e( 'Use the "Generate Term Embeddings" button below to fill the gap. Each missing term consumes one embedding from your quota.', 'ai-search' ); ?>
+            <?php esc_html_e( 'Use the "Sync taxonomy terms with AI" button below to fill the gap. Each missing term consumes one embedding from your quota.', 'ai-search' ); ?>
         </p>
     <?php elseif ( $total_terms === 0 ) : ?>
         <p>
@@ -184,9 +184,9 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
 <!-- Bulk regenerate -->
 <hr style="margin: 40px 0;" />
 
-<h2><?php esc_html_e( 'Generate Term Embeddings', 'ai-search' ); ?></h2>
+<h2><?php esc_html_e( 'Sync taxonomy terms with AI', 'ai-search' ); ?></h2>
 <p>
-    <?php esc_html_e( 'Generates an embedding for each term that does not have one yet. Run this once after enabling the feature, and again whenever you add a lot of new terms at once.', 'ai-search' ); ?>
+    <?php esc_html_e( 'Syncs each taxonomy term that is not yet synced with AI. Run this once after enabling the feature, and again whenever you add a lot of new terms at once.', 'ai-search' ); ?>
 </p>
 
 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php?action=ai_search_generate_term_embeddings' ) ); ?>">
@@ -223,7 +223,7 @@ $pct = $total_terms > 0 ? round( ( $indexed_terms / $total_terms ) * 100 ) : 0;
 
     <p>
         <button type="submit" class="button button-primary">
-            <?php esc_html_e( 'Generate Term Embeddings', 'ai-search' ); ?>
+            <?php esc_html_e( 'Sync taxonomy terms with AI', 'ai-search' ); ?>
         </button>
     </p>
 </form>

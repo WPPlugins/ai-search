@@ -42,6 +42,7 @@ class AI_Search_Admin_Manager {
         require_once plugin_dir_path( __FILE__ ) . 'class-settings-pages.php';
         require_once plugin_dir_path( __FILE__ ) . 'class-setup-wizard.php';
         require_once plugin_dir_path( __FILE__ ) . 'class-post-meta-box.php';
+        require_once plugin_dir_path( __FILE__ ) . 'class-deactivation-feedback.php';
     }
 
     /**
@@ -51,6 +52,7 @@ class AI_Search_Admin_Manager {
         $this->settings_pages = new AI_Search_Settings_Pages();
         $this->setup_wizard = new AI_Search_Setup_Wizard();
         $this->post_meta_box = new AI_Search_Post_Meta_Box();
+        new AI_Search_Deactivation_Feedback();
     }
     
     /**
@@ -58,6 +60,14 @@ class AI_Search_Admin_Manager {
      */
     private function register_hooks() {
         add_action( 'admin_menu', [ $this, 'register_settings_menu' ] );
+        // v1.49.0: insights at a glance for everyone with the dashboard.
+        add_action( 'wp_dashboard_setup', [ $this, 'register_dashboard_widget' ] );
+        // v1.47.0: entering any AI Search admin screen invalidates the plan /
+        // quota transients, so a plan change made elsewhere (claim key, Stripe
+        // webhook, support toggle) is reflected on the very next pageview
+        // without the merchant having to press "Refresh quota". The next
+        // $qm->get_quota_data() call in the render fetches fresh.
+        add_action( 'current_screen', [ $this, 'maybe_refresh_plan_cache' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_notice' ] );
         add_action( 'admin_notices', [ $this->setup_wizard, 'show_setup_success_notice' ] );
         add_action( 'admin_notices', [ $this, 'show_domain_mismatch_notice' ] );
@@ -74,7 +84,8 @@ class AI_Search_Admin_Manager {
         add_filter( 'submenu_file', [ $this, 'fix_admin_submenu_file' ] );
 
         // Admin post actions
-        add_action( 'admin_post_ai_search_generate_embeddings', [ $this->settings_pages, 'generate_selected_embeddings' ] );
+        // v1.42.0: the `admin_post_ai_search_generate_embeddings` form action
+        // is gone — Indexing tab drives wp_ajax_ai_search_generate_batch now.
         add_action( 'admin_post_ai_search_generate_term_embeddings', [ $this->settings_pages, 'generate_term_embeddings_bulk' ] );
         add_action( 'admin_post_ai_search_clear_cache', [ $this->settings_pages, 'clear_embeddings_cache' ] );
         add_action( 'admin_post_ai_search_clear_cache_filtered', [ $this->settings_pages, 'clear_embeddings_cache_filtered' ] );
@@ -86,7 +97,13 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_post_ai_search_claim_subscription', [ $this->settings_pages, 'handle_claim_subscription' ] );
         add_action( 'admin_post_ai_search_release_slot', [ $this->settings_pages, 'handle_release_slot' ] );
         add_action( 'admin_post_ai_search_dismiss_reindex_notice', [ $this->settings_pages, 'handle_dismiss_reindex_notice' ] );
-        add_action( 'admin_post_ai_search_complete_setup', [ $this->setup_wizard, 'complete_setup' ] );
+        // v1.49.0: native Upgrade page CTA → server-to-server Stripe Session.
+        add_action( 'admin_post_ai_search_start_trial', [ $this->settings_pages, 'handle_start_trial' ] );
+        // v1.44.1 security: the legacy `admin_post_ai_search_complete_setup`
+        // handler was CSRF-free and accepted `api_key` from POST — a
+        // vulnerability that let a forged cross-site POST swap the site's
+        // OpenAI key for an attacker's. The handler had no live UI caller
+        // since v1.40.0 (step-final.php was removed). Registration dropped.
         add_action( 'admin_post_ai_search_reconnect_service', [ $this, 'reconnect_service' ] );
 
         // AJAX actions
@@ -97,6 +114,20 @@ class AI_Search_Admin_Manager {
         add_action( 'admin_post_ai_search_dismiss_blocks_notice', [ $this, 'dismiss_blocks_notice' ] );
         add_action( 'admin_post_ai_search_snooze_pro_banner', [ $this, 'snooze_pro_banner' ] );
         add_action( 'wp_ajax_ai_search_wizard_generate_batch', [ $this->setup_wizard, 'ajax_generate_batch' ] );
+        // v1.42.0: generic-named alias for the Indexing tab and any future
+        // surface. Same handler, same nonce, so both callers stay in sync.
+        add_action( 'wp_ajax_ai_search_generate_batch', [ $this->setup_wizard, 'ajax_generate_batch' ] );
+        add_action( 'wp_ajax_ai_search_fast_backfill_batch', [ 'AI_Search_Fast_Search', 'ajax_backfill_batch' ] );
+        // v1.45.0 — vector format migration (v1 JSON → v2 packed binary).
+        add_action( 'wp_ajax_ai_search_vector_migration_start',    [ 'AI_Search_Vector_Migration', 'ajax_start' ] );
+        add_action( 'wp_ajax_ai_search_vector_migration_batch',    [ 'AI_Search_Vector_Migration', 'ajax_batch' ] );
+        add_action( 'wp_ajax_ai_search_vector_migration_finalize', [ 'AI_Search_Vector_Migration', 'ajax_finalize' ] );
+        add_action( 'wp_ajax_ai_search_vector_migration_dismiss',  [ 'AI_Search_Vector_Migration', 'ajax_dismiss' ] );
+        add_action( 'admin_notices',                               [ 'AI_Search_Vector_Migration', 'maybe_render_done_notice' ] );
+        add_action( 'wp_ajax_ai_search_wizard_prepare_sync', [ $this->setup_wizard, 'ajax_prepare_sync' ] );
+        add_action( 'wp_ajax_ai_search_dismiss_wizard', [ $this->setup_wizard, 'ajax_dismiss_wizard' ] );
+        add_action( 'wp_ajax_ai_search_dismiss_setup_success', [ $this->setup_wizard, 'ajax_dismiss_setup_success' ] );
+        add_action( 'wp_ajax_ai_search_test_query', [ $this->settings_pages, 'ajax_test_query' ] );
     }
 
     /**
@@ -168,7 +199,19 @@ class AI_Search_Admin_Manager {
      * Enqueue admin CSS and JS
      */
     public function enqueue_admin_assets( $hook ) {
-        // Only load on our settings page (now it's a top-level menu)
+        // v1.49.0: the Upgrade submenu has its own stylesheet and is hooked
+        // under `ai-search_page_ai-search-upgrade`. Load it there only.
+        if ( 'ai-search_page_ai-search-upgrade' === $hook ) {
+            wp_enqueue_style(
+                'ai-search-admin-upgrade',
+                plugins_url( 'css/admin-upgrade.css', __FILE__ ),
+                [],
+                AI_SEARCH_VERSION
+            );
+            return;
+        }
+
+        // Only load the main settings CSS on our top-level menu page.
         if ( 'toplevel_page_ai-search' !== $hook ) {
             return;
         }
@@ -183,6 +226,30 @@ class AI_Search_Admin_Manager {
             [],
             AI_SEARCH_VERSION
         );
+    }
+
+    /**
+     * Drop the plan / quota transients when the admin lands on any AI Search
+     * screen. Keeps the merchant's view of their subscription in lockstep
+     * with the service without them having to hit "Refresh quota" — the
+     * cache was built for frontend hot-path reads, not admin.
+     *
+     * The 6h transient still protects frontend calls (search, suggest, Fast
+     * Search gate) because this hook only runs inside wp-admin.
+     *
+     * @since 1.47.0
+     */
+    public function maybe_refresh_plan_cache() {
+        if ( ! function_exists( 'get_current_screen' ) ) return;
+        $screen = get_current_screen();
+        if ( ! $screen || empty( $screen->id ) ) return;
+        // Match the top-level "AI Search" page and every submenu underneath
+        // it. WordPress builds submenu screen IDs as "ai-search_page_<slug>",
+        // and the top-level as "toplevel_page_ai-search" - both match this
+        // substring, and no non-plugin screen uses "ai-search" as a token.
+        if ( false === strpos( $screen->id, 'ai-search' ) ) return;
+        delete_transient( 'ai_search_quota_data' );
+        delete_transient( 'ai_search_validation_data' );
     }
 
     /**
@@ -231,14 +298,14 @@ class AI_Search_Admin_Manager {
         //   * Paid customers already got what they were pitched, a permanent
         //     "Upgrade" item after checkout reads as unresolved status.
         //   * OpenAI (BYO key) users pay OpenAI directly and have no plan
-        //     concept in our service — showing them "Upgrade — 7-day trial"
+        //     concept in our service — showing them "Upgrade — 14-day trial"
         //     would be misleading, so hide it.
         if ( 'ai_service' === get_option( 'ai_search_provider', 'ai_service' )
             && $this->is_on_free_plan() ) {
             add_submenu_page(
                 'ai-search',
                 __( 'Upgrade', 'ai-search' ),
-                __( 'Upgrade: 7-day trial', 'ai-search' ),
+                __( 'Upgrade: 14-day trial', 'ai-search' ),
                 'manage_options',
                 'ai-search-upgrade',
                 [ $this, 'display_upgrade_page' ]
@@ -247,19 +314,10 @@ class AI_Search_Admin_Manager {
 
         add_submenu_page(
             'ai-search',
-            'Support Forum',
-            'Support Forum',
+            'Ask for help! Support',
+            'Ask for help! Support',
             'manage_options',
             'https://wordpress.org/support/plugin/ai-search/',
-            ''
-        );
-
-        add_submenu_page(
-            'ai-search',
-            'Contact the Author',
-            'Contact the Author',
-            'manage_options',
-            'https://samuelsilva.pt/lets-talk',
             ''
         );
     }
@@ -293,33 +351,101 @@ class AI_Search_Admin_Manager {
      * in embed mode so the customer never leaves wp-admin.
      */
     public function display_upgrade_page() {
-        // `?minimal=1` triggers our own embed-mode CSS on wp-search.ai (hides
-        // header/footer). Do NOT use `?embed=1` here: WordPress reserves that
-        // query var for its oEmbed handler and would serve the minimal oEmbed
-        // preview (title + excerpt + site name) instead of the actual page.
-        $pricing_url = 'https://wp-search.ai/pricing/?minimal=1&utm_source=wp-admin&utm_medium=upgrade-menu';
+        // v1.49.0: native Upgrade page replaces the iframe to
+        // wp-search.ai/pricing. Two plan cards, each with a trial CTA that
+        // posts to admin-post → server-to-server authenticated call to the
+        // service → Stripe Checkout with prefilled email + origin=wp_admin
+        // metadata. Pricing numbers are hardcoded here on purpose: the
+        // marketing page keeps canonical pricing for the public, this
+        // screen keeps canonical pricing for the plugin's own funnel.
+        // Read the quota transient directly — the 6h cache is kept fresh by
+        // maybe_refresh_plan_cache() entering this screen, and we do not
+        // want to make a blocking HTTP call on every page render.
+        $quota = get_transient( 'ai_search_quota_data' );
+        $usage_line = '';
+        if ( is_array( $quota ) && isset( $quota['usage']['used'], $quota['usage']['limit'] ) ) {
+            $used  = (int) $quota['usage']['used'];
+            $limit = (int) $quota['usage']['limit'];
+            $usage_line = sprintf(
+                /* translators: 1: embeddings used this month, 2: monthly limit */
+                __( 'You have used %1$s of %2$s embeddings this month.', 'ai-search' ),
+                '<strong>' . esc_html( number_format_i18n( $used ) ) . '</strong>',
+                '<strong>' . esc_html( number_format_i18n( $limit ) ) . '</strong>'
+            );
+        }
+
+        $error = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
+        $start_action_url = admin_url( 'admin-post.php' );
         ?>
-        <div class="wrap" style="margin:0;padding:0;max-width:none;">
-            <style>
-                #wpcontent, #wpbody-content { padding-left: 0 !important; }
-                #wpbody-content { padding-bottom: 0 !important; }
-                .ai-search-upgrade-frame {
-                    display: block;
-                    width: 100%;
-                    height: calc(100vh - 32px);
-                    border: 0;
-                    background: #ffffff;
-                }
-                @media (max-width: 782px) {
-                    .ai-search-upgrade-frame { height: calc(100vh - 46px); }
-                }
-            </style>
-            <iframe
-                class="ai-search-upgrade-frame"
-                src="<?php echo esc_url( $pricing_url ); ?>"
-                title="<?php esc_attr_e( 'AI Search pricing', 'ai-search' ); ?>"
-                loading="eager"
-                referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <div class="wrap ais-upgrade-wrap">
+            <?php if ( 'start_trial_failed' === $error ) : ?>
+            <div class="notice notice-error"><p><?php esc_html_e( 'We could not start your trial. Please try again in a minute, or use the full pricing page.', 'ai-search' ); ?></p></div>
+            <?php endif; ?>
+
+            <div class="ais-upgrade-hero">
+                <p class="ais-upgrade-eyebrow"><?php esc_html_e( 'Upgrade AI Search', 'ai-search' ); ?></p>
+                <h1 class="ais-upgrade-title"><?php esc_html_e( 'Pick the plan that fits your catalogue', 'ai-search' ); ?></h1>
+                <?php if ( $usage_line ) : ?>
+                <p class="ais-upgrade-usage"><?php echo wp_kses( $usage_line, [ 'strong' => [] ] ); ?></p>
+                <?php endif; ?>
+            </div>
+
+            <div class="ais-upgrade-grid">
+
+                <div class="ais-upgrade-card">
+                    <p class="ais-upgrade-plan-name"><?php esc_html_e( 'Standard', 'ai-search' ); ?></p>
+                    <p class="ais-upgrade-price"><span class="ais-upgrade-amount">&euro;19</span><span class="ais-upgrade-per">/year</span></p>
+                    <p class="ais-upgrade-sub"><?php esc_html_e( 'or &euro;3/month billed immediately', 'ai-search' ); ?></p>
+                    <ul class="ais-upgrade-bullets">
+                        <li><?php esc_html_e( '100,000 embeddings per month', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Fast Search (cloud-hosted ranking)', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Larger embedding model (text-embedding-3-large)', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Dual-vector title + body embeddings', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Email support', 'ai-search' ); ?></li>
+                    </ul>
+                    <form method="post" action="<?php echo esc_url( $start_action_url ); ?>" class="ais-upgrade-cta-form">
+                        <?php wp_nonce_field( 'ai_search_start_trial' ); ?>
+                        <input type="hidden" name="action" value="ai_search_start_trial" />
+                        <input type="hidden" name="plan" value="standard" />
+                        <input type="hidden" name="cycle" value="annual" />
+                        <button type="submit" class="ais-upgrade-cta"><?php esc_html_e( 'Start 14-day free trial &rarr;', 'ai-search' ); ?></button>
+                    </form>
+                    <p class="ais-upgrade-microcopy"><?php esc_html_e( '14-day free trial &middot; cancel any time', 'ai-search' ); ?></p>
+                    <p class="ais-upgrade-alt">
+                        <a href="<?php echo esc_url( wp_nonce_url( add_query_arg( [ 'action' => 'ai_search_start_trial', 'plan' => 'standard', 'cycle' => 'monthly' ], $start_action_url ), 'ai_search_start_trial' ) ); ?>"><?php esc_html_e( 'or subscribe monthly &mdash; no trial, billed today', 'ai-search' ); ?></a>
+                    </p>
+                </div>
+
+                <div class="ais-upgrade-card ais-upgrade-card-pro">
+                    <p class="ais-upgrade-badge"><?php esc_html_e( 'For bigger catalogues', 'ai-search' ); ?></p>
+                    <p class="ais-upgrade-plan-name"><?php esc_html_e( 'Pro', 'ai-search' ); ?></p>
+                    <p class="ais-upgrade-price"><span class="ais-upgrade-amount">&euro;39</span><span class="ais-upgrade-per">/year</span></p>
+                    <p class="ais-upgrade-sub"><?php esc_html_e( 'or &euro;6/month billed immediately', 'ai-search' ); ?></p>
+                    <ul class="ais-upgrade-bullets">
+                        <li><?php esc_html_e( '1,000,000 embeddings per month', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Fast Search with priority ranking pool', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Larger embedding model (text-embedding-3-large)', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Dual-vector title + body embeddings', 'ai-search' ); ?></li>
+                        <li><?php esc_html_e( 'Priority email support', 'ai-search' ); ?></li>
+                    </ul>
+                    <form method="post" action="<?php echo esc_url( $start_action_url ); ?>" class="ais-upgrade-cta-form">
+                        <?php wp_nonce_field( 'ai_search_start_trial' ); ?>
+                        <input type="hidden" name="action" value="ai_search_start_trial" />
+                        <input type="hidden" name="plan" value="pro" />
+                        <input type="hidden" name="cycle" value="annual" />
+                        <button type="submit" class="ais-upgrade-cta"><?php esc_html_e( 'Start 14-day free trial &rarr;', 'ai-search' ); ?></button>
+                    </form>
+                    <p class="ais-upgrade-microcopy"><?php esc_html_e( '14-day free trial &middot; cancel any time', 'ai-search' ); ?></p>
+                    <p class="ais-upgrade-alt">
+                        <a href="<?php echo esc_url( wp_nonce_url( add_query_arg( [ 'action' => 'ai_search_start_trial', 'plan' => 'pro', 'cycle' => 'monthly' ], $start_action_url ), 'ai_search_start_trial' ) ); ?>"><?php esc_html_e( 'or subscribe monthly &mdash; no trial, billed today', 'ai-search' ); ?></a>
+                    </p>
+                </div>
+
+            </div>
+
+            <p class="ais-upgrade-pricing-link">
+                <a href="https://wp-search.ai/pricing/" target="_blank" rel="noopener"><?php esc_html_e( 'Compare everything on the full pricing page &rarr;', 'ai-search' ); ?></a>
+            </p>
         </div>
         <?php
     }
@@ -347,6 +473,19 @@ class AI_Search_Admin_Manager {
             #adminmenu #toplevel_page_ai-search img {
                 width: 18px;
                 height: 18px;
+            }
+            /* v1.43.2: paint the "Upgrade: 14-day trial" submenu item green so
+               the trial CTA pops in the sidebar even to users who scan menus
+               fast. Hover state is unaffected (WP's own hover tint still
+               works) because we set color via !important only on default. */
+            #adminmenu #toplevel_page_ai-search .wp-submenu li a[href*="ai-search-upgrade"] {
+                color: #19b36a !important;
+                font-weight: 600;
+            }
+            #adminmenu #toplevel_page_ai-search .wp-submenu li a[href*="ai-search-upgrade"]:hover,
+            #adminmenu #toplevel_page_ai-search .wp-submenu li a[href*="ai-search-upgrade"]:focus,
+            #adminmenu #toplevel_page_ai-search .wp-submenu li.current a[href*="ai-search-upgrade"] {
+                color: #2ec867 !important;
             }
         </style>
         <?php
@@ -493,6 +632,10 @@ class AI_Search_Admin_Manager {
         $new_token = $service->register_origin();
 
         if ( $new_token ) {
+            // v1.48.4: clear the background-retry state so the self-heal path
+            // rearms if this install ever loses the token again.
+            delete_option( 'ai_search_register_retry_count' );
+            delete_transient( 'ai_search_register_retry_lock' );
             wp_redirect( admin_url( 'admin.php?page=ai-search&ai_search_reconnected=success' ) );
         } else {
             wp_redirect( admin_url( 'admin.php?page=ai-search&ai_search_reconnected=error' ) );
@@ -656,15 +799,15 @@ class AI_Search_Admin_Manager {
                 </svg>
             </div>
             <div class="ai-search-pro-banner__body">
-                <strong class="ai-search-pro-banner__title"><?php esc_html_e( 'Get materially more precise results', 'ai-search' ); ?></strong>
+                <strong class="ai-search-pro-banner__title"><?php esc_html_e( 'Smart Matching: up to 60% better semantic results', 'ai-search' ); ?></strong>
                 <span class="ai-search-pro-banner__lede">
-                    <?php esc_html_e( 'Standard upgrades this site to text-embedding-3-large and raises the monthly cap to 25,000. 7-day free trial - launch offer 35% off for six months.', 'ai-search' ); ?>
+                    <?php esc_html_e( 'LLM enriches each product with 3-5 alternative phrasings before indexing — "cheap sofa" starts matching "affordable couch". Plus text-embedding-3-large and a higher monthly cap. 14-day free trial on annual plans — launch offer 35% off for six months.', 'ai-search' ); ?>
                 </span>
             </div>
             <div class="ai-search-pro-banner__actions">
                 <a href="<?php echo esc_url( $pricing_url ); ?>" class="ai-search-pro-banner__cta" target="_blank" rel="noopener"><?php esc_html_e( 'See plans', 'ai-search' ); ?></a>
                 <span class="ai-search-pro-banner__dismisses">
-                    <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-pro-banner__dismiss" aria-label="<?php esc_attr_e( 'Snooze upgrade banner for 60 days', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
+                    <a href="<?php echo esc_url( $dismiss_url ); ?>" class="ai-search-pro-banner__dismiss" aria-label="<?php esc_attr_e( 'Snooze upgrade banner for 30 days', 'ai-search' ); ?>"><?php esc_html_e( 'Not now', 'ai-search' ); ?></a>
                     <span class="ai-search-pro-banner__dismiss-sep" aria-hidden="true">&middot;</span>
                     <a href="<?php echo esc_url( $forever_url ); ?>" class="ai-search-pro-banner__dismiss ai-search-pro-banner__dismiss--forever" aria-label="<?php esc_attr_e( 'Dismiss upgrade banner permanently', 'ai-search' ); ?>"><?php esc_html_e( 'Don\'t show again', 'ai-search' ); ?></a>
                 </span>
@@ -776,12 +919,12 @@ class AI_Search_Admin_Manager {
         );
 
         if ( 'quota_exhausted' === $variant ) {
-            $title = __( 'Monthly cap reached - new content is no longer being indexed', 'ai-search' );
+            $title = __( 'Monthly cap reached - new content is no longer being synced with AI', 'ai-search' );
             $lede  = __( 'You have used every embedding on the Free plan. Existing search keeps working, but new posts and updates will not be searchable until you upgrade or the monthly counter resets.', 'ai-search' );
-            $cta   = __( 'Upgrade to keep indexing', 'ai-search' );
+            $cta   = __( 'Upgrade to keep syncing', 'ai-search' );
         } else {
             $title = __( 'You are running low on Free-plan embeddings', 'ai-search' );
-            $lede  = __( 'At the current pace you will hit the monthly cap soon. Standard raises it to 25,000/month, runs on the more precise text-embedding-3-large model, and starts with a 7-day free trial.', 'ai-search' );
+            $lede  = __( 'At the current pace you will hit the monthly cap soon. Standard raises it to 25,000/month, runs on the more precise text-embedding-3-large model, and starts with a 14-day free trial on annual plans.', 'ai-search' );
             $cta   = __( 'See Standard', 'ai-search' );
         }
         ?>
@@ -886,10 +1029,118 @@ class AI_Search_Admin_Manager {
             wp_die( esc_html__( 'You do not have permission to do this.', 'ai-search' ) );
         }
 
-        update_option( 'ai_search_pro_banner_snoozed_until', time() + 60 * DAY_IN_SECONDS );
+        update_option( 'ai_search_pro_banner_snoozed_until', time() + 30 * DAY_IN_SECONDS );
 
         $referer = wp_get_referer();
         wp_safe_redirect( $referer ? $referer : admin_url( 'admin.php?page=ai-search' ) );
         exit;
+    }
+
+    /**
+     * Register the dashboard widget.
+     *
+     * Visible to anyone with edit_posts (editors / shop managers), since
+     * the data is strictly aggregate — queries and counts, no personal
+     * information. Admins who do not want it can always hide it via
+     * Screen Options.
+     *
+     * @since 1.49.0
+     */
+    public function register_dashboard_widget() {
+        if ( ! current_user_can( 'edit_posts' ) ) return;
+        wp_add_dashboard_widget(
+            'ai_search_insights_widget',
+            __( 'AI Search &mdash; this week', 'ai-search' ),
+            [ $this, 'render_dashboard_widget' ]
+        );
+    }
+
+    /**
+     * Render the dashboard widget.
+     *
+     * Three stat tiles + top-3 rescued + top-3 no-results + link to the
+     * Insights tab. When logging is off, show a one-line prompt instead of
+     * a blank widget.
+     *
+     * @since 1.49.0
+     */
+    public function render_dashboard_widget() {
+        $logging_enabled = (bool) get_option( 'ai_search_logging_enabled', true );
+        $insights_url    = admin_url( 'admin.php?page=ai-search-insights' );
+
+        if ( ! $logging_enabled ) {
+            echo '<p style="margin:0;color:#6b7280;">';
+            printf(
+                /* translators: %s: link to Insights tab */
+                esc_html__( 'Search logging is off. %s to see what shoppers search for.', 'ai-search' ),
+                '<a href="' . esc_url( $insights_url ) . '">' . esc_html__( 'Turn it on', 'ai-search' ) . '</a>'
+            );
+            echo '</p>';
+            return;
+        }
+
+        $summary   = AI_Search::logs_summary( 7 );
+        $top_three = AI_Search::top_searches_since( 7, 3 );
+        $top_zero  = AI_Search::top_no_results_since( 7, 3 );
+
+        if ( 0 === $summary['total'] ) {
+            echo '<p style="margin:0;color:#6b7280;">';
+            esc_html_e( 'No searches yet this week. Insights appear here once visitors use your search.', 'ai-search' );
+            echo '</p>';
+            return;
+        }
+        ?>
+        <style>
+            .ais-dw-tiles{display:flex;gap:10px;margin:0 0 14px;}
+            .ais-dw-tile{flex:1;padding:10px 8px;border-radius:8px;background:linear-gradient(135deg,rgba(55,38,150,0.06),rgba(248,119,229,0.06));text-align:center;}
+            .ais-dw-tile-n{font-size:1.4rem;font-weight:700;color:#231a4f;line-height:1;}
+            .ais-dw-tile-l{margin-top:4px;font-size:0.72rem;color:#6b7280;letter-spacing:0.04em;text-transform:uppercase;font-weight:600;}
+            .ais-dw-list{margin:0 0 12px;padding:0;list-style:none;}
+            .ais-dw-list li{padding:6px 0;border-top:1px solid #f0edf8;display:flex;justify-content:space-between;gap:8px;font-size:0.9rem;}
+            .ais-dw-list li:first-child{border-top:0;}
+            .ais-dw-list li span{color:#8a83a1;font-size:0.82rem;}
+            .ais-dw-head{margin:0 0 4px;font-size:0.82rem;font-weight:700;color:#372696;letter-spacing:0.06em;text-transform:uppercase;}
+            .ais-dw-foot{margin:4px 0 0;}
+        </style>
+        <div class="ais-dw-tiles">
+            <div class="ais-dw-tile">
+                <div class="ais-dw-tile-n"><?php echo esc_html( number_format_i18n( $summary['total'] ) ); ?></div>
+                <div class="ais-dw-tile-l"><?php esc_html_e( 'searches', 'ai-search' ); ?></div>
+            </div>
+            <div class="ais-dw-tile">
+                <div class="ais-dw-tile-n" style="color:#372696;"><?php echo esc_html( number_format_i18n( $summary['rescued'] ) ); ?></div>
+                <div class="ais-dw-tile-l"><?php esc_html_e( 'rescued by AI', 'ai-search' ); ?></div>
+            </div>
+            <div class="ais-dw-tile">
+                <div class="ais-dw-tile-n" style="color:#f877e5;"><?php echo esc_html( number_format_i18n( $summary['no_results'] ) ); ?></div>
+                <div class="ais-dw-tile-l"><?php esc_html_e( 'zero results', 'ai-search' ); ?></div>
+            </div>
+        </div>
+
+        <?php if ( ! empty( $top_three ) ) : ?>
+        <p class="ais-dw-head"><?php esc_html_e( 'Top searches', 'ai-search' ); ?></p>
+        <ul class="ais-dw-list">
+            <?php foreach ( $top_three as $row ) : ?>
+            <li><strong><?php echo esc_html( $row->query ); ?></strong><span><?php
+                /* translators: %s: times a search was performed */
+                printf( esc_html__( '%s times', 'ai-search' ), esc_html( number_format_i18n( (int) $row->hits ) ) );
+            ?></span></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+
+        <?php if ( ! empty( $top_zero ) ) : ?>
+        <p class="ais-dw-head" style="color:#f877e5;"><?php esc_html_e( 'Searched but found nothing', 'ai-search' ); ?></p>
+        <ul class="ais-dw-list">
+            <?php foreach ( $top_zero as $row ) : ?>
+            <li><strong><?php echo esc_html( $row->query ); ?></strong><span><?php
+                printf( esc_html__( '%s times', 'ai-search' ), esc_html( number_format_i18n( (int) $row->hits ) ) );
+            ?></span></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+
+        <p class="ais-dw-foot"><a href="<?php echo esc_url( $insights_url ); ?>"><?php esc_html_e( 'See full Insights &rarr;', 'ai-search' ); ?></a></p>
+        <?php
     }
 }

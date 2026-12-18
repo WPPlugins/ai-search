@@ -62,6 +62,68 @@ class AI_Search_REST_API {
 				],
 			],
 		] );
+
+		// Force-refresh the quota cache (v1.46.2). Needed when a merchant
+		// upgrades plans mid-session: the 6h quota transient keeps the plugin
+		// on the pre-upgrade plan until the UI's Refresh button is clicked,
+		// but the Fast Search gate reads from the same transient and had no
+		// remote fix path. Callable with an application password that owns
+		// `manage_options`, so support can unstick an install without the
+		// merchant having to click through the admin.
+		register_rest_route( self::NAMESPACE, '/refresh-quota', [
+			'methods'             => 'POST',
+			'callback'            => [ $this, 'refresh_quota' ],
+			'permission_callback' => function () {
+				return current_user_can( 'manage_options' );
+			},
+		] );
+	}
+
+	/**
+	 * REST callback: drop the cached quota and fetch a fresh copy from the
+	 * service. Returns the resolved plan key so the caller can confirm the
+	 * upgrade took effect.
+	 *
+	 * @since 1.46.2
+	 */
+	public function refresh_quota() {
+		// Quota manager lives under /admin/ and is only autoloaded on admin
+		// requests. REST calls skip the admin bootstrap, so pull it in here (v1.47.0).
+		if ( ! class_exists( 'AI_Search_Quota_Manager' ) ) {
+			$qm_path = plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-quota-manager.php';
+			if ( file_exists( $qm_path ) ) {
+				require_once $qm_path;
+			}
+		}
+		if ( ! class_exists( 'AI_Search_Quota_Manager' ) ) {
+			return new WP_Error( 'quota_manager_missing', 'Quota manager not loaded', [ 'status' => 500 ] );
+		}
+
+		delete_transient( 'ai_search_quota_data' );
+
+		$qm   = new AI_Search_Quota_Manager();
+		$data = $qm->get_quota_data( true );
+
+		if ( null === $data ) {
+			return new WP_Error(
+				'quota_fetch_failed',
+				'Could not fetch fresh quota from the AI Search Service.',
+				[ 'status' => 502 ]
+			);
+		}
+
+		$plan_key   = isset( $data['plan']['key'] )   ? (string) $data['plan']['key']   : null;
+		$plan_label = isset( $data['plan']['label'] ) ? (string) $data['plan']['label'] : null;
+
+		return [
+			'success'    => true,
+			'plan_key'   => $plan_key,
+			'plan_label' => $plan_label,
+			'fast_search_available' => class_exists( 'AI_Search_Fast_Search' )
+				&& AI_Search_Fast_Search::is_available_for_plan(),
+			'fast_search_enabled'   => class_exists( 'AI_Search_Fast_Search' )
+				&& AI_Search_Fast_Search::is_enabled(),
+		];
 	}
 
 	/**
@@ -77,6 +139,22 @@ class AI_Search_REST_API {
 	 * @since 1.33.0
 	 */
 	const SUGGEST_RATE_LIMIT = 30;
+
+	/**
+	 * Hard daily cap on `mode=full` calls across the whole site.
+	 *
+	 * v1.44.1 security: the per-IP minute throttle only rate-limits one
+	 * attacker; a small botnet varying `q` on every call could drain the
+	 * site's monthly embedding quota in hours. This site-wide ceiling
+	 * demotes `mode=full` to `mode=keyword` for the rest of the UTC day
+	 * once reached, so the search dropdown keeps working (keyword hits)
+	 * but no further paid embeddings are spent on anonymous callers.
+	 * Filterable with `ai_search_suggest_full_daily_cap` for sites that
+	 * know their traffic and want to lift it.
+	 *
+	 * @since 1.44.1
+	 */
+	const SUGGEST_FULL_DAILY_CAP = 500;
 
 	/**
 	 * Build the transient key for a suggestion response.
@@ -147,6 +225,15 @@ class AI_Search_REST_API {
 				[ 'query' => $query, 'mode' => $mode, 'results' => [], 'throttled' => true ],
 				429
 			);
+		}
+
+		// v1.44.1 security: before touching the (expensive) embedding path,
+		// enforce the site-wide daily cap on `mode=full`. If exceeded, serve
+		// the request as `mode=keyword` instead — the dropdown still shows
+		// results, no paid embedding is spent, and the attacker gets the
+		// same cached shape regardless of how many unique queries they fire.
+		if ( 'full' === $mode && ! $this->full_mode_within_daily_cap() ) {
+			$mode = 'keyword';
 		}
 
 		$cache_key = self::suggest_cache_key( $query, $mode, $post_type, $limit );
@@ -296,49 +383,54 @@ class AI_Search_REST_API {
 	}
 
 	/**
-	 * Get all plugin settings.
+	 * Site-wide daily ceiling on `mode=full` suggest calls. Returns true if
+	 * the request is within the cap and bumps the counter; false if the
+	 * cap is exhausted (the caller then auto-demotes to `mode=keyword`).
+	 *
+	 * @since 1.44.1
+	 *
+	 * @return bool
+	 */
+	private function full_mode_within_daily_cap() {
+		$cap = (int) apply_filters( 'ai_search_suggest_full_daily_cap', self::SUGGEST_FULL_DAILY_CAP );
+		if ( $cap <= 0 ) {
+			return false;
+		}
+		$key  = 'ai_search_sug_full_' . gmdate( 'Ymd' );
+		$used = (int) get_transient( $key );
+		if ( $used >= $cap ) {
+			return false;
+		}
+		set_transient( $key, $used + 1, DAY_IN_SECONDS );
+		return true;
+	}
+
+	/**
+	 * Get plugin diagnostic settings (public endpoint).
+	 *
+	 * v1.44.1 security: the endpoint used to return WordPress + PHP version
+	 * strings (stack fingerprint for CVE scanners), the full list of custom
+	 * meta_keys indexed per post type (schema disclosure — a merchant that
+	 * indexed `_vendor_contact` or `_supplier_cost` would broadcast the
+	 * key name to the world), the WooCommerce field config, and a
+	 * `SELECT COUNT(*)` on wp_postmeta that was itself a cheap DoS
+	 * amplifier on large sites. The response now carries only boolean /
+	 * low-entropy flags that debuggers actually need, with no fingerprints
+	 * and no schema. The admin-only equivalent lives in the Insights tab.
 	 *
 	 * @return WP_REST_Response
 	 */
 	public function get_settings() {
-		global $wpdb;
-
-		$provider = get_option( 'ai_search_provider', 'ai_service' );
-
-		// Count posts with embeddings
-		$embedding_count = (int) $wpdb->get_var(
-			"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_ai_search_embedding'"
-		);
-
-		// Get public post types
-		$post_types = get_post_types( [ 'public' => true ], 'names' );
-		unset( $post_types['attachment'] );
-
-		// Get custom fields per post type
-		$custom_fields = [];
-		foreach ( $post_types as $post_type ) {
-			$fields = get_option( 'ai_search_custom_fields_' . $post_type, [] );
-			if ( ! empty( $fields ) ) {
-				$custom_fields[ $post_type ] = $fields;
-			}
-		}
-
 		$settings = [
 			'plugin_version'       => AI_SEARCH_VERSION,
-			'wordpress_version'    => get_bloginfo( 'version' ),
-			'php_version'          => phpversion(),
 			'woocommerce_active'   => class_exists( 'WooCommerce' ),
-			'provider'             => $provider,
+			'provider'             => get_option( 'ai_search_provider', 'ai_service' ),
 			'has_api_key'          => ! empty( get_option( 'ai_search_api_key', '' ) ),
 			'has_service_token'    => ! empty( get_option( 'ai_search_service_token', '' ) ),
 			'openai_model'         => get_option( 'ai_search_openai_model', 'text-embedding-3-small' ),
 			'similarity_threshold' => (float) get_option( 'ai_search_similarity_threshold', 0.30 ),
-			'badge_public'         => (bool) get_option( 'ai_search_badge_public', false ),
+			'badge_public'         => (bool) get_option( 'ai_search_badge_public', true ),
 			'setup_completed'      => (bool) get_option( 'ai_search_setup_completed', false ),
-			'woocommerce_fields'   => get_option( 'ai_search_woocommerce_fields', [] ),
-			'custom_fields'        => $custom_fields,
-			'total_embeddings'     => $embedding_count,
-			'post_types'           => array_values( $post_types ),
 		];
 
 		return rest_ensure_response( $settings );

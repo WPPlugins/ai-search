@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AI Search 1.43.1\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2026-10-04 20:00+0000\n"
+"Language: pl_PL\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);;\n"
+
+
+msgid "Available on %s — Upgrade"
+msgstr "Dostępne w planie %s — Ulepsz"
+
+msgid "Smart embeddings"
+msgstr "Smart embeddings"
+
+msgid "Smart embeddings setting saved."
+msgstr "Zapisano ustawienie Smart embeddings."
+
+msgid "Our LLM enriches each product with 3-5 alternative phrasings before the vector is generated — so queries like \"cheap sofa\" start matching products titled \"affordable couch\". The enrichment runs once per item at publish or sync time, then is cached forever. Zero latency added to your visitor's search."
+msgstr "Nasz LLM wzbogaca każdy produkt o 3-5 alternatywnych sformułowań przed wygenerowaniem wektora — więc zapytania typu \"tania sofa\" zaczynają pasować do produktów o tytule \"przystępna cenowo kanapa\". Wzbogacanie uruchamia się raz na element przy publikacji lub synchronizacji, a następnie jest cachowane na zawsze. Zero opóźnienia dodanego do wyszukiwania odwiedzającego."
+
+msgid "Enable Smart embeddings for new publishes and future syncs"
+msgstr "Włącz Smart embeddings dla nowych publikacji i przyszłych synchronizacji"
+
+msgid "When on, every item published or re-synced goes through LLM enrichment before being embedded. Items already synced stay as-is until you re-sync them below (tick \"Re-sync posts that are already synced\")."
+msgstr "Gdy włączone, każdy publikowany lub ponownie synchronizowany element przechodzi przez wzbogacanie LLM przed osadzeniem. Już zsynchronizowane elementy pozostają bez zmian, dopóki nie zsynchronizujesz ich ponownie poniżej (zaznacz \"Re-sync posts that are already synced\")."
+
+msgid "Save Smart embeddings setting"
+msgstr "Zapisz ustawienie Smart embeddings"
+
+msgid "Boost this sync with Smart embeddings"
+msgstr "Wzmocnij tę synchronizację za pomocą Smart embeddings"
+
+msgid "7-day free trial"
+msgstr "7-dniowy darmowy okres próbny"
+
+msgid "Our LLM enriches each item with 3-5 alternative phrasings before it is embedded — so \"cheap sofa\" starts matching \"affordable couch\", \"linen trousers\" matches \"beige pants\", and so on. One-time cost per item at sync, zero latency at search."
+msgstr "Nasz LLM wzbogaca każdy element o 3-5 alternatywnych sformułowań przed osadzeniem — więc \"tania sofa\" zaczyna pasować do \"przystępna cenowo kanapa\", \"lniane spodnie\" pasują do \"beżowe spodnie\" i tak dalej. Jednorazowy koszt na element przy synchronizacji, zero opóźnienia przy wyszukiwaniu."
+
+msgid "Smart embeddings on every item you sync"
+msgstr "Smart embeddings na każdym synchronizowanym elemencie"
+
+msgid "Standard embedding model (text-embedding-3-large)"
+msgstr "Standardowy model osadzania (text-embedding-3-large)"
+
+msgid "Higher monthly quota during and after the trial"
+msgstr "Wyższy miesięczny limit podczas i po okresie próbnym"
+
+msgid "Start 7-day free trial"
+msgstr "Rozpocznij 7-dniowy darmowy okres próbny"
+
+msgid "Not now"
+msgstr "Nie teraz"
+
+msgid "Card required. 7 days free, then €14.90/month. Cancel anytime from the plugin — no charge if you cancel before day 7."
+msgstr "Wymagana karta. 7 dni za darmo, potem 14,90 €/miesiąc. Anuluj w dowolnym momencie z poziomu wtyczki — brak opłat, jeśli anulujesz przed 7. dniem."
+
+msgid "Paid support"
+msgstr "Płatne wsparcie"
+
+msgid "Priority email support from the AI Search team, included in the Standard and Pro plans. We usually reply within one business day."
+msgstr "Priorytetowe wsparcie e-mailowe od zespołu AI Search, w ramach planów Standard i Pro. Zwykle odpowiadamy w ciągu jednego dnia roboczego."
+
+msgid "Request sent. Your ticket is %s - we emailed you a copy and will reply by email."
+msgstr "Zgłoszenie wysłane. Twój numer zgłoszenia to %s - wysłaliśmy kopię e-mailem i odpowiemy e-mailem."
+
+msgid "Available on Standard and Pro."
+msgstr "Dostępne w planach Standard i Pro."
+
+msgid "Upgrade to open priority tickets from here. Free sites can ask in the community forum."
+msgstr "Przejdź na wyższy plan, aby otwierać tutaj priorytetowe zgłoszenia. Witryny w planie Free mogą pytać na forum społeczności."
+
+msgid "Community forum"
+msgstr "Forum społeczności"
+
+msgid "This form is disabled on the Free plan."
+msgstr "Ten formularz jest wyłączony w planie Free."
+
+msgid "Reply to"
+msgstr "Odpowiedź na adres"
+
+msgid "Topic"
+msgstr "Temat"
+
+msgid "Subject"
+msgstr "Tytuł"
+
+msgid "What is happening?"
+msgstr "Co się dzieje?"
+
+msgid "What you expected, what happened instead, and a link to the page if you can."
+msgstr "Czego się spodziewałeś, co stało się zamiast tego i, jeśli możesz, link do strony."
+
+msgid "Diagnostics"
+msgstr "Diagnostyka"
+
+msgid "Include site details (plugin, WordPress, PHP and WooCommerce versions, theme, locale). No content or personal data."
+msgstr "Dołącz dane witryny (wersje wtyczki, WordPressa, PHP i WooCommerce, motyw, język). Bez treści i danych osobowych."
+
+msgid "Send request"
+msgstr "Wyślij zgłoszenie"
+
+msgid "Search results"
+msgstr "Wyniki wyszukiwania"
+
+msgid "Indexing / sync"
+msgstr "Indeksowanie / synchronizacja"
+
+msgid "Billing"
+msgstr "Rozliczenia"
+
+msgid "Something else"
+msgstr "Coś innego"
+
+msgid "Paid support is included in the Standard and Pro plans. Your site is on the Free plan."
+msgstr "Płatne wsparcie jest dostępne w planach Standard i Pro. Twoja witryna korzysta z planu Free."
+
+msgid "Please check the form: a valid email, a subject, and a message of at least 10 characters."
+msgstr "Sprawdź formularz: poprawny adres e-mail, tytuł i wiadomość zawierającą co najmniej 10 znaków."
+
+msgid "You have opened 3 tickets today. Reply to one of the ticket emails to add details."
+msgstr "Otworzyłeś dziś już 3 zgłoszenia. Odpowiedz na jeden z e-maili zgłoszenia, aby dodać szczegóły."
+
+msgid "This site is not connected to the AI Search Service. Open General Settings and run the connection check."
+msgstr "Ta witryna nie jest połączona z AI Search Service. Otwórz ustawienia ogólne i uruchom sprawdzenie połączenia."
+
+msgid "We could not send your request. Please try again in a few minutes."
+msgstr "Nie udało się wysłać zgłoszenia. Spróbuj ponownie za kilka minut."
+
+msgid "This site is not connected to the AI Search Service."
+msgstr "Ta witryna nie jest połączona z AI Search Service."
+
+msgid "The AI Search Service response did not contain embeddings."
+msgstr "Odpowiedź AI Search Service nie zawierała embeddingów."

@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AI Search 1.43.1\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2026-10-04 20:00+0000\n"
+"Language: sv_SE\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);;\n"
+
+
+msgid "Available on %s — Upgrade"
+msgstr "Tillgängligt på %s — Uppgradera"
+
+msgid "Smart embeddings"
+msgstr "Smart embeddings"
+
+msgid "Smart embeddings setting saved."
+msgstr "Smart embeddings-inställningen sparad."
+
+msgid "Our LLM enriches each product with 3-5 alternative phrasings before the vector is generated — so queries like \"cheap sofa\" start matching products titled \"affordable couch\". The enrichment runs once per item at publish or sync time, then is cached forever. Zero latency added to your visitor's search."
+msgstr "Vår LLM berikar varje produkt med 3-5 alternativa formuleringar innan vektorn skapas — så att sökningar som \"billig soffa\" börjar matcha produkter som heter \"prisvärd soffa\". Berikningen körs en gång per objekt vid publicering eller synkronisering och cachas sedan för alltid. Noll fördröjning tillagd för besökarens sökning."
+
+msgid "Enable Smart embeddings for new publishes and future syncs"
+msgstr "Aktivera Smart embeddings för nya publiceringar och framtida synkroniseringar"
+
+msgid "When on, every item published or re-synced goes through LLM enrichment before being embedded. Items already synced stay as-is until you re-sync them below (tick \"Re-sync posts that are already synced\")."
+msgstr "När påslagen går varje objekt som publiceras eller synkroniseras om genom LLM-berikning innan det bäddas in. Redan synkroniserade objekt lämnas som de är tills du synkroniserar om dem nedan (kryssa i \"Re-sync posts that are already synced\")."
+
+msgid "Save Smart embeddings setting"
+msgstr "Spara Smart embeddings-inställning"
+
+msgid "Boost this sync with Smart embeddings"
+msgstr "Förstärk denna synkronisering med Smart embeddings"
+
+msgid "7-day free trial"
+msgstr "7 dagars gratis provperiod"
+
+msgid "Our LLM enriches each item with 3-5 alternative phrasings before it is embedded — so \"cheap sofa\" starts matching \"affordable couch\", \"linen trousers\" matches \"beige pants\", and so on. One-time cost per item at sync, zero latency at search."
+msgstr "Vår LLM berikar varje objekt med 3-5 alternativa formuleringar innan det bäddas in — så \"billig soffa\" börjar matcha \"prisvärd soffa\", \"linnebyxor\" matchar \"beiga byxor\", och så vidare. Engångskostnad per objekt vid synkronisering, noll fördröjning vid sökning."
+
+msgid "Smart embeddings on every item you sync"
+msgstr "Smart embeddings på varje objekt du synkroniserar"
+
+msgid "Standard embedding model (text-embedding-3-large)"
+msgstr "Standard-inbäddningsmodell (text-embedding-3-large)"
+
+msgid "Higher monthly quota during and after the trial"
+msgstr "Högre månatlig kvot under och efter provperioden"
+
+msgid "Start 7-day free trial"
+msgstr "Starta 7 dagars gratis provperiod"
+
+msgid "Not now"
+msgstr "Inte nu"
+
+msgid "Card required. 7 days free, then €14.90/month. Cancel anytime from the plugin — no charge if you cancel before day 7."
+msgstr "Kort krävs. 7 dagar gratis, sedan 14,90 €/månad. Avbryt när som helst från plugin — ingen debitering om du avbryter före dag 7."
+
+msgid "Paid support"
+msgstr "Betald support"
+
+msgid "Priority email support from the AI Search team, included in the Standard and Pro plans. We usually reply within one business day."
+msgstr "Prioriterad e-postsupport från AI Search-teamet, ingår i planerna Standard och Pro. Vi svarar vanligtvis inom en arbetsdag."
+
+msgid "Request sent. Your ticket is %s - we emailed you a copy and will reply by email."
+msgstr "Förfrågan skickad. Ditt ärende är %s - vi har mejlat en kopia och svarar via e-post."
+
+msgid "Available on Standard and Pro."
+msgstr "Tillgängligt i Standard och Pro."
+
+msgid "Upgrade to open priority tickets from here. Free sites can ask in the community forum."
+msgstr "Uppgradera för att öppna prioriterade ärenden härifrån. Webbplatser med Free-planen kan fråga i communityforumet."
+
+msgid "Community forum"
+msgstr "Communityforum"
+
+msgid "This form is disabled on the Free plan."
+msgstr "Det här formuläret är inaktiverat i Free-planen."
+
+msgid "Reply to"
+msgstr "Svara till"
+
+msgid "Topic"
+msgstr "Ämne"
+
+msgid "Subject"
+msgstr "Rubrik"
+
+msgid "What is happening?"
+msgstr "Vad händer?"
+
+msgid "What you expected, what happened instead, and a link to the page if you can."
+msgstr "Vad du förväntade dig, vad som hände i stället och, om möjligt, en länk till sidan."
+
+msgid "Diagnostics"
+msgstr "Diagnostik"
+
+msgid "Include site details (plugin, WordPress, PHP and WooCommerce versions, theme, locale). No content or personal data."
+msgstr "Inkludera webbplatsinformation (versioner av tillägg, WordPress, PHP och WooCommerce, tema, språk). Inget innehåll eller personuppgifter."
+
+msgid "Send request"
+msgstr "Skicka förfrågan"
+
+msgid "Search results"
+msgstr "Sökresultat"
+
+msgid "Indexing / sync"
+msgstr "Indexering / synkronisering"
+
+msgid "Billing"
+msgstr "Fakturering"
+
+msgid "Something else"
+msgstr "Något annat"
+
+msgid "Paid support is included in the Standard and Pro plans. Your site is on the Free plan."
+msgstr "Betald support ingår i planerna Standard och Pro. Din webbplats har Free-planen."
+
+msgid "Please check the form: a valid email, a subject, and a message of at least 10 characters."
+msgstr "Kontrollera formuläret: en giltig e-postadress, en rubrik och ett meddelande på minst 10 tecken."
+
+msgid "You have opened 3 tickets today. Reply to one of the ticket emails to add details."
+msgstr "Du har öppnat 3 ärenden i dag. Svara på ett av ärendemejlen för att lägga till information."
+
+msgid "This site is not connected to the AI Search Service. Open General Settings and run the connection check."
+msgstr "Den här webbplatsen är inte ansluten till AI Search Service. Öppna de allmänna inställningarna och kör anslutningskontrollen."
+
+msgid "We could not send your request. Please try again in a few minutes."
+msgstr "Vi kunde inte skicka din förfrågan. Försök igen om några minuter."
+
+msgid "This site is not connected to the AI Search Service."
+msgstr "Den här webbplatsen är inte ansluten till AI Search Service."
+
+msgid "The AI Search Service response did not contain embeddings."
+msgstr "Svaret från AI Search Service innehöll inga embeddings."

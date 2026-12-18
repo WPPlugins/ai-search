@@ -47,6 +47,8 @@ $ai_search_options = [
     'ai_search_quota_banner_dismissed_forever',
     'ai_search_pro_banner_dismissed_forever',
     'ai_search_badge_public',
+    'ai_search_tooltip_bg',
+    'ai_search_tooltip_color',
     'ai_search_registered_origin',
     'ai_search_woo_welcome_dismissed',
     'ai_search_blocks_notice_dismissed',

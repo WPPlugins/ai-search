@@ -138,7 +138,7 @@ $wc_sku_enabled   = in_array( 'product_sku', (array) $woocommerce_fields, true )
 
     <?php if ( $wc_total > 0 && 0 === $wc_indexed ) : ?>
         <div class="ai-search-note ai-search-note--warning">
-            <p><?php esc_html_e( 'None of your products are indexed yet, so AI results will be empty. Generate embeddings from the Indexing tab to switch semantic search on for this store.', 'ai-search' ); ?></p>
+            <p><?php esc_html_e( 'None of your products are synced with AI yet, so AI results will be empty. Run "Sync content with AI" from the Sync with AI tab to switch semantic search on for this store.', 'ai-search' ); ?></p>
         </div>
     <?php endif; ?>
 </div>
@@ -148,7 +148,7 @@ $wc_sku_enabled   = in_array( 'product_sku', (array) $woocommerce_fields, true )
 
     <?php if ( isset( $_GET['woocommerce_fields_saved'] ) && $_GET['woocommerce_fields_saved'] === 'true' ) : ?>
         <div class="notice notice-success is-dismissible">
-            <p><?php esc_html_e( 'WooCommerce field settings saved successfully! Remember to regenerate embeddings for products to include the new fields.', 'ai-search' ); ?></p>
+            <p><?php esc_html_e( 'WooCommerce field settings saved! Remember to re-sync your products to include the new fields.', 'ai-search' ); ?></p>
         </div>
     <?php endif; ?>
 
@@ -242,7 +242,7 @@ $wc_sku_enabled   = in_array( 'product_sku', (array) $woocommerce_fields, true )
             <li><strong><?php esc_html_e( 'SKU:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Helps customers find products by their SKU codes.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Categories & Tags:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Improves search relevance by understanding product classification.', 'ai-search' ); ?></li>
             <li><strong><?php esc_html_e( 'Attributes:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Color, size, material, etc. make searches more specific and accurate.', 'ai-search' ); ?></li>
-            <li><strong><?php esc_html_e( 'After Saving:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Go to the "Generate Embeddings" tab and regenerate embeddings for the "product" post type.', 'ai-search' ); ?></li>
+            <li><strong><?php esc_html_e( 'After Saving:', 'ai-search' ); ?></strong> <?php esc_html_e( 'Open the Sync with AI tab and run it for the "product" post type.', 'ai-search' ); ?></li>
         </ul>
     </div>
 

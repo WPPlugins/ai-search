@@ -129,10 +129,10 @@ if ( $error_message ) {
             </form>
         </div>
 
-        <!-- Total Embeddings Quota -->
+        <!-- Monthly Embeddings Quota (resets automatically each month) -->
         <div class="quota-item <?php echo esc_attr( $total_status_class ); ?>">
             <div class="quota-label">
-                <span><?php esc_html_e( 'Total Embeddings', 'ai-search' ); ?></span>
+                <span><?php esc_html_e( 'This month', 'ai-search' ); ?></span>
                 <span class="quota-status">
                     <?php
                     echo $quota_data['total_quota_exceeded']
@@ -204,7 +204,7 @@ if ( $error_message ) {
             <!-- Info Message -->
             <div class="ai-search-note">
                 <p><strong><?php esc_html_e( 'About Your Quota', 'ai-search' ); ?></strong></p>
-                <p><?php esc_html_e( 'The AI Search Service provides free embeddings with daily and total limits. Daily quota resets every 24 hours.', 'ai-search' ); ?></p>
+                <p><?php esc_html_e( 'The AI Search Service provides a monthly quota of embeddings. Usage resets automatically every month.', 'ai-search' ); ?></p>
                 <p><?php esc_html_e( 'If you need more embeddings, please get in touch with us.', 'ai-search' ); ?></p>
             </div>
         <?php endif; ?>

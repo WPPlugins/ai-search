@@ -2,14 +2,13 @@
 /**
  * Setup Wizard - Completion Page
  *
- * Shown once, right after the last wizard step. Keep it terse: the user
- * has just clicked through five screens, they don't need a second grid
- * of "next steps". One congratulation, one honest note that indexing
- * may still be in progress on larger sites, one CTA into the tab that
- * lets them do more.
+ * Shown once, right after the sync loop finishes. Confirms indexing is
+ * live and points at the Test Search tab so the user can immediately
+ * try a query and feel the plugin doing its job.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
+$test_url     = admin_url( 'admin.php?page=ai-search&tab=test' );
 $indexing_url = admin_url( 'admin.php?page=ai-search&tab=indexing' );
 ?>
 
@@ -21,16 +20,19 @@ $indexing_url = admin_url( 'admin.php?page=ai-search&tab=indexing' );
 
     <div class="notice notice-success" style="padding: 14px 18px;">
         <p style="margin: 0 0 8px 0; font-size: 14px;">
-            <strong><?php esc_html_e( 'Setup complete — semantic search is live on your site.', 'ai-search' ); ?></strong>
+            <strong><?php esc_html_e( 'Done — semantic search is live on your site.', 'ai-search' ); ?></strong>
         </p>
         <p style="margin: 0;">
-            <?php esc_html_e( 'On larger sites not everything is indexed yet. Check the Indexing tab to see how many posts still need embeddings — you can generate the rest in batches from there.', 'ai-search' ); ?>
+            <?php esc_html_e( 'New and updated content will sync automatically from here. If anything is still pending (very large catalogues), the Sync with AI tab picks up where the sync left off.', 'ai-search' ); ?>
         </p>
     </div>
 
     <p style="margin-top: 24px;">
-        <a href="<?php echo esc_url( $indexing_url ); ?>" class="button button-primary button-hero">
-            <?php esc_html_e( 'Open the Indexing tab', 'ai-search' ); ?>
+        <a href="<?php echo esc_url( $test_url ); ?>" class="button button-primary button-hero">
+            <?php esc_html_e( 'Test your search now', 'ai-search' ); ?>
+        </a>
+        <a href="<?php echo esc_url( $indexing_url ); ?>" style="margin-left: 12px; font-size: 13px; color: #555;">
+            <?php esc_html_e( 'See what\'s still pending →', 'ai-search' ); ?>
         </a>
     </p>
 

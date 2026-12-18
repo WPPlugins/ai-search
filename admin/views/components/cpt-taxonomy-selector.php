@@ -77,13 +77,12 @@ if ( ! isset( $default_cpt ) || $default_cpt === '' ) {
         </th>
         <td>
             <select name="limit" id="<?php echo esc_attr( $form_id ); ?>-limit">
-                <?php foreach ( [50, 100, 200, 400, 600, 1000] as $count ) : ?>
-                    <option value="<?php echo $count; ?>"><?php echo $count; ?></option>
+                <?php foreach ( [50, 100, 200, 500, 1000, 2000, 3000, 5000] as $count ) : ?>
+                    <option value="<?php echo $count; ?>"<?php selected( 1000, $count ); ?>><?php echo $count; ?></option>
                 <?php endforeach; ?>
             </select>
             <p class="description">
-                <strong><?php esc_html_e( 'Note:', 'ai-search' ); ?></strong>
-                <?php esc_html_e( 'Selecting higher values (e.g., 400 or more) may cause timeouts or crash the server depending on your hosting limits. Use with caution.', 'ai-search' ); ?>
+                <?php esc_html_e( 'Sync runs in 20-post batches through your browser; the whole run resumes automatically if you refresh the page. Higher values just let one Sync click cover more of the catalogue.', 'ai-search' ); ?>
             </p>
         </td>
     </tr>

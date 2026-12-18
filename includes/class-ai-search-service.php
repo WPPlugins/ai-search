@@ -16,20 +16,62 @@ class AI_Search_Service {
      */
     private $last_error = null;
 
+    /**
+     * Toggle smart-embed path on this client instance. When true,
+     * `get_embedding` and `get_embeddings_batch` POST to /smart-embed
+     * instead of /embeddings. Flipped per-call by the AI_Search caller
+     * so the search path (query embedding) stays on the fast /embeddings
+     * route even when Smart embeddings are enabled site-wide.
+     *
+     * @since 1.43.0
+     * @var bool
+     */
+    private $smart_mode = false;
+
     public function __construct() {
-        $this->service_url = 'https://service.wp-search.ai/';
+        // Routed through our global CDN. Overridable via the
+        // AI_SEARCH_SERVICE_URL constant for self-hosted / on-prem.
+        $this->service_url = defined( 'AI_SEARCH_SERVICE_URL' )
+            ? trailingslashit( AI_SEARCH_SERVICE_URL )
+            : 'https://ai-search-proxy.ancient-shadow-2a64.workers.dev/';
+    }
+
+    /**
+     * Flip the next embedding call(s) to use /smart-embed. Idempotent —
+     * callers that need the regular path simply pass false (or omit it).
+     *
+     * @since 1.43.0
+     * @param bool $on
+     * @return self
+     */
+    public function set_smart_mode( $on ) {
+        $this->smart_mode = (bool) $on;
+        return $this;
     }
 
     /**
      * Register the current site origin and store token.
      */
     public function register_origin() {
-        
+        // v1.44.1 security: the registration call previously carried a
+        // hardcoded placeholder `Authorization: Bearer your-secret-token`
+        // header — a dev-time string that shipped to production. The
+        // service identifies registering clients by the `Origin` header,
+        // so the placeholder was both pointless and a bad-hygiene signal
+        // visible to anyone decompiling the plugin.
+        // v1.49.0: send the admin_email on register so the service can
+        // prefill Stripe Checkout + target the merchant for branded emails
+        // (abandoned cart, weekly digest fallback) without the plugin's
+        // outbound mail being involved.
         $response = wp_remote_post( $this->service_url . 'clients/register-origin', [
             'headers' => [
-                'Origin' => get_site_url(),
-                'Authorization' => 'Bearer ' . 'your-secret-token',
+                'Content-Type' => 'application/json',
+                'Origin'       => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
             ],
+            'body'    => wp_json_encode( [
+                'admin_email' => sanitize_email( get_option( 'admin_email' ) ),
+            ] ),
             'timeout' => 20,
         ]);
 
@@ -105,6 +147,7 @@ class AI_Search_Service {
         $response = wp_remote_post( $this->service_url . 'clients/recover-token', [
             'headers' => [
                 'Origin' => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
             ],
             'timeout' => 20,
         ]);
@@ -140,9 +183,13 @@ class AI_Search_Service {
      * Get embedding from AI Search Service with local transient cache.
      *
      * @param string $content
+     * @param int    $timeout Seconds the HTTP call may take before we give up.
+     *                        Default 20 (publish / bulk path). Search path
+     *                        passes 3 so a slow service never blocks a
+     *                        shopper's search (v1.43.3).
      * @return array|false { embedding => [...], id => ... } or false
      */
-    public function get_embedding( $content ) {
+    public function get_embedding( $content, $timeout = 20 ) {
         $this->last_error = null;
 
         $cache_key = 'ai_service_embedding_' . md5( $content );
@@ -157,13 +204,22 @@ class AI_Search_Service {
             return false;
         }
 
-        $response = wp_remote_post( $this->service_url . 'embeddings', [
+        // v1.43.0: Smart embeddings opt-in — same payload shape, different
+        // endpoint. Service's /smart-embed enriches via LLM before embedding
+        // (Standard tier). Fall back to /embeddings path is handled by the
+        // caller when $use_smart is already resolved to false.
+        $use_smart = ! empty( $this->smart_mode );
+        $endpoint  = $use_smart ? 'smart-embed' : 'embeddings';
+
+        $response = wp_remote_post( $this->service_url . $endpoint, [
             'headers' => [
                 'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
                 'Content-Type'  => 'application/json',
             ],
             'body'    => wp_json_encode([ 'texts' => [ $content ] ]),
-            'timeout' => 20,
+            'timeout' => (int) $timeout,
         ]);
 
         if ( is_wp_error( $response ) ) {
@@ -214,6 +270,156 @@ class AI_Search_Service {
 
         $this->set_error( 'invalid_response', __( 'The AI Search Service response did not contain an embedding.', 'ai-search' ), $status_code );
         return false;
+    }
+
+    /**
+     * Batch version of get_embedding().
+     *
+     * Sends every un-cached text in a single POST /embeddings request
+     * rather than one HTTP round-trip per text — huge win when the
+     * Indexing tab is syncing a catalogue of hundreds of posts, where the
+     * network cost used to dominate wall-clock time.
+     *
+     * Per-text transient cache is checked first (same key as the singular
+     * path — `ai_service_embedding_<md5>`), so overlapping content between
+     * batches doesn't pay the OpenAI cost twice.
+     *
+     * @since 1.42.0
+     *
+     * @param string[] $texts Texts to embed, indexed by numeric position.
+     * @return array<int,array>|false Map input_index => embedding vector,
+     *                                 or false on any failure. On failure
+     *                                 last_error is set. Successful cache
+     *                                 hits are always included; if the
+     *                                 network call for the misses fails,
+     *                                 the whole call returns false so the
+     *                                 caller can uniformly report an error
+     *                                 for every post in its batch (a
+     *                                 partial map would be misleading).
+     */
+    public function get_embeddings_batch( array $texts ) {
+        $this->last_error = null;
+
+        if ( empty( $texts ) ) {
+            return [];
+        }
+
+        // Phase 1: pull whatever is already in the transient cache. Same
+        // key scheme as get_embedding() so the singular path benefits from
+        // the same cache and vice versa.
+        $out      = [];
+        $to_fetch = [];
+        foreach ( $texts as $i => $t ) {
+            $t = (string) $t;
+            if ( $t === '' ) {
+                continue;
+            }
+            $cache_key = 'ai_service_embedding_' . md5( $t );
+            $cached    = get_transient( $cache_key );
+            if ( is_array( $cached ) && ! empty( $cached['embedding'] ) && is_array( $cached['embedding'] ) ) {
+                $out[ $i ] = $cached['embedding'];
+                continue;
+            }
+            $to_fetch[ $i ] = $t;
+        }
+
+        if ( empty( $to_fetch ) ) {
+            return $out;
+        }
+
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            $this->set_error( 'no_token', __( 'The site is not connected to the AI Search Service (no token). Open the General tab and run the connection check.', 'ai-search' ) );
+            return false;
+        }
+
+        // 120s flat. Since v1.46.1 the service's /embeddings route batches
+        // all misses into a single OpenAI call (was ~1-2s for 20 texts), so
+        // the old per-text scaling formula is no longer needed. Keeping a
+        // generous ceiling covers Smart Matching enrichment (LLM per text)
+        // and any OpenAI slow-day burst; still bounded so a hung connection
+        // can't hold a PHP-FPM worker forever. Filterable for operators
+        // whose host sets a lower max_execution_time.
+        $timeout = (int) apply_filters( 'ai_search_embeddings_batch_timeout', 120, count( $to_fetch ) );
+
+        // v1.43.0: Smart embeddings opt-in — swap endpoint when the caller
+        // set smart_mode. Payload and response shapes are identical, so
+        // nothing else in this method changes.
+        $endpoint = $this->smart_mode ? 'smart-embed' : 'embeddings';
+
+        $response = wp_remote_post( $this->service_url . $endpoint, [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => wp_json_encode( [ 'texts' => array_values( $to_fetch ) ] ),
+            'timeout' => $timeout,
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            $this->set_error(
+                'http_error',
+                sprintf(
+                    /* translators: %s: transport error message (e.g. cURL error 28) */
+                    __( 'Could not reach the AI Search Service: %s', 'ai-search' ),
+                    $response->get_error_message()
+                )
+            );
+            return false;
+        }
+
+        $status_code   = (int) wp_remote_retrieve_response_code( $response );
+        $response_body = wp_remote_retrieve_body( $response );
+        $body          = json_decode( $response_body, true );
+
+        if ( $status_code !== 200 ) {
+            $this->set_error(
+                self::error_code_for_status( $status_code ),
+                self::extract_error_message( $body, $status_code ),
+                $status_code
+            );
+            return false;
+        }
+
+        if ( ! is_array( $body ) || ! isset( $body['embeddings'] ) || ! is_array( $body['embeddings'] ) ) {
+            $this->set_error( 'invalid_response', __( 'The AI Search Service response did not contain embeddings.', 'ai-search' ), $status_code );
+            return false;
+        }
+
+        // Phase 2: map every response back to the caller's original index.
+        // The service echoes `index` as the position inside the array WE
+        // sent it (0..N-1 across array_values($to_fetch)), so we translate
+        // that back to the original numeric key with array_keys().
+        $original_keys = array_keys( $to_fetch );
+
+        foreach ( $body['embeddings'] as $item ) {
+            if ( ! is_array( $item ) || ! isset( $item['index'] ) || ! isset( $item['embedding'] ) ) {
+                continue;
+            }
+            $pos = (int) $item['index'];
+            if ( ! isset( $original_keys[ $pos ] ) ) {
+                continue;
+            }
+            $vec = $item['embedding'];
+            if ( is_string( $vec ) ) {
+                $vec = json_decode( $vec, true );
+            }
+            if ( ! is_array( $vec ) || empty( $vec ) ) {
+                continue;
+            }
+
+            $original_key         = $original_keys[ $pos ];
+            $out[ $original_key ] = $vec;
+
+            // Populate the singular-path cache so a later get_embedding()
+            // for the same text is served without a round-trip.
+            $cache_key = 'ai_service_embedding_' . md5( $to_fetch[ $original_key ] );
+            set_transient( $cache_key, [ 'embedding' => $vec ], MONTH_IN_SECONDS );
+        }
+
+        return $out;
     }
 
     /**
@@ -297,7 +503,7 @@ class AI_Search_Service {
                 $base = __( 'The AI Search Service rejected this site\'s token. Use "Reconnect with new token" on the General tab.', 'ai-search' );
                 break;
             case 'quota_exceeded':
-                $base = __( 'Embedding quota exceeded (daily or total). Check the Quota tab; generation resumes when the quota resets.', 'ai-search' );
+                $base = __( 'Embedding quota exceeded (daily or total). Check your usage on the General tab; syncing resumes when the quota resets.', 'ai-search' );
                 break;
             case 'service_unavailable':
                 $base = __( 'The AI Search Service is temporarily unavailable. Try again in a few minutes.', 'ai-search' );
@@ -326,6 +532,7 @@ class AI_Search_Service {
         $response = wp_remote_post( $this->service_url . 'clients/validate', [
             'headers' => [
                 'Origin' => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
                 'Content-Type'  => 'application/json',
             ],
             'body'    => wp_json_encode([
@@ -336,8 +543,15 @@ class AI_Search_Service {
         ]);
 
         if ( is_wp_error( $response ) ) {
+            // Capture the actual transport error so the UI can show WHY it
+            // failed (cURL 28 timeout, 60 SSL, 6 DNS …). Without this,
+            // operators see a generic "Unable to reach" with nothing
+            // actionable. Cleared on the next successful validate.
+            set_transient( 'ai_search_validation_transport_error', $response->get_error_message(), 300 );
             return false;
         }
+
+        delete_transient( 'ai_search_validation_transport_error' );
 
         $status_code = wp_remote_retrieve_response_code( $response );
         $body = json_decode( wp_remote_retrieve_body( $response ), true );
@@ -363,6 +577,7 @@ class AI_Search_Service {
             'headers' => [
                 'Authorization' => 'Bearer ' . $service_token,
                 'Origin'        => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
             ],
             'timeout' => 20,
         ]);
@@ -477,6 +692,7 @@ class AI_Search_Service {
             'headers' => [
                 'Authorization' => 'Bearer ' . $service_token,
                 'Origin'        => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
                 'Content-Type'  => 'application/json',
             ],
             'body'    => wp_json_encode( [ 'claim_key' => $claim_key ] ),
@@ -537,6 +753,7 @@ class AI_Search_Service {
             'headers' => [
                 'Authorization' => 'Bearer ' . $service_token,
                 'Origin'        => get_site_url(),
+                'X-Site-UUID'  => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
                 'Content-Type'  => 'application/json',
             ],
             'timeout' => 20,
@@ -556,5 +773,42 @@ class AI_Search_Service {
             return new WP_Error( 'not_attached', __( 'This site was not attached to any subscription.', 'ai-search' ) );
         }
         return new WP_Error( 'service_error', is_array( $body ) && isset( $body['error'] ) ? $body['error'] : __( 'Could not release the site.', 'ai-search' ) );
+    }
+
+    /**
+     * Open a paid support ticket (POST /support/tickets).
+     *
+     * The service checks the plan itself (402 on Free), emails the ticket to
+     * the support inbox with Reply-To = contact_email, and returns the ticket id.
+     *
+     * @since 1.50.0
+     * @param array $payload { contact_email, category, subject, message, diagnostics? }
+     * @return array|WP_Error { ticket_id } on success.
+     */
+    public function create_support_ticket( array $payload ) {
+        $service_token = get_option( 'ai_search_service_token' );
+        if ( empty( $service_token ) ) {
+            return new WP_Error( 'no_token', __( 'This site is not connected to the AI Search Service.', 'ai-search' ) );
+        }
+        $response = wp_remote_post( $this->service_url . 'support/tickets', [
+            'headers' => [
+                'Authorization' => 'Bearer ' . $service_token,
+                'Origin'        => get_site_url(),
+                'X-Site-UUID'   => class_exists( 'AI_Search' ) ? AI_Search::get_site_uuid() : '',
+                'Content-Type'  => 'application/json',
+            ],
+            'body'    => wp_json_encode( $payload ),
+            'timeout' => 20,
+        ] );
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error( 'http_error', $response->get_error_message() );
+        }
+        $code = (int) wp_remote_retrieve_response_code( $response );
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( 201 === $code && is_array( $body ) && ! empty( $body['ticket_id'] ) ) {
+            return $body;
+        }
+        $map = [ 402 => 'not_paid', 400 => 'invalid', 429 => 'rate_limited' ];
+        return new WP_Error( isset( $map[ $code ] ) ? $map[ $code ] : 'failed', is_array( $body ) && isset( $body['error'] ) ? (string) $body['error'] : '' );
     }
 }

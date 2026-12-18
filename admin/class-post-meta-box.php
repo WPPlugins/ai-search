@@ -57,7 +57,7 @@ class AI_Search_Post_Meta_Box {
                         <strong><?php esc_html_e( 'Not Ready', 'ai-search' ); ?></strong>
                     </p>
                     <p style="margin: 5px 0 0 0; font-size: 12px;">
-                        <?php esc_html_e( 'Embeddings are only generated for published posts. Publish this post to enable AI Search.', 'ai-search' ); ?>
+                        <?php esc_html_e( 'Only published posts are synced with AI. Publish this post to enable AI Search.', 'ai-search' ); ?>
                     </p>
                 </div>
             <?php elseif ( $has_embedding ) : ?>
@@ -89,7 +89,7 @@ class AI_Search_Post_Meta_Box {
                                 . ' <code style="font-size:11px;background:transparent;padding:0;">'
                                 . esc_html( $stored_model ) . '</code>';
                         } else {
-                            esc_html_e( 'Model: unknown (regenerate to record)', 'ai-search' );
+                            esc_html_e( 'Model: unknown (re-sync to record)', 'ai-search' );
                         }
                         if ( $generated_at ) {
                             echo ' &middot; ' . esc_html( sprintf(
@@ -104,10 +104,10 @@ class AI_Search_Post_Meta_Box {
             <?php else : ?>
                 <div class="ai-search-status-notice" style="background: #f8d7da; border-left: 3px solid #dc3545; padding: 10px; margin-bottom: 15px;">
                     <p style="margin: 0;">
-                        <strong><?php esc_html_e( 'No Embedding', 'ai-search' ); ?></strong>
+                        <strong><?php esc_html_e( 'Not synced with AI', 'ai-search' ); ?></strong>
                     </p>
                     <p style="margin: 5px 0 0 0; font-size: 12px;">
-                        <?php esc_html_e( 'This post does not have an embedding. Click "Generate Embedding" below.', 'ai-search' ); ?>
+                        <?php esc_html_e( 'This post is not synced with AI yet. Click "Sync with AI" below.', 'ai-search' ); ?>
                     </p>
                 </div>
             <?php endif; ?>
@@ -139,36 +139,36 @@ class AI_Search_Post_Meta_Box {
                     </div>
                 </div>
 
-                <!-- Preview of content used for embedding -->
+                <!-- Preview of content that gets sent for syncing -->
                 <details style="margin-bottom: 15px;">
                     <summary style="cursor: pointer; font-weight: 600; margin-bottom: 10px;">
-                        <?php esc_html_e( 'View Embedding Content', 'ai-search' ); ?>
+                        <?php esc_html_e( 'View synced content', 'ai-search' ); ?>
                     </summary>
                     <div style="background: #f8f9fa; padding: 10px; border-radius: 4px; font-size: 12px; max-height: 200px; overflow-y: auto;">
                         <?php
                         if ( ! empty( $preview_content ) ) {
                             echo '<p style="margin: 0; white-space: pre-wrap; word-break: break-word;">' . esc_html( $preview_content ) . '</p>';
                         } else {
-                            echo '<p style="margin: 0; color: #6c757d;">' . esc_html__( 'No content available for embedding.', 'ai-search' ) . '</p>';
+                            echo '<p style="margin: 0; color: #6c757d;">' . esc_html__( 'No content available to sync.', 'ai-search' ) . '</p>';
                         }
                         ?>
                     </div>
                     <p style="margin: 10px 0 0 0; font-size: 11px; color: #6c757d;">
-                        <?php esc_html_e( 'This is the text that will be converted into an AI embedding. It includes the title, content, and any configured custom fields (HTML and shortcodes removed).', 'ai-search' ); ?>
+                        <?php esc_html_e( 'This is the text sent to the AI to build a semantic representation of the post. It includes the title, content, and any configured custom fields (HTML and shortcodes removed).', 'ai-search' ); ?>
                     </p>
                 </details>
 
-                <!-- Regenerate button -->
+                <!-- Re-sync button -->
                 <div style="margin-top: 15px;">
                     <button type="button" id="ai-search-regenerate-btn" class="button button-primary button-large" style="width: 100%;" data-post-id="<?php echo esc_attr( $post->ID ); ?>" data-nonce="<?php echo wp_create_nonce( 'ai_search_regenerate_' . $post->ID ); ?>">
                         <span class="dashicons dashicons-update" style="vertical-align: middle;"></span>
-                        <?php esc_html_e( 'Regenerate Embedding', 'ai-search' ); ?>
+                        <?php esc_html_e( 'Re-sync with AI', 'ai-search' ); ?>
                     </button>
 
                     <div id="ai-search-regenerate-message" style="margin-top: 10px; padding: 8px; border-radius: 4px; display: none;"></div>
 
                     <p style="margin: 10px 0 0 0; font-size: 11px; color: #6c757d;">
-                        <?php esc_html_e( 'Click this to regenerate the AI embedding for this post. Use this after changing content or custom fields.', 'ai-search' ); ?>
+                        <?php esc_html_e( 'Click this to re-sync this post with AI. Use it after changing content or custom fields.', 'ai-search' ); ?>
                     </p>
                 </div>
             <?php endif; ?>
@@ -336,7 +336,7 @@ class AI_Search_Post_Meta_Box {
 
         if ( ! is_wp_error( $result ) && ! empty( get_post_meta( $post_id, '_ai_search_embedding', true ) ) ) {
             wp_send_json_success( [
-                'message' => __( 'Embedding regenerated successfully!', 'ai-search' )
+                'message' => __( 'Post synced with AI successfully!', 'ai-search' )
             ] );
         }
 
@@ -347,7 +347,7 @@ class AI_Search_Post_Meta_Box {
         wp_send_json_error( [
             'code'    => is_wp_error( $result ) ? $result->get_error_code() : 'provider_error',
             /* translators: %s: reason the embedding could not be generated */
-            'message' => sprintf( __( 'Failed to regenerate embedding: %s', 'ai-search' ), $reason ),
+            'message' => sprintf( __( 'Failed to sync with AI: %s', 'ai-search' ), $reason ),
         ] );
     }
 

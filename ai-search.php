@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: AI Search - Intelligent Search for WooCommerce and WordPress
- * Description: Replaces the default search with an intelligent search system.
- * Version: 1.35.0
+ * Plugin Name: AI Search - Semantic Search & Live Dropdown for WordPress and Woo
+ * Description: Semantic search that understands meaning, plus a live search dropdown. Works on any WordPress site, tuned for WooCommerce stores.
+ * Version: 1.51.0
  * Author: Samuel Silva
  * Author URI: https://samuelsilva.pt
  * Plugin URI: https://wp-search.ai
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants
-define( 'AI_SEARCH_VERSION', '1.35.0' );
+define( 'AI_SEARCH_VERSION', '1.51.0' );
 define( 'AI_SEARCH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AI_SEARCH_URL', plugin_dir_url( __FILE__ ) );
 define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
@@ -24,8 +24,18 @@ define( 'AI_SEARCH_TEXT_DOMAIN', 'ai-search' );
 // Load dependencies
 require_once AI_SEARCH_PATH . 'includes/class-ai-search-service.php';
 require_once AI_SEARCH_PATH . 'includes/class-rest-api.php';
+require_once AI_SEARCH_PATH . 'includes/class-fast-search.php';
+require_once AI_SEARCH_PATH . 'includes/class-vector-migration.php';
+require_once AI_SEARCH_PATH . 'includes/class-dual-backfill.php';
+require_once AI_SEARCH_PATH . 'includes/class-query-intent.php';
+require_once AI_SEARCH_PATH . 'includes/class-insights-mailer.php';
 require_once AI_SEARCH_PATH . 'admin/class-admin-manager.php';
-
+require_once AI_SEARCH_PATH . 'admin/class-paid-support.php';
+// Quota manager lives under admin/ but is read by Fast Search, smart embeddings
+// and plan gates on EVERY request - frontend searches included. Loading it only
+// in wp-admin meant is_available_for_plan() returned false on the hot path, so
+// Fast Search silently fell back to local cosine for every visitor. v1.48.3.
+require_once AI_SEARCH_PATH . 'admin/class-quota-manager.php';
 
 class AI_Search {
 
@@ -39,7 +49,7 @@ class AI_Search {
     /**
      * Plugin version.
      */
-    const VERSION = '1.35.0';
+    const VERSION = '1.51.0';
 
     /**
      * OpenAI API Key.
@@ -102,6 +112,23 @@ class AI_Search {
      * @var int[]
      */
     private static $lexical_match_ids = [];
+
+    /**
+     * Parsed query intent for the current search (v1.51.0), or null when
+     * the query carried no constraints or the feature is disabled.
+     *
+     * @since 1.51.0
+     * @var array|null
+     */
+    private static $current_intent = null;
+
+    /**
+     * Per-request cache of product price/sale/stock facts used by the
+     * intent filter and sorter (v1.51.0).
+     *
+     * @var array
+     */
+    private static $product_facts_cache = [];
 
     /**
      * Minimum cosine similarity for a taxonomy term to seed phase-two
@@ -222,6 +249,7 @@ class AI_Search {
         // Initialize admin interface if in admin area
         if ( is_admin() ) {
             $this->admin_manager = new AI_Search_Admin_Manager();
+            new AI_Search_Paid_Support();
         }
 
     }
@@ -263,7 +291,27 @@ class AI_Search {
 
         return self::$instance;
     }
-    
+
+    /**
+     * Per-install UUID the service uses to distinguish WordPress installs that
+     * happen to share the same `get_site_url()` (two localhost dev envs, a
+     * staging/prod URL collision, a misconfigured multisite). Sent as
+     * `X-Site-UUID` on every service call since 1.48.4.
+     *
+     * Lazy-created on first read if missing so legacy installs that upgrade
+     * into 1.48.4 without re-activating also pick one up.
+     *
+     * @return string wp_generate_uuid4() value, always lowercase.
+     */
+    public static function get_site_uuid() {
+        $uuid = (string) get_option( 'ai_search_site_uuid', '' );
+        if ( '' !== $uuid ) return $uuid;
+
+        $uuid = strtolower( wp_generate_uuid4() );
+        update_option( 'ai_search_site_uuid', $uuid, false );
+        return $uuid;
+    }
+
     /**
      * Get admin manager instance
      */
@@ -281,7 +329,19 @@ class AI_Search {
         // Core functionality hooks
         // Generate embedding automatically when post is published
         add_action( 'transition_post_status', [ $this, 'generate_embedding_on_publish' ], 10, 3 );
+        // v1.43.0: cron target for async publish-hook embedding.
+        add_action( 'ai_search_cron_generate_embedding', [ $this, 'cron_generate_embedding' ], 10, 1 );
+        // v1.43.0: bust the Sync-with-AI tab's index-status transient when
+        // the corpus actually changes. Transient TTL is 1h as a safety net.
+        add_action( 'transition_post_status', [ $this, 'bust_index_status_cache' ], 99 );
+        add_action( 'deleted_post',           [ $this, 'bust_index_status_cache' ], 99 );
         add_filter( 'posts_results', [ $this, 'filter_search_results' ], 10, 2 );
+
+        // Fast Search (Standard + Pro tiers, launched in 1.46.0, default-on).
+        // Priority 20 on transition_post_status keeps the embedding write
+        // ahead of the cloud upsert so the payload always has fresh vector data.
+        add_action( 'transition_post_status', [ 'AI_Search_Fast_Search', 'on_publish' ], 20, 3 );
+        add_action( 'delete_post',            [ 'AI_Search_Fast_Search', 'on_delete' ], 20, 1 );
 
         // v1.26.0: keep term embeddings in sync with taxonomy edits.
         add_action( 'created_term', [ $this, 'on_term_created' ], 10, 3 );
@@ -295,13 +355,14 @@ class AI_Search {
         add_filter( 'the_title', [ $this, 'add_ai_search_badge' ], 10, 2 );
         add_action( 'wp_head', [ $this, 'add_ai_search_badge_styles' ] );
 
-        // Frontend threshold slider for admins
-        add_action( 'wp_footer', [ $this, 'add_frontend_threshold_slider' ] );
-
-        // AJAX handlers
+        // AJAX handlers.
+        // The frontend threshold slider that used to appear on search
+        // results pages for admins is gone in 1.38.0 — the Test search
+        // tab in wp-admin (also 1.38.0) is the safer place to tune
+        // thresholds. Removed hook: `wp_footer add_frontend_threshold_slider`.
+        // Removed AJAX: `wp_ajax_ai_search_update_threshold`.
         add_action( 'wp_ajax_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
         add_action( 'wp_ajax_nopriv_ai_search_clear_feedback', [ $this, 'clear_search_feedback' ] );
-        add_action( 'wp_ajax_ai_search_update_threshold', [ $this, 'ajax_update_threshold' ] );
 
         // v1.31.0: search logging. The write happens on shutdown, after the
         // response has been sent, so a search never waits on the database.
@@ -309,7 +370,87 @@ class AI_Search {
         add_action( 'plugins_loaded', [ $this, 'maybe_create_log_table' ] );
         add_action( 'ai_search_purge_logs', [ $this, 'purge_old_logs' ] );
 
+        // v1.44.1 security migration: force autoload=no on secret options
+        // (`ai_search_api_key`, `ai_search_service_token`) so they are no
+        // longer loaded into $wp_options' shared alloptions cache on every
+        // request. Older installs had them with autoload=yes by default.
+        add_action( 'plugins_loaded', [ $this, 'maybe_disable_secret_autoload' ] );
+
+        // v1.45.0: schedule the daily cron that migrates v1 (JSON 3072-dim)
+        // post vectors into v2 (packed binary 1024-dim). Fully background,
+        // zero wp-admin / frontend impact — the migration runs in the cron
+        // spawn, not any user-facing request. The UI card on the General
+        // tab is still available for admins who want to force completion.
+        add_action( 'plugins_loaded', [ $this, 'maybe_boot_v2_migration' ] );
+        add_action( AI_Search_Vector_Migration::CRON_HOOK, [ 'AI_Search_Vector_Migration', 'cron_tick' ] );
+
+        // v1.48.0: dual-vector backfill cron. Idempotent — ensure_scheduled()
+        // auto-unschedules when the merchant turns dual off or there's
+        // nothing left to backfill. AJAX endpoint + done-notice registered
+        // on the next couple of lines are no-ops until the merchant opts in.
+        add_action( 'plugins_loaded', [ 'AI_Search_Dual_Backfill', 'ensure_scheduled' ] );
+        add_action( AI_Search_Dual_Backfill::CRON_HOOK, [ 'AI_Search_Dual_Backfill', 'cron_tick' ] );
+        add_action( 'wp_ajax_ai_search_dual_backfill_batch', [ 'AI_Search_Dual_Backfill', 'ajax_batch' ] );
+        add_action( 'admin_notices', [ 'AI_Search_Dual_Backfill', 'maybe_render_done_notice' ] );
+
+        // v1.49.0: weekly insights email digest. The mailer wires its own
+        // cron + schedule + plugins_loaded guard; here we just kick it off.
+        AI_Search_Insights_Mailer::register_hooks();
+        add_action( 'wp_ajax_ai_search_digest_test_send', [ $this, 'ajax_digest_test_send' ] );
+        add_action( 'admin_post_ai_search_digest_preview', [ $this, 'handle_digest_preview' ] );
+
         // Admin hooks are now handled by AI_Search_Admin_Manager
+    }
+
+    /**
+     * AJAX: send a one-off test copy of the weekly digest to the admin_email.
+     * Nonce-gated; manage_options only. Returns JSON { success: true/false }.
+     *
+     * @since 1.49.0
+     */
+    public function ajax_digest_test_send() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Not allowed.', 'ai-search' ) ], 403 );
+        }
+        check_ajax_referer( 'ai_search_digest_test_send' );
+        $result = AI_Search_Insights_Mailer::send_test();
+        if ( is_wp_error( $result ) ) {
+            wp_send_json_error( [ 'message' => $result->get_error_message() ] );
+        }
+        $to = sanitize_email( get_option( 'admin_email' ) );
+        wp_send_json_success( [
+            /* translators: %s: admin email the test was sent to */
+            'message' => sprintf( __( 'Test email sent to %s.', 'ai-search' ), $to ),
+        ] );
+    }
+
+    /**
+     * admin-post: render the digest HTML as a standalone preview page.
+     * Nonce-gated; manage_options only. Useful for QA'ing template edits
+     * without actually sending mail.
+     *
+     * @since 1.49.0
+     */
+    public function handle_digest_preview() {
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( esc_html__( 'Not allowed.', 'ai-search' ), 403 );
+        check_admin_referer( 'ai_search_digest_preview' );
+        $payload = AI_Search_Insights_Mailer::build_payload();
+        $payload['is_test'] = true;
+        echo AI_Search_Insights_Mailer::render_html( $payload ); // phpcs:ignore WordPress.Security.EscapeOutput
+        exit;
+    }
+
+    /**
+     * v1.45.0 — on every boot, decide whether the migration cron needs to
+     * be scheduled. Idempotent: `ensure_scheduled()` unschedules once v2
+     * is active and skips if there are no v1 rows left to migrate. New
+     * installs on 1.45.0+ never see this cron because they never had v1
+     * data in the first place.
+     */
+    public function maybe_boot_v2_migration() {
+        if ( class_exists( 'AI_Search_Vector_Migration' ) ) {
+            AI_Search_Vector_Migration::ensure_scheduled();
+        }
     }
 
     /**
@@ -341,8 +482,160 @@ class AI_Search {
             return;
         }
 
-        // Generate the embedding
-        $this->generate_embedding( $post->ID );
+        $post_id = (int) $post->ID;
+
+        /**
+         * Return false to force the embedding to run synchronously inside
+         * the publish request (legacy v1.42.x behaviour). Default true in
+         * v1.43.0+: the embedding is queued via wp_schedule_single_event
+         * so the admin's Save/Update returns immediately. The embedding
+         * runs on the next WP cron tick, typically within seconds — more
+         * than fast enough for search coverage, far better for admin UX
+         * on shared hosts where the service call used to add 500ms-2s to
+         * every post save.
+         *
+         * @since 1.43.0
+         *
+         * @param bool $async   Whether to schedule the embedding.
+         * @param int  $post_id Post ID being published.
+         */
+        $async = (bool) apply_filters( 'ai_search_async_publish_embedding', true, $post_id );
+
+        if ( $async ) {
+            if ( ! wp_next_scheduled( 'ai_search_cron_generate_embedding', [ $post_id ] ) ) {
+                wp_schedule_single_event( time(), 'ai_search_cron_generate_embedding', [ $post_id ] );
+            }
+            return;
+        }
+
+        $this->generate_embedding( $post_id );
+    }
+
+    /**
+     * Cron handler for the deferred publish-hook embedding (v1.43.0).
+     * Wired in init() so `wp_schedule_single_event` has a target.
+     *
+     * @since 1.43.0
+     *
+     * @param int $post_id Post id captured when the publish event was queued.
+     */
+    public function cron_generate_embedding( $post_id ) {
+        $post_id = (int) $post_id;
+        $this->generate_embedding( $post_id );
+
+        // v1.48.0: dual-vector dual-write when the merchant has opted in.
+        // Independent of the single-vector result — a dual failure here is
+        // not fatal (the hot path falls back to single automatically).
+        if ( self::is_dual_enabled() ) {
+            $this->generate_embedding_dual( $post_id );
+        }
+    }
+
+    /**
+     * Invalidate the Sync-with-AI tab's index-status transient (v1.43.0).
+     * Wired to `transition_post_status` + `deleted_post` so that the next
+     * admin page load regenerates the counts from fresh data.
+     *
+     * @since 1.43.0
+     */
+    public function bust_index_status_cache() {
+        delete_transient( 'ai_search_index_status_v1' );
+    }
+
+    // ----------------------------------------------------------------
+    // v1.43.0: plan-tier gating helpers used by paid-only settings UI.
+    // ----------------------------------------------------------------
+
+    /**
+     * Resolve the current site's plan key from the AI Search Service
+     * quota data. Cached statically for the duration of the request —
+     * the quota manager itself transient-caches 6h, so this adds no
+     * network cost.
+     *
+     * @since 1.43.0
+     * @return string 'free' | 'standard' | 'pro'
+     */
+    public static function current_plan_key() {
+        static $cached = null;
+        if ( null !== $cached ) {
+            return $cached;
+        }
+        $cached = 'free';
+        if ( class_exists( 'AI_Search_Quota_Manager' ) ) {
+            $qm    = new AI_Search_Quota_Manager();
+            $quota = $qm->get_quota_data();
+            if ( is_array( $quota ) && ! empty( $quota['plan']['key'] ) ) {
+                $cached = strtolower( (string) $quota['plan']['key'] );
+            }
+        }
+        return $cached;
+    }
+
+    /**
+     * True when the current plan is >= $required ('standard' or 'pro').
+     * Filterable via `ai_search_plan_meets` so dev / beta flows can flip
+     * individual features without changing the live quota data.
+     *
+     * @since 1.43.0
+     *
+     * @param string $required 'standard' | 'pro'
+     * @return bool
+     */
+    public static function plan_meets( $required ) {
+        $hierarchy = [ 'free' => 0, 'standard' => 1, 'pro' => 2 ];
+        $current   = self::current_plan_key();
+        $cur_rank  = isset( $hierarchy[ $current ] ) ? $hierarchy[ $current ] : 0;
+        $need_rank = isset( $hierarchy[ strtolower( (string) $required ) ] ) ? $hierarchy[ strtolower( (string) $required ) ] : 0;
+        return (bool) apply_filters( 'ai_search_plan_meets', $cur_rank >= $need_rank, $required, $current );
+    }
+
+    /**
+     * Render the "Available on Standard — Upgrade" badge next to a
+     * locked setting. Echoes by default; pass echo=false to return.
+     *
+     * @since 1.43.0
+     *
+     * @param string $required 'standard' | 'pro'
+     * @param array  $args     { echo?: bool, label?: string, url?: string }
+     * @return void|string
+     */
+    /**
+     * True when Smart embeddings should be used on content-side embedding
+     * calls (publish hook + bulk sync). Both conditions must hold: the
+     * merchant flipped the toggle AND the plan allows the feature.
+     * Filterable via `ai_search_smart_embeddings_enabled` for dev / beta.
+     *
+     * @since 1.43.0
+     * @return bool
+     */
+    public static function is_smart_embeddings_enabled() {
+        $default = (bool) get_option( 'ai_search_smart_embeddings', false ) && self::plan_meets( 'standard' );
+        return (bool) apply_filters( 'ai_search_smart_embeddings_enabled', $default );
+    }
+
+    public static function feature_lock_badge( $required = 'standard', $args = [] ) {
+        $args = wp_parse_args( $args, [
+            'echo'  => true,
+            'label' => '',
+            'url'   => 'https://wp-search.ai/pricing/?utm_source=plugin&utm_medium=badge&utm_campaign=feature_lock',
+        ] );
+        if ( '' === $args['label'] ) {
+            $args['label'] = sprintf(
+                /* translators: %s: plan name, e.g. "Standard" */
+                __( 'Available on %s — Upgrade', 'ai-search' ),
+                ucfirst( strtolower( (string) $required ) )
+            );
+        }
+        $html = sprintf(
+            '<a class="ai-search-upgrade-badge" href="%s" target="_blank" rel="noopener">%s</a>',
+            esc_url( $args['url'] ),
+            esc_html( $args['label'] )
+        );
+        if ( $args['echo'] ) {
+            echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- url + label escaped above.
+            return;
+        }
+        return $html;
     }
 
     /**
@@ -422,7 +715,16 @@ class AI_Search {
         $embedding = $this->get_embedding( $content );
 
         if ( $embedding ) {
-            update_post_meta( $post_id, '_ai_search_embedding', wp_json_encode( $embedding ) );
+            // v1.41.1: round each dimension to 4 decimal places before
+            // serialising. Cosine similarity between 4-decimal and full-
+            // precision vectors differs by <0.0001, which is far below the
+            // typical 0.3 similarity threshold - imperceptible for ranking.
+            // But the resulting JSON is ~30% smaller, so both MySQL data
+            // transfer and PHP json_decode() on the hot search path get a
+            // proportional speedup. Backward compat: old JSON with 6+
+            // decimals decodes exactly as before, no migration needed.
+            $rounded = array_map( function( $f ) { return round( (float) $f, 4 ); }, $embedding );
+            update_post_meta( $post_id, '_ai_search_embedding', wp_json_encode( $rounded ) );
             // v1.35.0: record which model produced this vector + when.
             // Inferred from the vector dimension (1536 = small, 3072 = large);
             // this is 100% reliable, no dependency on quota state. Used by the
@@ -444,6 +746,516 @@ class AI_Search {
             $error['message'] ?? __( 'The AI provider did not return an embedding.', 'ai-search' ),
             [ 'status' => $error['status'] ?? null ]
         );
+    }
+
+    /**
+     * Bulk-embed a set of posts with ONE service round-trip.
+     *
+     * On the ai_service provider (Free/Standard/Pro), the batch is sent
+     * as a single POST /embeddings with `{ texts: [...] }`, which cuts
+     * a 5000-post sync from thousands of HTTP calls to hundreds. On the
+     * openai provider we degrade to a single-text loop — OpenAI's own
+     * batch is a valid target for a future release, but there is no
+     * real-world demand today.
+     *
+     * The pre-flight (revision/publish/filter/text-build) and the store
+     * step (round + meta writes) are byte-identical to generate_embedding()
+     * so any post that survived the singular path survives here too.
+     *
+     * @since 1.42.0
+     *
+     * @param int[] $post_ids Posts to embed.
+     * @return array<int,true|WP_Error> Result per post_id, in input order.
+     */
+    public function generate_embeddings_batch( array $post_ids ) {
+        $results  = [];
+        $to_embed = []; // post_id => prepared text
+
+        // Phase 1: pre-flight every post. Same filters, same text-build
+        // logic as generate_embedding(). A WP_Error here is a per-post
+        // problem (revision, private, empty, filter veto) and never
+        // aborts the batch — the other posts still ship.
+        foreach ( $post_ids as $post_id ) {
+            $post_id = (int) $post_id;
+            $prep    = $this->prepare_embedding_text( $post_id );
+            if ( is_wp_error( $prep ) ) {
+                $results[ $post_id ] = $prep;
+                continue;
+            }
+            $to_embed[ $post_id ] = $prep;
+        }
+
+        if ( empty( $to_embed ) ) {
+            return $results;
+        }
+
+        // Phase 2: OpenAI-direct provider stays on the singular path —
+        // one HTTP call per text. Rare in practice (most sites use the
+        // AI Search Service) and keeps the OpenAI-key edge case simple.
+        if ( 'ai_service' !== $this->provider ) {
+            foreach ( $to_embed as $pid => $text ) {
+                $vec = $this->get_embedding( $text );
+                if ( ! $vec ) {
+                    $err                 = $this->get_last_embedding_error();
+                    $results[ $pid ]     = new WP_Error(
+                        $err['code']    ?? 'provider_error',
+                        $err['message'] ?? __( 'The AI provider did not return an embedding.', 'ai-search' ),
+                        [ 'status' => $err['status'] ?? null ]
+                    );
+                    continue;
+                }
+                $this->store_embedding_meta( $pid, $vec );
+                $results[ $pid ] = true;
+            }
+            return $results;
+        }
+
+        // Phase 3: AI Search Service path. One HTTP call for the whole
+        // batch. If the call fails at the network / auth / quota level,
+        // every post in the batch inherits the same WP_Error — the
+        // caller sees the same fatal_code it would have seen on the
+        // singular path and can stop the run early instead of retrying
+        // 20× for the same underlying reason.
+        $this->last_embedding_error = null;
+        // v1.43.0: route product content through /smart-embed when the
+        // merchant has Smart embeddings on AND their plan supports it.
+        // Search queries never go through smart (they live on the other
+        // path, which keeps the search hot path lean).
+        $this->service_client->set_smart_mode( self::is_smart_embeddings_enabled() );
+        $vectors = $this->service_client->get_embeddings_batch( array_values( $to_embed ) );
+        $this->service_client->set_smart_mode( false );
+
+        if ( false === $vectors ) {
+            $svc_err = method_exists( $this->service_client, 'get_last_error' ) ? $this->service_client->get_last_error() : null;
+            $err = new WP_Error(
+                $svc_err['code']    ?? 'service_error',
+                $svc_err['message'] ?? __( 'The AI Search Service did not return an embedding.', 'ai-search' ),
+                [ 'status' => $svc_err['status'] ?? null ]
+            );
+            // Mirror onto the shared last_embedding_error so
+            // get_last_embedding_error() reports the same detail the
+            // singular path would.
+            if ( is_array( $svc_err ) ) {
+                $this->set_embedding_error(
+                    $svc_err['code']    ?? 'service_error',
+                    $svc_err['message'] ?? __( 'Batch embedding failed.', 'ai-search' ),
+                    $svc_err['status']  ?? null
+                );
+            }
+            foreach ( $to_embed as $pid => $_ ) {
+                $results[ $pid ] = $err;
+            }
+            return $results;
+        }
+
+        // Phase 4: walk the returned map (indexed by position within
+        // array_values($to_embed)) and store each vector against its
+        // original post_id. Any position missing from the map (edge:
+        // service dropped a text) is reported as invalid_response for
+        // that post, not the whole batch.
+        $original_pids = array_keys( $to_embed );
+        foreach ( $original_pids as $pos => $pid ) {
+            if ( ! isset( $vectors[ $pos ] ) || ! is_array( $vectors[ $pos ] ) ) {
+                $results[ $pid ] = new WP_Error( 'invalid_response', __( 'No embedding returned for this post.', 'ai-search' ) );
+                continue;
+            }
+            $this->store_embedding_meta( $pid, $vectors[ $pos ] );
+            $results[ $pid ] = true;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Pre-flight + text build for a post, extracted from generate_embedding()
+     * so the batch path can reuse it. Returns the string ready to be sent
+     * to the provider, or a WP_Error explaining why this post is not
+     * embeddable (revision, private, filter veto, empty content).
+     *
+     * NOT called by generate_embedding() itself in v1.42.0 — the singular
+     * path stays byte-identical to v1.41.1 to avoid any regression in the
+     * publish hook, which fires on every post save. A later cleanup can
+     * dedupe once this batch path has run through a release cycle.
+     *
+     * @since 1.42.0
+     *
+     * @param int $post_id
+     * @return string|WP_Error
+     */
+    /**
+     * Postmeta keys for the dual-vector representation (v1.48.0).
+     *
+     * Dual stores TWO embeddings per post instead of one — a "title" vector
+     * (title + every term across every taxonomy) and a "body" vector (content
+     * + custom fields + Woo fields). Scored jointly at query time via
+     * compute_dual_similarity(). Opt-in, off by default; when disabled the
+     * single-vector v2 postmeta remains the source of truth.
+     *
+     * @since 1.48.0
+     */
+    const META_KEY_TITLE_V2 = '_ai_search_embedding_title_v2';
+    const META_KEY_BODY_V2  = '_ai_search_embedding_body_v2';
+
+    /**
+     * Option names + defaults for the dual-vector feature (v1.48.0).
+     */
+    const OPTION_DUAL_ENABLED     = 'ai_search_dual_embeddings_enabled';
+    const OPTION_DUAL_BODY_WEIGHT = 'ai_search_dual_body_weight';
+    const OPTION_DUAL_SCORING     = 'ai_search_dual_scoring';
+    const DUAL_BODY_WEIGHT_DEFAULT = 0.6;
+    const DUAL_SCORING_DEFAULT     = 'weighted';
+
+    /**
+     * Dual-vector feature gate.
+     *
+     * On by default for every plan (v1.48.0 decision — the hot path cost is
+     * cheap, the quality lift on intent queries is universal, and merchants
+     * should get the better ranking without having to opt in to a jargon-y
+     * setting). The option exists for emergency opt-out via `wp option set
+     * ai_search_dual_embeddings_enabled 0`, or for a merchant who truly
+     * doesn't want the extra embedding writes.
+     *
+     * @since 1.48.0
+     */
+    public static function is_dual_enabled() {
+        return (bool) get_option( self::OPTION_DUAL_ENABLED, true );
+    }
+
+    /**
+     * Resolve the current dual body-weight setting, clamped to a sensible
+     * range. The complementary title weight is implicit: 1.0 - body_weight.
+     *
+     * @since 1.48.0
+     */
+    public static function dual_body_weight() {
+        $w = (float) get_option( self::OPTION_DUAL_BODY_WEIGHT, self::DUAL_BODY_WEIGHT_DEFAULT );
+        return max( 0.1, min( 0.9, $w ) );
+    }
+
+    /**
+     * Combine the title and body cosines of a dual-vector candidate into a
+     * single score. Pure static helper so it's trivially unit-testable.
+     *
+     * @since 1.48.0
+     *
+     * @param array  $qvec        L2-normalised query vector (1024-dim).
+     * @param array  $title_vec   L2-normalised title+taxonomies vector.
+     * @param array  $body_vec    L2-normalised body+fields vector.
+     * @param string $mode        'weighted' | 'max' | 'mean'
+     * @param float  $body_weight 0.0-1.0, only used in 'weighted' mode.
+     * @return float Combined similarity in [0, 1].
+     */
+    public static function compute_dual_similarity(
+        array $qvec,
+        array $title_vec,
+        array $body_vec,
+        $mode = self::DUAL_SCORING_DEFAULT,
+        $body_weight = self::DUAL_BODY_WEIGHT_DEFAULT
+    ) {
+        if ( ! class_exists( 'AI_Search_Vector_Migration' ) ) return 0.0;
+        $sim_t = AI_Search_Vector_Migration::dot( $qvec, $title_vec );
+        $sim_b = AI_Search_Vector_Migration::dot( $qvec, $body_vec );
+        switch ( $mode ) {
+            case 'max':
+                return (float) max( $sim_t, $sim_b );
+            case 'mean':
+                return (float) ( ( $sim_t + $sim_b ) / 2 );
+            case 'weighted':
+            default:
+                $w = max( 0.0, min( 1.0, (float) $body_weight ) );
+                return (float) ( ( 1 - $w ) * $sim_t + $w * $sim_b );
+        }
+    }
+
+    /**
+     * Space-joined names of every term attached to a post across every one
+     * of its taxonomies — product_cat, product_tag, category, post_tag, and
+     * any Woo attribute taxonomies (pa_color, pa_size, pa_brand…).
+     *
+     * Used by the dual-vector text builder so the title vector carries the
+     * post's "what this is" signal without needing to know the merchant's
+     * exact taxonomy choices.
+     *
+     * @since 1.48.0
+     *
+     * @param int $post_id
+     * @return string Term names joined by single spaces, or ''.
+     */
+    public function get_post_taxonomies_text( $post_id ) {
+        $post = get_post( $post_id );
+        if ( ! $post ) return '';
+        $bits = [];
+        foreach ( get_object_taxonomies( $post->post_type ) as $tax ) {
+            $terms = get_the_terms( $post_id, $tax );
+            if ( is_array( $terms ) ) {
+                foreach ( $terms as $t ) {
+                    if ( ! empty( $t->name ) ) $bits[] = $t->name;
+                }
+            }
+        }
+        return implode( ' ', $bits );
+    }
+
+    /**
+     * Build the two texts that go into the dual-vector embeddings.
+     *
+     * Shares every pre-flight check with prepare_embedding_text() — revisions,
+     * unpublished posts, the ai_search_should_generate_embedding filter — so
+     * a post that is skipped in single-vector mode is also skipped here.
+     *
+     * The split:
+     *   - title : post title + every taxonomy term (identity signal)
+     *   - body  : stripped post content + custom/Woo fields  (description signal)
+     *
+     * Both strings pass through the same ai_search_embedding_content filter
+     * the single-vector path uses, so merchant customisations keep working.
+     *
+     * @since 1.48.0
+     *
+     * @param int $post_id
+     * @return array{title:string,body:string}|WP_Error
+     */
+    public function prepare_embedding_texts_dual( $post_id ) {
+        if ( wp_is_post_revision( $post_id ) ) {
+            return new WP_Error( 'revision', __( 'Revisions are not embedded.', 'ai-search' ) );
+        }
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return new WP_Error( 'not_found', __( 'Post not found.', 'ai-search' ) );
+        }
+        if ( 'publish' !== $post->post_status ) {
+            return new WP_Error( 'not_published', __( 'Only published posts are embedded (drafts, pending and private posts are skipped).', 'ai-search' ) );
+        }
+        if ( ! apply_filters( 'ai_search_should_generate_embedding', true, $post_id, $post ) ) {
+            return new WP_Error( 'skipped_by_filter', __( 'Skipped by the ai_search_should_generate_embedding filter.', 'ai-search' ) );
+        }
+
+        $title_bit = sanitize_text_field( $post->post_title );
+        $tax_bit   = $this->get_post_taxonomies_text( $post_id );
+        $title_text = strtolower( trim( $title_bit . ' ' . $tax_bit ) );
+        $title_text = apply_filters( 'ai_search_embedding_content', $title_text, $post_id, $post );
+        $title_text = strtolower( trim( $title_text ) );
+
+        $content_bit = wp_strip_all_tags( strip_shortcodes( $post->post_content ) );
+        $content_bit = preg_replace( '/\s+/', ' ', trim( $content_bit ) );
+        $fields_bit  = $this->get_custom_fields_content( $post_id, $post->post_type );
+        $body_text   = strtolower( trim( $content_bit . ' ' . $fields_bit ) );
+        $body_text   = apply_filters( 'ai_search_embedding_content', $body_text, $post_id, $post );
+        $body_text   = strtolower( trim( $body_text ) );
+
+        if ( '' === $title_text && '' === $body_text ) {
+            return new WP_Error( 'empty_content', __( 'The post has no text to embed (empty title, content and custom fields).', 'ai-search' ) );
+        }
+        return [ 'title' => $title_text, 'body' => $body_text ];
+    }
+
+    private function prepare_embedding_text( $post_id ) {
+        if ( wp_is_post_revision( $post_id ) ) {
+            return new WP_Error( 'revision', __( 'Revisions are not embedded.', 'ai-search' ) );
+        }
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return new WP_Error( 'not_found', __( 'Post not found.', 'ai-search' ) );
+        }
+        if ( 'publish' !== $post->post_status ) {
+            return new WP_Error( 'not_published', __( 'Only published posts are embedded (drafts, pending and private posts are skipped).', 'ai-search' ) );
+        }
+        if ( ! apply_filters( 'ai_search_should_generate_embedding', true, $post_id, $post ) ) {
+            return new WP_Error( 'skipped_by_filter', __( 'Skipped by the ai_search_should_generate_embedding filter.', 'ai-search' ) );
+        }
+
+        $post_title            = sanitize_text_field( $post->post_title );
+        $post_content          = wp_strip_all_tags( strip_shortcodes( $post->post_content ) );
+        $post_content          = preg_replace( '/\s+/', ' ', trim( $post_content ) );
+        $custom_fields_content = $this->get_custom_fields_content( $post_id, $post->post_type );
+
+        $content = $post_title . ' ' . $post_content . ' ' . $custom_fields_content;
+        $content = apply_filters( 'ai_search_embedding_content', $content, $post_id, $post );
+        $content = strtolower( $content );
+
+        if ( trim( $content ) === '' ) {
+            return new WP_Error( 'empty_content', __( 'The post has no text to embed (empty title, content and custom fields).', 'ai-search' ) );
+        }
+        return $content;
+    }
+
+    /**
+     * Round + persist an embedding vector against a post_id. Mirrors the
+     * store step at the tail of generate_embedding().
+     *
+     * @since 1.42.0
+     *
+     * @param int   $post_id
+     * @param array $embedding Raw vector as returned by the provider.
+     */
+    /**
+     * Generate the dual-vector pair (title+taxonomies | body+fields) for a
+     * single post and store both halves. Returns true on full success, or a
+     * WP_Error that carries the same code set as generate_embedding() so
+     * callers can treat it uniformly.
+     *
+     * Unlike generate_embedding(), this method never writes the legacy v1
+     * JSON postmeta — the dual pair is a separate representation that lives
+     * alongside the single vector, not a replacement for it.
+     *
+     * @since 1.48.0
+     *
+     * @param int $post_id
+     * @return true|WP_Error
+     */
+    public function generate_embedding_dual( $post_id ) {
+        $texts = $this->prepare_embedding_texts_dual( $post_id );
+        if ( is_wp_error( $texts ) ) return $texts;
+
+        // One HTTP round-trip for both halves — the service's /embeddings
+        // endpoint accepts an array of texts and returns an array of vectors
+        // in the same order. Half the latency of two serial calls.
+        $vectors = $this->service_client->get_embeddings_batch( [ $texts['title'], $texts['body'] ] );
+        if ( ! is_array( $vectors ) || count( $vectors ) !== 2 ) {
+            $err = $this->get_last_embedding_error();
+            return new WP_Error(
+                $err['code']    ?? 'provider_error',
+                $err['message'] ?? __( 'The AI provider did not return the two expected embeddings.', 'ai-search' ),
+                [ 'status' => $err['status'] ?? null ]
+            );
+        }
+        $this->store_embedding_meta_dual( $post_id, $vectors[0], $vectors[1] );
+        return true;
+    }
+
+    /**
+     * Batched dual-vector generation — one HTTP call per batch of posts
+     * instead of one per post. Each post contributes two texts; the batch
+     * is sent interleaved so a single service response covers everyone.
+     *
+     * @since 1.48.0
+     *
+     * @param int[] $post_ids
+     * @return array<int,true|WP_Error> Result per post_id, in input order.
+     */
+    public function generate_embeddings_batch_dual( array $post_ids ) {
+        $results  = [];
+        $pairs    = []; // post_id => ['title'=>..., 'body'=>...]
+        foreach ( $post_ids as $pid ) {
+            $pid  = (int) $pid;
+            $prep = $this->prepare_embedding_texts_dual( $pid );
+            if ( is_wp_error( $prep ) ) {
+                $results[ $pid ] = $prep;
+                continue;
+            }
+            $pairs[ $pid ] = $prep;
+        }
+        if ( empty( $pairs ) ) return $results;
+
+        // Interleave into a single flat payload: post_a.title, post_a.body,
+        // post_b.title, post_b.body, …. We decode the response back by the
+        // same stride so a per-post embedding never gets mis-attributed.
+        $flat  = [];
+        $route = []; // flat_index => [post_id, 'title'|'body']
+        foreach ( $pairs as $pid => $p ) {
+            $route[ count( $flat ) ] = [ $pid, 'title' ]; $flat[] = $p['title'];
+            $route[ count( $flat ) ] = [ $pid, 'body'  ]; $flat[] = $p['body'];
+        }
+
+        $vectors = $this->service_client->get_embeddings_batch( $flat );
+        if ( ! is_array( $vectors ) ) {
+            // Transport / auth / quota / 5xx — service returned false. This
+            // fans the SAME WP_Error out to every post so the backfill
+            // caller sees one consistent fatal code and can stop early.
+            $err = $this->service_client->get_last_error();
+            foreach ( $pairs as $pid => $_ ) {
+                $results[ $pid ] = new WP_Error(
+                    $err['code']    ?? 'provider_error',
+                    $err['message'] ?? __( 'The AI provider did not return any embeddings.', 'ai-search' ),
+                    [ 'status' => $err['status'] ?? null ]
+                );
+            }
+            return $results;
+        }
+
+        // Partial responses are tolerated: a text that get_embeddings_batch
+        // silently dropped (e.g. empty string, or one bad item inside a
+        // batch of 40) just means that post gets a per-post WP_Error, not
+        // the whole batch. Pure wins keep their store write.
+        $acc = []; // post_id => ['title' => vec, 'body' => vec]
+        foreach ( $vectors as $i => $vec ) {
+            if ( ! isset( $route[ $i ] ) ) continue;
+            [ $pid, $which ] = $route[ $i ];
+            $acc[ $pid ][ $which ] = $vec;
+        }
+        foreach ( $pairs as $pid => $_ ) {
+            if ( isset( $acc[ $pid ]['title'], $acc[ $pid ]['body'] ) ) {
+                $this->store_embedding_meta_dual( (int) $pid, $acc[ $pid ]['title'], $acc[ $pid ]['body'] );
+                $results[ $pid ] = true;
+            } else {
+                $results[ $pid ] = new WP_Error(
+                    'invalid_response',
+                    __( 'The AI provider returned an incomplete dual pair (empty or filtered title/body text).', 'ai-search' )
+                );
+            }
+        }
+        return $results;
+    }
+
+    /**
+     * Store the two halves of a dual-vector pair against a post. Uses the
+     * same packed-binary 1024-dim format as the single-vector v2 postmeta
+     * so cosine math is apples-to-apples between the two representations.
+     *
+     * @since 1.48.0
+     *
+     * @param int   $post_id
+     * @param array $title_embedding Raw title+taxonomies vector from the provider.
+     * @param array $body_embedding  Raw body+fields vector from the provider.
+     */
+    private function store_embedding_meta_dual( $post_id, array $title_embedding, array $body_embedding ) {
+        if ( ! class_exists( 'AI_Search_Vector_Migration' ) ) return;
+        $pack = function ( array $v ) {
+            $t = AI_Search_Vector_Migration::truncate_and_normalize(
+                $v, AI_Search_Vector_Migration::TARGET_DIM
+            );
+            return empty( $t ) ? null : AI_Search_Vector_Migration::pack_vector( $t );
+        };
+        $title_packed = $pack( $title_embedding );
+        $body_packed  = $pack( $body_embedding );
+        if ( $title_packed !== null ) update_post_meta( $post_id, self::META_KEY_TITLE_V2, $title_packed );
+        if ( $body_packed  !== null ) update_post_meta( $post_id, self::META_KEY_BODY_V2,  $body_packed );
+    }
+
+    private function store_embedding_meta( $post_id, array $embedding ) {
+        // v1.41.1: 4-decimal rounding shrinks stored JSON by ~30% with no
+        // measurable ranking impact.
+        $rounded = array_map( function ( $f ) { return round( (float) $f, 4 ); }, $embedding );
+        update_post_meta( $post_id, '_ai_search_embedding', wp_json_encode( $rounded ) );
+
+        // v1.45.0: once the merchant is on v2 reads, also write the packed
+        // binary postmeta so new publishes are indexed in the format the
+        // search hot path reads. v1 is intentionally kept as a dual-write
+        // (safety net): a merchant who rolls back to format version '1'
+        // loses nothing published while on '2'. The v1 write cost is tiny
+        // (~1ms) and we drop it in a future release once v2 has settled.
+        if ( class_exists( 'AI_Search_Vector_Migration' )
+            && AI_Search_Vector_Migration::is_v2_active() ) {
+            $truncated = AI_Search_Vector_Migration::truncate_and_normalize(
+                $rounded,
+                AI_Search_Vector_Migration::TARGET_DIM
+            );
+            if ( ! empty( $truncated ) ) {
+                update_post_meta(
+                    $post_id,
+                    AI_Search_Vector_Migration::META_KEY_V2,
+                    AI_Search_Vector_Migration::pack_vector( $truncated )
+                );
+            }
+        }
+
+        $model = self::infer_embedding_model( $embedding );
+        if ( $model ) {
+            update_post_meta( $post_id, '_ai_search_embedding_model', $model );
+        } else {
+            delete_post_meta( $post_id, '_ai_search_embedding_model' );
+        }
+        update_post_meta( $post_id, '_ai_search_embedding_generated_at', time() );
     }
 
     /**
@@ -782,7 +1594,7 @@ class AI_Search {
      *
      * @return array|false Embedding data or false on failure.
      */
-    private function get_embedding( $content ) {
+    private function get_embedding( $content, $is_query = false ) {
         $this->last_embedding_error = null;
         $content = sanitize_textarea_field( $content );
 
@@ -800,7 +1612,23 @@ class AI_Search {
                 return false; // No token available, service not registered
             }
 
-            $embedding = $this->service_client->get_embedding( $content );
+            // v1.43.0: route product content (not search queries) through
+            // /smart-embed when the merchant opted in AND their plan allows.
+            $smart = ( ! $is_query ) && self::is_smart_embeddings_enabled();
+            $this->service_client->set_smart_mode( $smart );
+
+            // v1.43.3: tight 3s timeout on the search path so a stalled
+            // service never leaves a shopper watching a spinner — the
+            // caller handles `false` by falling through to Tier 0 + Tier 1
+            // (exact + keyword) + the enhanced fallback. Publish / bulk
+            // paths keep the generous 20s because they run async in cron
+            // and admin saves have no visitor waiting on them.
+            $timeout = $is_query
+                ? (int) apply_filters( 'ai_search_query_embedding_timeout', 3 )
+                : (int) apply_filters( 'ai_search_publish_embedding_timeout', 20 );
+
+            $embedding = $this->service_client->get_embedding( $content, $timeout );
+            $this->service_client->set_smart_mode( false );
             if ( $embedding && ! empty( $embedding['embedding'] ) ) {
                 // Cache the embedding
                 set_transient( 'ai_search_embedding_' . md5( $content ), $embedding['embedding'], MONTH_IN_SECONDS );
@@ -820,6 +1648,15 @@ class AI_Search {
             return false;
         }
 
+        // v1.44.1 security: match the service-path timeout contract. The
+        // OpenAI branch had no `timeout` key, so wp_remote_post fell back
+        // to WP's 5s default — on a slow OpenAI day every synchronous
+        // search embedding tied up a PHP worker for the whole 5s. Tight 3s
+        // on the search path mirrors the service branch above.
+        $openai_timeout = $is_query
+            ? (int) apply_filters( 'ai_search_query_embedding_timeout', 3 )
+            : (int) apply_filters( 'ai_search_publish_embedding_timeout', 20 );
+
         $response = wp_remote_post( 'https://api.openai.com/v1/embeddings', [
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->api_key,
@@ -829,6 +1666,7 @@ class AI_Search {
                 'input' => $content,
                 'model' => get_option( 'ai_search_openai_model', 'text-embedding-3-small' ),
             ]),
+            'timeout' => $openai_timeout,
         ]);
 
         if ( is_wp_error( $response ) ) {
@@ -872,6 +1710,44 @@ class AI_Search {
     }
 
     /**
+     * Return true when the current request is a signed bypass from our
+     * own service. Two conditions must hold:
+     *
+     *   1. Query string carries ?ai_search_bypass=1
+     *   2. Authorization header contains "Bearer <site_token>", where
+     *      <site_token> matches this site's own ai_search_service_token
+     *      option (the token our service issued to this origin).
+     *
+     * `hash_equals` is used so timing attacks against the comparison are
+     * neutralised. If either check fails, the caller runs the normal AI
+     * pipeline. No behaviour change for any request without both signals.
+     *
+     * @since 1.41.1
+     */
+    private static function is_signed_bypass() {
+        if ( empty( $_GET['ai_search_bypass'] ) ) {
+            return false;
+        }
+        $auth = isset( $_SERVER['HTTP_AUTHORIZATION'] ) ? (string) $_SERVER['HTTP_AUTHORIZATION'] : '';
+        if ( '' === $auth && function_exists( 'getallheaders' ) ) {
+            // Some FastCGI / CGI setups strip Authorization from $_SERVER;
+            // getallheaders() usually restores it. Belt and braces.
+            $all = getallheaders();
+            $auth = $all['Authorization'] ?? $all['authorization'] ?? '';
+        }
+        if ( ! is_string( $auth ) || 0 !== stripos( $auth, 'Bearer ' ) ) {
+            return false;
+        }
+        $presented = trim( substr( $auth, 7 ) );
+        if ( '' === $presented ) return false;
+
+        $stored = (string) get_option( 'ai_search_service_token', '' );
+        if ( '' === $stored ) return false;
+
+        return hash_equals( $stored, $presented );
+    }
+
+    /**
      * Customize the search query.
      *
      * @param string $sql Original SQL query.
@@ -880,7 +1756,39 @@ class AI_Search {
      * @return string Modified SQL query.
      */
     public function filter_search_results( $posts, $query ) {
-        if ( ! $query->is_search() || is_admin() ) {
+        // is_admin() blocks the AI pipeline for admin-side searches (the
+        // Posts list, media library search etc.) where merchants don't
+        // want semantic ranking. But the Test Search tab and any other
+        // caller that wants to preview the frontend behaviour from inside
+        // wp-admin can set `ai_search_force_run=1` on its WP_Query to
+        // override that specific short-circuit (v1.41.1).
+        $force_run = (int) $query->get( 'ai_search_force_run' ) === 1;
+        if ( ! $query->is_search() || ( is_admin() && ! $force_run ) ) {
+            return $posts;
+        }
+
+        // Recursion guard (v1.48.3): enhanced_fallback_search and
+        // search_unprocessed_posts fire inner `get_posts` with `s` set.
+        // Without this opt-out those inner queries re-enter here, run the
+        // whole tier stack again, often drop into fallback again and loop
+        // until the request times out. Internal calls pass ai_search_skip=1.
+        if ( (int) $query->get( 'ai_search_skip' ) === 1 ) {
+            return $posts;
+        }
+
+        // v1.41.1: signed bypass. If the current request carries
+        // ?ai_search_bypass=1 AND the Authorization header holds the site's
+        // own service token, skip the whole AI pipeline and hand back the
+        // native WordPress results untouched. Used by the sweep on the
+        // service side to measure "same site with AI on" vs "same site
+        // with AI off" back-to-back, so support can quantify the plugin's
+        // real overhead per host.
+        //
+        // Only whoever knows the site's own token can trigger this, and
+        // the only party besides the site itself that has that token is
+        // our service (it stores every client's api_token in the clients
+        // table). Zero risk of an attacker turning AI off silently.
+        if ( self::is_signed_bypass() ) {
             return $posts;
         }
 
@@ -942,6 +1850,39 @@ class AI_Search {
          */
         $search_query = apply_filters( 'ai_search_query_before_embedding', $search_query, $query );
 
+        // v1.51.0: natural-language query intent (deterministic regex tier).
+        // "running shoes under $50" → price_max 50 + embed "running shoes".
+        // The cleaned remainder is what gets embedded, so the price phrase
+        // stops polluting the semantic match; the constraints themselves are
+        // applied to the final result set as an ADDITIVE filter via
+        // apply_intent_to_results(), which can never empty a set the tiers
+        // earned.
+        $embed_query          = $search_query;
+        self::$current_intent = null;
+        if ( self::query_intent_enabled() && class_exists( 'AI_Search_Query_Intent' ) ) {
+            $intent = AI_Search_Query_Intent::parse( $search_query );
+
+            /**
+             * Filter the parsed query intent before it is applied.
+             *
+             * Return the intent with every constraint cleared to veto it for
+             * a specific query, or set the `ai_search_query_intent_enabled`
+             * option to 0 to turn the feature off entirely.
+             *
+             * @since 1.51.0
+             *
+             * @param array    $intent       Output of AI_Search_Query_Intent::parse().
+             * @param string   $search_query The sanitized, lowercased query.
+             * @param WP_Query $query        The current WP_Query object.
+             */
+            $intent = apply_filters( 'ai_search_query_intent', $intent, $search_query, $query );
+
+            if ( is_array( $intent ) && AI_Search_Query_Intent::has_constraints( $intent ) ) {
+                self::$current_intent = $intent;
+                $embed_query          = $intent['semantic_query'];
+            }
+        }
+
         // Allow admins to temporarily override threshold for testing
         $threshold = $this->similarity_threshold;
         if ( current_user_can( 'manage_options' ) && isset( $_GET['ai_threshold'] ) ) {
@@ -971,6 +1912,7 @@ class AI_Search {
             $search_query . serialize( $post_type ) . $threshold
             . '|t:' . ( $this->term_embeddings_enabled ? '1' : '0' )
             . '|w:' . $this->term_weight
+            . '|qi:' . ( null === self::$current_intent ? '0' : '1' )
         );
         $cached_results = get_transient( $cache_key );
         if ( $cached_results !== false ) {
@@ -991,37 +1933,133 @@ class AI_Search {
         // outranks any semantic guess — the AI's job is to ADD results
         // below these, not to replace them. Ordered by keyword score
         // (title > content > taxonomies > custom fields), not post date.
+        $lex_candidates = $this->remove_hidden_from_search( (array) $posts );
+        $lex_post_ids   = array_values( array_filter( array_map( function ( $p ) {
+            return isset( $p->ID ) ? (int) $p->ID : 0;
+        }, $lex_candidates ) ) );
+
+        // v1.43.0: prime WP's object cache for the whole batch BEFORE the
+        // scoring loop. Without this, calculate_keyword_score() runs one
+        // SELECT per (post × taxonomy) via wp_get_post_terms + another on
+        // every get_post_meta — a 20-result Woo search did ~100 queries.
+        // update_object_term_cache + _prime_post_caches fetch everything
+        // in two queries and the scoring loop then reads from memory.
+        if ( ! empty( $lex_post_ids ) ) {
+            $pt_arg = is_array( $post_type ) ? $post_type : (array) $post_type;
+            update_object_term_cache( $lex_post_ids, $pt_arg );
+            _prime_post_caches( $lex_post_ids, true, true );
+        }
+
         $lexical_scores = [];
-        foreach ( $this->remove_hidden_from_search( (array) $posts ) as $lex_post ) {
+        foreach ( $lex_candidates as $lex_post ) {
             if ( isset( $exact_scores[ $lex_post->ID ] ) ) {
                 continue; // Already pinned harder in Tier 0.
             }
-            $lexical_scores[ $lex_post->ID ] = $this->calculate_keyword_score( $lex_post, $search_query );
+            $lexical_scores[ $lex_post->ID ] = $this->calculate_keyword_score( $lex_post, $embed_query );
         }
         arsort( $lexical_scores );
         self::$lexical_match_ids = array_keys( $lexical_scores );
 
-        $query_embedding = $this->get_embedding( $search_query );
+        // v1.43.0: $is_query=true keeps the search path off /smart-embed.
+        // The user's query itself should NOT be LLM-enriched — only the
+        // product/content side benefits from that enrichment, and keeping
+        // the query path on /embeddings preserves the <100ms budget for
+        // the search hot path.
+        $query_embedding = $this->get_embedding( $embed_query, true );
+
+        // v1.45.0: truncate + L2-renormalize the query to the stored vector
+        // format. Matches the 1024-dim representation we migrated post vectors
+        // into, so dot(query, stored) === cosine(query, stored).
+        if ( $query_embedding && AI_Search_Vector_Migration::is_v2_active() ) {
+            $query_embedding = AI_Search_Vector_Migration::truncate_and_normalize(
+                $query_embedding,
+                AI_Search_Vector_Migration::TARGET_DIM
+            );
+        }
 
         if ( ! $query_embedding ) {
             // Provider unavailable — still honour exact matches ahead of
             // whatever WordPress found on its own.
             if ( ! empty( $exact_ids ) ) {
                 self::$similarity_scores = $exact_scores;
-                return $this->sync_query_counts( $query, $this->prepend_posts_by_id( $exact_ids, $posts, $post_type ) );
+                return $this->sync_query_counts( $query, $this->apply_intent_to_results( $this->prepend_posts_by_id( $exact_ids, $posts, $post_type ) ) );
             }
-            return $this->sync_query_counts( $query, $this->remove_hidden_from_search( $posts ) );
+            return $this->sync_query_counts( $query, $this->apply_intent_to_results( $this->remove_hidden_from_search( $posts ) ) );
         }
 
         // Reset per-request term similarity cache for this query.
         $this->term_sim_cache = [];
 
-        // Phase one: score posts that have their own content embedding.
-        $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
+        // Fast Search short-circuit (v1.42.0 code, launched for Standard+ in v1.46.0).
+        // When the merchant is on a qualifying plan and has not explicitly
+        // opted out, the service is our source of truth for semantic
+        // ranking. We ask it for candidates + scores, feed them into the
+        // same similarity map the local pipeline would have produced, and
+        // skip both process_posts_in_batches and find_posts_by_term_match.
+        //
+        // If the service returns null (network, 5xx, disabled), we
+        // fall through to the local pipeline untouched. Shopper never
+        // notices the outage.
+        $similarities = null;
+        if ( class_exists( 'AI_Search_Fast_Search' ) && AI_Search_Fast_Search::is_enabled() ) {
+            $candidates = AI_Search_Fast_Search::fetch_candidates( $embed_query, (array) $post_type );
+            if ( null !== $candidates ) {
+                // v1.48.0: when dual is on, re-rank the cloud candidates
+                // locally with the dual pair postmeta. Keeps Fast Search's
+                // sub-30ms candidate selection AND picks up the dual quality
+                // lift on intent queries without a service migration.
+                $dual_rerank = self::is_dual_enabled() && AI_Search_Vector_Migration::is_v2_active();
+                $dual_body_weight = $dual_rerank ? self::dual_body_weight() : 0.0;
+                $dual_scoring     = $dual_rerank
+                    ? (string) get_option( self::OPTION_DUAL_SCORING, self::DUAL_SCORING_DEFAULT )
+                    : self::DUAL_SCORING_DEFAULT;
+
+                $similarities = [];
+                foreach ( $candidates as $c ) {
+                    if ( ! is_array( $c ) || ! isset( $c['post_id'] ) ) continue;
+                    $pid = (int) $c['post_id'];
+                    if ( isset( $exact_scores[ $pid ] ) ) continue; // Tier 0 wins.
+                    // Use the larger of the two service scores. Both are
+                    // in [0, 1] where 1 = perfect match.
+                    $lex = isset( $c['lex_score'] ) ? (float) $c['lex_score'] : 0.0;
+                    $ai  = isset( $c['ai_score'] )  ? (float) $c['ai_score']  : 0.0;
+                    $score = max( $lex, $ai );
+
+                    if ( $dual_rerank ) {
+                        $tv_raw = get_post_meta( $pid, self::META_KEY_TITLE_V2, true );
+                        $bv_raw = get_post_meta( $pid, self::META_KEY_BODY_V2,  true );
+                        if ( ! empty( $tv_raw ) && ! empty( $bv_raw ) ) {
+                            $tv = AI_Search_Vector_Migration::unpack_vector( (string) $tv_raw );
+                            $bv = AI_Search_Vector_Migration::unpack_vector( (string) $bv_raw );
+                            if ( ! empty( $tv ) && ! empty( $bv ) ) {
+                                $dual_ai = self::compute_dual_similarity(
+                                    $query_embedding, $tv, $bv, $dual_scoring, $dual_body_weight
+                                );
+                                // Keep the max of lex vs the combined ai so
+                                // keyword-dominated matches don't lose rank.
+                                $score = max( $lex, $dual_ai );
+                            }
+                        }
+                    }
+
+                    if ( $score >= $threshold ) {
+                        $similarities[ $pid ] = $score;
+                    }
+                }
+                arsort( $similarities );
+            }
+        }
+
+        if ( null === $similarities ) {
+            // Phase one: score posts that have their own content embedding.
+            $similarities = $this->process_posts_in_batches( $query_embedding, $search_query, $post_type, $threshold );
+        }
 
         // Phase two (v1.30.0): posts reachable only through a matching
         // taxonomy term. Union with phase one; term-only hits never lower
-        // a score content matching already earned.
+        // a score content matching already earned. Runs even when Fast
+        // Search generated the candidates - term embeddings live in the
+        // local termmeta and are AI Search's edge over cloud-only rivals.
         $term_candidates = $this->find_posts_by_term_match( $query_embedding, $post_type );
         if ( ! empty( $term_candidates ) ) {
             $term_candidates = array_filter(
@@ -1037,7 +2075,25 @@ class AI_Search {
 
         if ( empty( $similarities ) && empty( $exact_ids ) && empty( $lexical_scores ) ) {
             // Nothing lexical, nothing semantic — try the fallback tiers.
-            return $this->sync_query_counts( $query, $this->enhanced_fallback_search( $search_query, $post_type, $posts ) );
+            $fallback_result = $this->enhanced_fallback_search( $search_query, $post_type, $posts );
+
+            // v1.49.0: if the fallback also found nothing, log this as a
+            // zero-results search. This is the signal merchants need to spot
+            // content / product gaps (shoppers typing things the catalogue
+            // has no answer for).
+            if ( empty( $fallback_result ) && $this->logging_enabled && ! empty( $search_query ) ) {
+                $this->pending_log = [
+                    'query'         => mb_substr( $search_query, 0, 191 ),
+                    'results_total' => 0,
+                    'tier_exact'    => 0,
+                    'tier_lexical'  => 0,
+                    'tier_ai'       => 0,
+                    'top_ids'       => '',
+                    'post_type'     => is_array( $post_type ) ? ( count( $post_type ) === 1 ? reset( $post_type ) : 'any' ) : (string) $post_type,
+                ];
+            }
+
+            return $this->sync_query_counts( $query, $this->apply_intent_to_results( $fallback_result ) );
         }
 
         arsort( $similarities );
@@ -1083,6 +2139,11 @@ class AI_Search {
          * @param array     $similarities Map of post ID => similarity score, sorted desc.
          */
         $posts = apply_filters( 'ai_search_results', $posts, $search_query, $similarities );
+
+        // v1.51.0: apply the parsed intent (price bounds, sale/stock, sort)
+        // to the final ordered set. Happens before the transient write so
+        // the cache always holds what visitors actually saw.
+        $posts = $this->apply_intent_to_results( $posts );
 
         // Cache results for 5 minutes
         set_transient( $cache_key, [
@@ -1545,6 +2606,218 @@ class AI_Search {
     }
 
     /**
+     * Whether natural-language query intent parsing is enabled (v1.51.0).
+     *
+     * On by default on every plan — the regex tier costs nothing. Kill
+     * switch: `wp option set ai_search_query_intent_enabled 0`.
+     *
+     * @since 1.51.0
+     * @return bool
+     */
+    public static function query_intent_enabled() {
+        return (bool) get_option( 'ai_search_query_intent_enabled', true );
+    }
+
+    /**
+     * Parsed intent of the current search, or null when the query carried
+     * no constraints. For badges, debug output and the Insights tab.
+     *
+     * @since 1.51.0
+     * @return array|null
+     */
+    public static function get_current_intent() {
+        return self::$current_intent;
+    }
+
+    /**
+     * Apply the current search's parsed intent to a final result set:
+     * price / sale / stock constraints as a filter, then the sort hint.
+     *
+     * ADDITIVE INVARIANT: a parsed constraint must never empty a result
+     * set the tiers earned. When the filter removes everything, the
+     * unfiltered set is kept (relaxed) and only the sort hint applies —
+     * a false-positive price match can cost ordering, never results.
+     *
+     * @since 1.51.0
+     *
+     * @param array $posts Final ordered WP_Post list (any tier mix).
+     * @return array
+     */
+    private function apply_intent_to_results( $posts ) {
+        $intent = self::$current_intent;
+        if ( empty( $intent ) || empty( $posts ) || ! is_array( $posts ) ) {
+            return $posts;
+        }
+
+        $filtered = self::filter_posts_by_intent( $posts, $intent );
+        if ( empty( $filtered ) ) {
+            $filtered = $posts;
+        }
+
+        return self::sort_posts_by_intent( $filtered, $intent );
+    }
+
+    /**
+     * Filter a post list by the intent's price / sale / stock constraints.
+     *
+     * Price, sale and stock constraints imply PRODUCT intent: posts that
+     * cannot have a price drop out here (the additive fallback in
+     * apply_intent_to_results restores everything when that empties the
+     * set). Without WooCommerce the constraints are ignored entirely —
+     * there is no price concept to filter on, so we don't guess.
+     *
+     * @since 1.51.0
+     *
+     * @param array $posts  WP_Post list.
+     * @param array $intent Output of AI_Search_Query_Intent::parse().
+     * @return array
+     */
+    public static function filter_posts_by_intent( array $posts, array $intent ) {
+        $has_price     = ( null !== $intent['price_min'] || null !== $intent['price_max'] );
+        $needs_product = $has_price || ! empty( $intent['on_sale'] ) || ! empty( $intent['in_stock'] );
+
+        if ( ! $needs_product ) {
+            return $posts; // Sort-only intents filter nothing.
+        }
+        if ( ! class_exists( 'WooCommerce' ) ) {
+            return $posts;
+        }
+
+        $out = [];
+        foreach ( $posts as $post ) {
+            $pid = isset( $post->ID ) ? (int) $post->ID : 0;
+            if ( ! $pid ) {
+                continue;
+            }
+            if ( 'product' !== get_post_type( $post ) ) {
+                continue;
+            }
+            if ( self::product_passes_intent( self::product_facts( $pid ), $intent ) ) {
+                $out[] = $post;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Pure predicate: does a product's price/sale/stock facts satisfy the
+     * intent's constraints? Unit-tested in tests/unit/QueryIntentTest.php.
+     *
+     * @since 1.51.0
+     *
+     * @param array $facts  [ price => float|null, on_sale => bool, in_stock => bool ].
+     * @param array $intent Output of AI_Search_Query_Intent::parse().
+     * @return bool
+     */
+    public static function product_passes_intent( array $facts, array $intent ) {
+        $price = isset( $facts['price'] ) ? $facts['price'] : null;
+
+        if ( null !== $intent['price_min'] && ( null === $price || $price < $intent['price_min'] ) ) {
+            return false;
+        }
+        if ( null !== $intent['price_max'] && ( null === $price || $price > $intent['price_max'] ) ) {
+            return false;
+        }
+        if ( ! empty( $intent['on_sale'] ) && empty( $facts['on_sale'] ) ) {
+            return false;
+        }
+        if ( ! empty( $intent['in_stock'] ) && empty( $facts['in_stock'] ) ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Reorder a post list by the intent's sort hint, if any.
+     *
+     * Deliberately overrides tier ordering: when the shopper asked for
+     * "cheapest", price beats tier pinning. Posts without the sort key
+     * (no price, no rating) sink to the bottom.
+     *
+     * @since 1.51.0
+     *
+     * @param array $posts  WP_Post list.
+     * @param array $intent Output of AI_Search_Query_Intent::parse().
+     * @return array
+     */
+    public static function sort_posts_by_intent( array $posts, array $intent ) {
+        if ( empty( $intent['sort'] ) || count( $posts ) < 2 ) {
+            return $posts;
+        }
+
+        $sort = $intent['sort'];
+        $asc  = ( 'price_asc' === $sort );
+        $key  = function ( $post ) use ( $sort ) {
+            $pid = isset( $post->ID ) ? (int) $post->ID : 0;
+            switch ( $sort ) {
+                case 'price_asc':
+                case 'price_desc':
+                    $facts = self::product_facts( $pid );
+                    if ( null === $facts['price'] ) {
+                        // No price: bottom of the list either way.
+                        return ( 'price_asc' === $sort ) ? PHP_FLOAT_MAX : -PHP_FLOAT_MAX;
+                    }
+                    return (float) $facts['price'];
+                case 'rating':
+                    return (float) get_post_meta( $pid, '_wc_average_rating', true );
+                case 'date':
+                    return isset( $post->post_date ) ? (int) strtotime( $post->post_date ) : 0;
+            }
+            return 0.0;
+        };
+
+        usort( $posts, function ( $a, $b ) use ( $key, $asc ) {
+            $ka = $key( $a );
+            $kb = $key( $b );
+            return $asc ? ( $ka <=> $kb ) : ( $kb <=> $ka );
+        } );
+
+        return $posts;
+    }
+
+    /**
+     * Price / sale / stock facts for one product, cached per request.
+     *
+     * Uses wc_get_product when available (variable products report their
+     * minimum variation price); falls back to raw postmeta otherwise.
+     *
+     * @since 1.51.0
+     *
+     * @param int $post_id Product post ID.
+     * @return array [ price => float|null, on_sale => bool, in_stock => bool ].
+     */
+    private static function product_facts( $post_id ) {
+        if ( isset( self::$product_facts_cache[ $post_id ] ) ) {
+            return self::$product_facts_cache[ $post_id ];
+        }
+
+        $facts = [ 'price' => null, 'on_sale' => false, 'in_stock' => true ];
+
+        if ( function_exists( 'wc_get_product' ) ) {
+            $product = wc_get_product( $post_id );
+            if ( $product ) {
+                $price             = $product->get_price();
+                $facts['price']    = ( '' === $price || null === $price ) ? null : (float) $price;
+                $facts['on_sale']  = (bool) $product->is_on_sale();
+                $facts['in_stock'] = (bool) $product->is_in_stock();
+
+                self::$product_facts_cache[ $post_id ] = $facts;
+                return $facts;
+            }
+        }
+
+        $price_raw         = get_post_meta( $post_id, '_price', true );
+        $facts['price']    = ( '' === (string) $price_raw ) ? null : (float) $price_raw;
+        $facts['on_sale']  = '' !== (string) get_post_meta( $post_id, '_sale_price', true );
+        $facts['in_stock'] = 'outofstock' !== get_post_meta( $post_id, '_stock_status', true );
+
+        self::$product_facts_cache[ $post_id ] = $facts;
+        return $facts;
+    }
+
+    /**
      * Process posts in batches to avoid memory issues on large sites.
      *
      * @param array        $query_embedding The search query embedding.
@@ -1570,18 +2843,48 @@ class AI_Search {
         // Exclude WooCommerce products hidden from search (v1.27.0).
         $hidden_sql = $this->get_hidden_from_search_sql();
 
+        // v1.45.0: switch between the legacy JSON postmeta ('_ai_search_embedding')
+        // and the packed binary postmeta ('_ai_search_embedding_v2') based on
+        // the migration flag. One hot path, both formats.
+        $use_v2       = AI_Search_Vector_Migration::is_v2_active();
+        $meta_key_sql = $use_v2 ? AI_Search_Vector_Migration::META_KEY_V2 : AI_Search_Vector_Migration::META_KEY_V1;
+
+        // v1.48.0: dual-vector read path. Requires v2 as the single-vector
+        // fallback (both halves use the same packed format). When enabled,
+        // the batch SELECT also pulls the dual pair in the same round-trip,
+        // so switching between dual and single is a per-row decision in
+        // memory — no extra DB queries per candidate.
+        $use_dual         = $use_v2 && self::is_dual_enabled();
+        $dual_body_weight = $use_dual ? self::dual_body_weight() : 0.0;
+        $dual_scoring     = $use_dual
+            ? (string) get_option( self::OPTION_DUAL_SCORING, self::DUAL_SCORING_DEFAULT )
+            : self::DUAL_SCORING_DEFAULT;
+        $dual_select_sql  = $use_dual
+            ? ', pmt.meta_value as title_vec, pmb.meta_value as body_vec'
+            : '';
+        $dual_join_sql    = $use_dual
+            ? $wpdb->prepare(
+                " LEFT JOIN {$wpdb->postmeta} pmt ON p.ID = pmt.post_id AND pmt.meta_key = %s
+                  LEFT JOIN {$wpdb->postmeta} pmb ON p.ID = pmb.post_id AND pmb.meta_key = %s",
+                self::META_KEY_TITLE_V2,
+                self::META_KEY_BODY_V2
+            )
+            : '';
+
         while ( $total_processed < $max_posts ) {
             // Fetch batch of post IDs with embeddings
             $batch_posts = $wpdb->get_results( $wpdb->prepare(
-                "SELECT p.ID, pm.meta_value as embedding_json
+                "SELECT p.ID, pm.meta_value as embedding_json" . $dual_select_sql . "
                  FROM {$wpdb->posts} p
-                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id"
+                 . $dual_join_sql . "
                  WHERE p.post_type IN ({$post_type_sql})
                  AND p.post_status = 'publish'
-                 AND pm.meta_key = '_ai_search_embedding'"
+                 AND pm.meta_key = %s"
                  . $hidden_sql . "
                  ORDER BY p.post_date DESC
                  LIMIT %d OFFSET %d",
+                $meta_key_sql,
                 $batch_size,
                 $offset
             ) );
@@ -1591,16 +2894,41 @@ class AI_Search {
             }
 
             foreach ( $batch_posts as $row ) {
-                $embedding = json_decode( $row->embedding_json, true );
-                if ( ! empty( $embedding['embedding'] ) ) {
-                    $embedding = $embedding['embedding'];
-                }
+                if ( $use_v2 ) {
+                    // v2: packed binary, pre-normalized → dot product = cosine.
+                    $embedding = AI_Search_Vector_Migration::unpack_vector( (string) $row->embedding_json );
+                    if ( empty( $embedding ) ) {
+                        continue;
+                    }
 
-                if ( empty( $embedding ) || ! is_array( $embedding ) ) {
-                    continue;
+                    // v1.48.0: when dual is on AND this post has both halves,
+                    // override the single-vector score with the combined one.
+                    // Posts without a dual pair (yet to backfill, or newly
+                    // published pre-opt-in) silently keep the single-vector
+                    // score — the hot path stays correct for everyone.
+                    if ( $use_dual && ! empty( $row->title_vec ) && ! empty( $row->body_vec ) ) {
+                        $tv = AI_Search_Vector_Migration::unpack_vector( (string) $row->title_vec );
+                        $bv = AI_Search_Vector_Migration::unpack_vector( (string) $row->body_vec );
+                        if ( ! empty( $tv ) && ! empty( $bv ) ) {
+                            $final_score = self::compute_dual_similarity(
+                                $query_embedding, $tv, $bv, $dual_scoring, $dual_body_weight
+                            );
+                        } else {
+                            $final_score = AI_Search_Vector_Migration::dot( $query_embedding, $embedding );
+                        }
+                    } else {
+                        $final_score = AI_Search_Vector_Migration::dot( $query_embedding, $embedding );
+                    }
+                } else {
+                    $embedding = json_decode( $row->embedding_json, true );
+                    if ( ! empty( $embedding['embedding'] ) ) {
+                        $embedding = $embedding['embedding'];
+                    }
+                    if ( empty( $embedding ) || ! is_array( $embedding ) ) {
+                        continue;
+                    }
+                    $final_score = $this->calculate_similarity( $query_embedding, $embedding );
                 }
-
-                $final_score = $this->calculate_similarity( $query_embedding, $embedding );
 
                 // v1.26.0: additive boost from the post's best-matching taxonomy term.
                 if ( $this->term_embeddings_enabled && $this->term_weight > 0 ) {
@@ -1619,6 +2947,16 @@ class AI_Search {
 
             // Free memory
             unset( $batch_posts );
+
+            // v1.43.0: early exit. The caller only renders ~10-30 posts
+            // per page and merge_tiers caps the semantic tier anyway, so
+            // once we've collected 100 above-threshold candidates there
+            // is no ranking value in continuing to scan the catalogue.
+            // Saves 50-150ms on sites with 2000+ embedded posts without
+            // changing visible results.
+            if ( count( $similarities ) >= 100 ) {
+                break;
+            }
         }
 
         return $similarities;
@@ -1673,11 +3011,18 @@ class AI_Search {
 
         // Every term that has an embedding, with its taxonomy so the
         // admin's opt-out list can be honoured without extra queries.
+        //
+        // v1.43.0: capped at 500 rows. The pipeline only keeps the top
+        // 25 matched terms downstream (line below), so loading every
+        // term + JSON-decoding every vector was wasteful on sites with
+        // thousands of categories/attributes. 500 covers any realistic
+        // catalogue without the memory + decode cost of unbounded loads.
         $rows = $wpdb->get_results(
             "SELECT tm.term_id, tt.term_taxonomy_id, tt.taxonomy, tm.meta_value AS embedding_json
              FROM {$wpdb->termmeta} tm
              INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_id = tm.term_id
-             WHERE tm.meta_key = '_ai_search_term_embedding'"
+             WHERE tm.meta_key = '_ai_search_term_embedding'
+             LIMIT 500"
         );
         if ( empty( $rows ) ) {
             return [];
@@ -1702,7 +3047,16 @@ class AI_Search {
                     $this->term_sim_cache[ $term_id ] = 0.0;
                     continue;
                 }
-                $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                // v1.45.0: same v2 dimensionality bridge as compute_max_term_similarity.
+                if ( AI_Search_Vector_Migration::is_v2_active() ) {
+                    $decoded = AI_Search_Vector_Migration::truncate_and_normalize(
+                        $decoded,
+                        AI_Search_Vector_Migration::TARGET_DIM
+                    );
+                    $sim     = AI_Search_Vector_Migration::dot( $query_embedding, $decoded );
+                } else {
+                    $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                }
                 $this->term_sim_cache[ $term_id ] = $sim;
             }
 
@@ -1863,6 +3217,96 @@ class AI_Search {
     }
 
     /**
+     * Summary counts from the search log over a time window.
+     *
+     * Used by the dashboard widget and the weekly email digest.
+     *
+     * @since 1.49.0
+     *
+     * @param int $days Window size in days (default 7).
+     * @return array{total:int, rescued:int, no_results:int}
+     */
+    public static function logs_summary( $days = 7 ) {
+        global $wpdb;
+        $table = self::log_table();
+        $since = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, (int) $days ) * DAY_IN_SECONDS ) );
+        $row = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $wpdb->prepare(
+                "SELECT
+                    COUNT(*) AS total,
+                    SUM( CASE WHEN tier_ai > 0 THEN 1 ELSE 0 END ) AS rescued,
+                    SUM( CASE WHEN results_total = 0 THEN 1 ELSE 0 END ) AS no_results
+                 FROM {$table}
+                 WHERE created_at >= %s",
+                $since
+            ),
+            ARRAY_A
+        );
+        return [
+            'total'      => (int) ( $row['total']      ?? 0 ),
+            'rescued'    => (int) ( $row['rescued']    ?? 0 ),
+            'no_results' => (int) ( $row['no_results'] ?? 0 ),
+        ];
+    }
+
+    /**
+     * Top rescued (non-zero-results) searches in a time window.
+     *
+     * @since 1.49.0
+     *
+     * @param int $days  Window size in days.
+     * @param int $limit Row cap.
+     * @return array<int,object{query:string,hits:int,last_seen:string}>
+     */
+    public static function top_searches_since( $days = 7, $limit = 10 ) {
+        global $wpdb;
+        $table = self::log_table();
+        $since = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, (int) $days ) * DAY_IN_SECONDS ) );
+        return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $wpdb->prepare(
+                "SELECT query, COUNT(*) AS hits, MAX(created_at) AS last_seen
+                 FROM {$table}
+                 WHERE created_at >= %s AND results_total > 0
+                 GROUP BY query
+                 ORDER BY hits DESC, last_seen DESC
+                 LIMIT %d",
+                $since,
+                max( 1, (int) $limit )
+            )
+        );
+    }
+
+    /**
+     * Top no-results searches (results_total = 0) in a time window.
+     *
+     * Content gap report: queries shoppers type that the catalogue can't
+     * answer. Grouped by query, ordered by hits, capped.
+     *
+     * @since 1.49.0
+     *
+     * @param int $days  Window size in days.
+     * @param int $limit Row cap.
+     * @return array<int,object{query:string,hits:int,last_seen:string}>
+     */
+    public static function top_no_results_since( $days = 7, $limit = 10 ) {
+        global $wpdb;
+        $table = self::log_table();
+        $since = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, (int) $days ) * DAY_IN_SECONDS ) );
+        return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            $wpdb->prepare(
+                "SELECT query, COUNT(*) AS hits, MAX(created_at) AS last_seen
+                 FROM {$table}
+                 WHERE created_at >= %s AND results_total = 0
+                 GROUP BY query
+                 ORDER BY hits DESC, last_seen DESC
+                 LIMIT %d",
+                $since,
+                max( 1, (int) $limit )
+            )
+        );
+    }
+
+    /**
      * Create the search log table when missing, and schedule the daily
      * retention cleanup. Runs on plugins_loaded so sites that update the
      * plugin (rather than activate it) also get the table.
@@ -1883,6 +3327,37 @@ class AI_Search {
         if ( ! wp_next_scheduled( 'ai_search_purge_logs' ) ) {
             wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ai_search_purge_logs' );
         }
+    }
+
+    /**
+     * v1.44.1 one-shot migration: flip `ai_search_api_key` and
+     * `ai_search_service_token` from autoload=yes to autoload=no so these
+     * secret-bearing options stop being loaded into the alloptions cache
+     * on every page request. Any plugin/theme on the install could
+     * previously read either value via a plain `get_option()` with no
+     * capability check because the option sat in the shared cache.
+     *
+     * The migration runs exactly once per install, tracked via the
+     * `ai_search_autoload_migrated` option (stored itself with autoload=no).
+     *
+     * @since 1.44.1
+     */
+    public function maybe_disable_secret_autoload() {
+        if ( get_option( 'ai_search_autoload_migrated' ) === '1' ) {
+            return;
+        }
+        foreach ( [ 'ai_search_api_key', 'ai_search_service_token' ] as $opt ) {
+            $value = get_option( $opt, null );
+            if ( null === $value ) {
+                continue;
+            }
+            // delete + add is the compat idiom for forcing autoload=no on
+            // an option that already exists with autoload=yes. `update_option`
+            // alone will not change the autoload flag of an existing row.
+            delete_option( $opt );
+            add_option( $opt, $value, '', false );
+        }
+        add_option( 'ai_search_autoload_migrated', '1', '', false );
     }
 
     /**
@@ -2065,7 +3540,18 @@ class AI_Search {
                     continue;
                 }
 
-                $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                // v1.45.0: when post vectors are v2 (1024-dim), truncate the
+                // term vector to match on the fly. Cached by term_id so this
+                // only happens once per unique term per request.
+                if ( AI_Search_Vector_Migration::is_v2_active() ) {
+                    $decoded = AI_Search_Vector_Migration::truncate_and_normalize(
+                        $decoded,
+                        AI_Search_Vector_Migration::TARGET_DIM
+                    );
+                    $sim     = AI_Search_Vector_Migration::dot( $query_embedding, $decoded );
+                } else {
+                    $sim = $this->calculate_similarity( $query_embedding, $decoded );
+                }
                 $this->term_sim_cache[ $term_id ] = $sim;
             }
 
@@ -2258,7 +3744,6 @@ class AI_Search {
         return $score;
     }
 
-
     /**
      * Enhanced fallback search when AI search finds no results.
      *
@@ -2272,7 +3757,7 @@ class AI_Search {
         $original_posts = $this->remove_hidden_from_search( $original_posts );
 
         // Get query embedding for similarity calculation
-        $query_embedding = $this->get_embedding( $search_query );
+        $query_embedding = $this->get_embedding( $search_query, true );
 
         // Get current threshold (with admin override support)
         $threshold = $this->similarity_threshold;
@@ -2456,6 +3941,7 @@ class AI_Search {
                     'post_status' => 'publish',
                     'posts_per_page' => 10,
                     's' => $word,
+                    'ai_search_skip' => 1, // Break the filter_search_results recursion (v1.48.3).
                 ] ) );
                 
                 if ( ! empty( $word_results ) ) {
@@ -2480,6 +3966,7 @@ class AI_Search {
             'post_status' => 'publish',
             'posts_per_page' => 15,
             's' => $search_query,
+            'ai_search_skip' => 1, // Break the filter_search_results recursion (v1.48.3).
             'meta_query' => [
                 [
                     'key' => '_ai_search_embedding',
@@ -2595,84 +4082,49 @@ class AI_Search {
             return $title;
         }
 
-        // Check visibility permission
-        $badge_public = get_option( 'ai_search_badge_public', false );
+        // v1.37.0: badge now ONLY appears on genuine AI-tier results.
+        // If the post was exact-matched (SKU/title), lexical-matched (WP
+        // native keyword hit) or came from the fallback (no embedding),
+        // no badge is shown — those results look like "normal" search
+        // results because they *are* normal. The badge earns its place
+        // only when the AI surfaced something the other tiers would have
+        // missed.
+        //
+        // Visibility gate: `ai_search_badge_public` (default true in 1.37.0)
+        // lets merchants who want unbranded search results turn it off.
+        // Editors/admins always see it regardless — they need to be able
+        // to spot AI results while tuning the plugin. Default flip from
+        // false to true is intentional: opting in to transparency for the
+        // 90%+ who never touch the setting.
+        $badge_public = get_option( 'ai_search_badge_public', true );
         if ( ! $badge_public && ! current_user_can( 'edit_posts' ) ) {
             return $title;
         }
 
-        $icon_url = AI_SEARCH_URL . 'assets/icon.svg';
-        $is_ai_result = isset( self::$similarity_scores[ $post_id ] );
+        $has_score  = isset( self::$similarity_scores[ $post_id ] );
+        $is_exact   = self::is_exact_match( $post_id );
+        $is_lexical = self::is_lexical_match( $post_id );
 
-        if ( $is_ai_result && self::is_exact_match( $post_id ) ) {
-            // Pinned exact SKU / title match — not an AI score.
-            if ( $badge_public ) {
-                $tooltip = __( 'This result matches your search exactly (SKU or title).', 'ai-search' );
-            } else {
-                $tooltip = __( 'Exact match - This badge is only visible to editors and administrators.', 'ai-search' );
-            }
-
-            $badge = sprintf(
-                '<span class="ai-search-badge ai-search-badge-exact" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
-                esc_attr( $tooltip ),
-                esc_url( $icon_url ),
-                esc_attr__( 'AI Search', 'ai-search' ),
-                esc_html__( 'Exact Match', 'ai-search' )
-            );
-        } elseif ( $is_ai_result && self::is_lexical_match( $post_id ) ) {
-            // Tier 1: WordPress keyword match, shown ahead of semantic extras.
-            if ( $badge_public ) {
-                $tooltip = __( 'This result contains your search words.', 'ai-search' );
-            } else {
-                $tooltip = __( 'Keyword match - This badge is only visible to editors and administrators.', 'ai-search' );
-            }
-
-            $badge = sprintf(
-                '<span class="ai-search-badge ai-search-badge-lexical" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
-                esc_attr( $tooltip ),
-                esc_url( $icon_url ),
-                esc_attr__( 'AI Search', 'ai-search' ),
-                esc_html__( 'Keyword Match', 'ai-search' )
-            );
-        } elseif ( $is_ai_result ) {
-            // AI Search result with similarity score
-            $score = self::$similarity_scores[ $post_id ];
-            // Clamp score percentage to 0-100 range
-            $score_percent = max( 0, min( 100, round( $score * 100 ) ) );
-
-            // Show different tooltip based on visibility setting
-            if ( $badge_public ) {
-                $tooltip = __( 'This result was found using AI-powered semantic search.', 'ai-search' );
-            } else {
-                $tooltip = __( 'This badge is only visible to editors and administrators.', 'ai-search' );
-            }
-
-            $badge = sprintf(
-                '<span class="ai-search-badge" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s <span class="ai-search-badge-score">%d%%</span></span>',
-                esc_attr( $tooltip ),
-                esc_url( $icon_url ),
-                esc_attr__( 'AI Search', 'ai-search' ),
-                esc_html__( 'AI Search Result', 'ai-search' ),
-                $score_percent
-            );
-        } else {
-            // Fallback result (no AI similarity score)
-            if ( $badge_public ) {
-                $tooltip = __( 'This result was found using fallback search (no AI embedding available).', 'ai-search' );
-            } else {
-                $tooltip = __( 'Fallback result - This badge is only visible to editors and administrators.', 'ai-search' );
-            }
-
-            $badge = sprintf(
-                '<span class="ai-search-badge ai-search-badge-fallback" title="%s"><img src="%s" alt="%s" class="ai-search-badge-icon" />%s</span>',
-                esc_attr( $tooltip ),
-                esc_url( $icon_url ),
-                esc_attr__( 'AI Search', 'ai-search' ),
-                esc_html__( 'Fallback Result', 'ai-search' )
-            );
+        if ( ! $has_score || $is_exact || $is_lexical ) {
+            return $title;
         }
 
-        return $badge . '<br>' . $title;
+        $tooltip = __( 'This search result was generated by an AI system.', 'ai-search' );
+
+        // No `title` attribute — that triggers the browser's default OS
+        // tooltip (yellow on macOS, grey on Windows) which we cannot style.
+        // The visual tooltip is CSS-only via `data-tooltip` + `::after`.
+        // `aria-label` keeps screen readers covered.
+        // Empty span — the visual is just the coloured dot, the tooltip on
+        // hover explains what it means. Removed the literal "AI" text in
+        // 1.38.0 after it kept overflowing serif titles.
+        $badge = sprintf(
+            '<span class="ai-search-mini-badge" data-tooltip="%s" aria-label="%s" tabindex="0"></span>',
+            esc_attr( $tooltip ),
+            esc_attr( $tooltip )
+        );
+
+        return $title . ' ' . $badge;
     }
 
     /**
@@ -2682,254 +4134,88 @@ class AI_Search {
         if ( ! is_search() ) {
             return;
         }
-
-        // Check visibility permission
-        $badge_public = get_option( 'ai_search_badge_public', false );
-        if ( ! $badge_public && ! current_user_can( 'edit_posts' ) ) {
-            return;
-        }
+        // Always emit the CSS on search pages. Badge visibility is decided
+        // per post inside add_ai_search_badge() (only genuine AI results).
+        //
+        // Tooltip bg + text color are configurable in Appearance tab
+        // (v1.37.0). We inline them into CSS custom properties so a
+        // merchant change takes effect on the next page load — no
+        // cache-busting needed.
+        $tooltip_bg    = get_option( 'ai_search_tooltip_bg', '#231a4f' );
+        $tooltip_color = get_option( 'ai_search_tooltip_color', '#ffffff' );
         ?>
         <style id="ai-search-badge-styles">
-            .ai-search-badge {
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-                background: #3a3a3a;
-                color: #fff;
-                font-size: 10px;
-                font-weight: 600;
-                padding: 6px 12px;
-                border-radius: 4px;
-                margin-bottom: 4px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
+            .ai-search-mini-badge {
+                --tt-bg: <?php echo esc_attr( $tooltip_bg ); ?>;
+                --tt-color: <?php echo esc_attr( $tooltip_color ); ?>;
+                position: relative;
+                display: inline-block;
+                /* 0.3em = about a third of a capital letter's height.
+                   Deliberately small so the dot reads as a subtle marker,
+                   not a badge. */
+                width: 0.3em;
+                height: 0.3em;
+                margin: 0 0 0 0.35em;
+                padding: 0;
+                vertical-align: middle;
+                top: -0.1em;
+                /* Friendly green rather than brand purple. Feels welcoming
+                   next to a search result title. */
+                background: #22c55e;
+                border-radius: 50%;
+                box-shadow: 0 0.02em 0.06em rgba(34, 197, 94, 0.5);
+                cursor: help;
+                text-decoration: none;
+                outline: none;
             }
-            .ai-search-badge-icon {
-                width: 14px;
-                height: 14px;
+
+            /* Custom tooltip (CSS-only, no JS). Uses data-tooltip attr so
+               the browser never renders its own OS tooltip (we removed the
+               `title` attribute for exactly this reason). */
+            .ai-search-mini-badge::after,
+            .ai-search-mini-badge::before {
+                position: absolute;
+                left: 50%;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 120ms ease 80ms;
+                z-index: 100;
             }
-            .ai-search-badge-score {
-                margin-left: 4px;
+            .ai-search-mini-badge::after {
+                content: attr(data-tooltip);
+                bottom: calc(100% + 8px);
+                transform: translateX(-50%);
+                width: max-content;
+                max-width: 240px;
+                padding: 7px 11px;
+                background: var(--tt-bg);
+                color: var(--tt-color);
                 font-size: 11px;
-                font-weight: 700;
-                background: rgba(255,255,255,0.2);
-                padding: 2px 6px;
-                border-radius: 3px;
+                font-weight: 500;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                letter-spacing: 0.01em;
+                line-height: 1.45;
+                text-align: center;
+                text-transform: none;
+                white-space: normal;
+                border-radius: 5px;
+                box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
             }
-            .ai-search-badge-fallback {
-                background: #dc3545;
-                opacity: 0.85;
+            .ai-search-mini-badge::before {
+                content: '';
+                bottom: calc(100% + 3px);
+                transform: translateX(-50%);
+                border: 5px solid transparent;
+                border-top-color: var(--tt-bg);
             }
-            .ai-search-badge-exact {
-                background: #1e7e34;
-            }
-            .ai-search-badge-lexical {
-                background: #0a4b78;
+            .ai-search-mini-badge:hover::after,
+            .ai-search-mini-badge:hover::before,
+            .ai-search-mini-badge:focus::after,
+            .ai-search-mini-badge:focus::before {
+                opacity: 1;
             }
         </style>
         <?php
-    }
-
-    /**
-     * Add frontend threshold slider for admins on search results pages.
-     */
-    public function add_frontend_threshold_slider() {
-        // Only show on search results pages for admins
-        if ( ! is_search() || ! current_user_can( 'manage_options' ) ) {
-            return;
-        }
-
-        $current_threshold = $this->similarity_threshold;
-
-        // Use override value if set
-        if ( isset( $_GET['ai_threshold'] ) ) {
-            $current_threshold = floatval( $_GET['ai_threshold'] );
-            $current_threshold = max( 0.1, min( 1.0, $current_threshold ) );
-        }
-
-        $current_percent = round( $current_threshold * 100 );
-        $search_query = get_search_query();
-        ?>
-        <div id="ai-search-frontend-slider" style="position: fixed; bottom: 20px; right: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; width: 320px; max-width: calc(100vw - 40px);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <strong style="font-size: 14px;">AI Search Threshold</strong>
-                <button id="ai-search-close-slider" style="background: none; border: none; font-size: 20px; cursor: pointer; padding: 0; line-height: 1;">&times;</button>
-            </div>
-
-            <div style="margin-bottom: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                    <span style="font-size: 12px; color: #666;">Current Value:</span>
-                    <output id="ai-search-frontend-output" style="font-size: 16px; font-weight: 600; color: #2271b1;"><?php echo $current_percent; ?>%</output>
-                </div>
-                <input type="range"
-                       id="ai-search-frontend-threshold"
-                       min="10"
-                       max="100"
-                       step="1"
-                       value="<?php echo esc_attr( $current_percent ); ?>"
-                       style="width: 100%; margin: 10px 0;">
-                <div style="display: flex; justify-content: space-between; font-size: 10px; color: #666; margin-bottom: 10px;">
-                    <span>10% - Very Broad</span>
-                    <span>100% - Exact</span>
-                </div>
-            </div>
-
-            <div id="ai-search-frontend-indicator" style="padding: 12px; border-left: 3px solid #2271b1; background: #f0f6fc; border-radius: 4px; margin-bottom: 15px;">
-                <div style="font-size: 11px; font-weight: 600; color: #2271b1; margin-bottom: 3px;">Balanced Search</div>
-                <div style="font-size: 11px; color: #495057;">Good balance between precision and coverage.</div>
-            </div>
-
-            <div style="display: flex; gap: 8px;">
-                <button id="ai-search-test-threshold" class="ai-search-btn-test" style="flex: 1; background: #2271b1; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;">Test</button>
-                <button id="ai-search-save-threshold" class="ai-search-btn-save" style="flex: 1; background: #00a32a; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600;">Save</button>
-            </div>
-
-            <div id="ai-search-message" style="margin-top: 10px; padding: 8px; border-radius: 4px; font-size: 11px; display: none;"></div>
-        </div>
-
-        <script>
-        (function() {
-            var slider = document.getElementById('ai-search-frontend-threshold');
-            var output = document.getElementById('ai-search-frontend-output');
-            var indicator = document.getElementById('ai-search-frontend-indicator');
-            var testBtn = document.getElementById('ai-search-test-threshold');
-            var saveBtn = document.getElementById('ai-search-save-threshold');
-            var closeBtn = document.getElementById('ai-search-close-slider');
-            var message = document.getElementById('ai-search-message');
-            var container = document.getElementById('ai-search-frontend-slider');
-
-            slider.oninput = function() {
-                var percent = this.value;
-                var decimal = (percent / 100).toFixed(2);
-                output.textContent = percent + '%';
-                updateIndicator(parseFloat(decimal));
-            };
-
-            function updateIndicator(threshold) {
-                var label, description, color, bg;
-
-                if (threshold < 0.30) {
-                    label = 'Very Broad Search';
-                    description = 'Returns almost everything, even loosely related content.';
-                    color = '#8B0000';
-                    bg = '#fff0f0';
-                } else if (threshold < 0.60) {
-                    label = 'Broad Search';
-                    description = 'Many results including loosely related content.';
-                    color = '#d63638';
-                    bg = '#fff5f5';
-                } else if (threshold < 0.70) {
-                    label = 'Balanced Search';
-                    description = 'Good balance between precision and coverage.';
-                    color = '#2271b1';
-                    bg = '#f0f6fc';
-                } else if (threshold < 0.80) {
-                    label = 'Precise Search';
-                    description = 'More targeted results with higher relevance.';
-                    color = '#dba617';
-                    bg = '#fffbf0';
-                } else {
-                    label = 'Very Strict Matching';
-                    description = 'Only highly similar results.';
-                    color = '#00a32a';
-                    bg = '#f0fdf4';
-                }
-
-                indicator.style.borderLeftColor = color;
-                indicator.style.background = bg;
-                indicator.innerHTML = '<div style="font-size: 11px; font-weight: 600; color: ' + color + '; margin-bottom: 3px;">' + label + '</div>' +
-                                    '<div style="font-size: 11px; color: #495057;">' + description + '</div>';
-            }
-
-            testBtn.onclick = function() {
-                var percent = slider.value;
-                var decimal = (percent / 100).toFixed(2);
-                var url = new URL(window.location.href);
-                url.searchParams.set('ai_threshold', decimal);
-                window.location.href = url.toString();
-            };
-
-            saveBtn.onclick = function() {
-                var percent = slider.value;
-                var decimal = (percent / 100).toFixed(2);
-
-                saveBtn.textContent = 'Saving...';
-                saveBtn.disabled = true;
-
-                var formData = new FormData();
-                formData.append('action', 'ai_search_update_threshold');
-                formData.append('nonce', '<?php echo wp_create_nonce( "ai_search_update_threshold" ); ?>');
-                formData.append('threshold', decimal);
-
-                fetch('<?php echo admin_url( "admin-ajax.php" ); ?>', {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        showMessage('Threshold saved successfully!', 'success');
-                        saveBtn.textContent = 'Save';
-                        saveBtn.disabled = false;
-
-                        // Remove override parameter and reload
-                        setTimeout(function() {
-                            var url = new URL(window.location.href);
-                            url.searchParams.delete('ai_threshold');
-                            window.location.href = url.toString();
-                        }, 1000);
-                    } else {
-                        showMessage('Failed to save threshold.', 'error');
-                        saveBtn.textContent = 'Save';
-                        saveBtn.disabled = false;
-                    }
-                })
-                .catch(error => {
-                    showMessage('Error: ' + error.message, 'error');
-                    saveBtn.textContent = 'Save';
-                    saveBtn.disabled = false;
-                });
-            };
-
-            closeBtn.onclick = function() {
-                container.style.display = 'none';
-            };
-
-            function showMessage(text, type) {
-                message.textContent = text;
-                message.style.display = 'block';
-                message.style.background = type === 'success' ? '#d4edda' : '#f8d7da';
-                message.style.color = type === 'success' ? '#155724' : '#721c24';
-                message.style.border = '1px solid ' + (type === 'success' ? '#c3e6cb' : '#f5c6cb');
-
-                setTimeout(function() {
-                    message.style.display = 'none';
-                }, 3000);
-            }
-
-            // Initialize indicator
-            updateIndicator(<?php echo $current_threshold; ?>);
-        })();
-        </script>
-        <?php
-    }
-
-    /**
-     * AJAX handler to update threshold setting.
-     */
-    public function ajax_update_threshold() {
-        check_ajax_referer( 'ai_search_update_threshold', 'nonce' );
-
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( [ 'message' => 'Unauthorized' ] );
-        }
-
-        $threshold = isset( $_POST['threshold'] ) ? floatval( $_POST['threshold'] ) : 0.30;
-        $threshold = max( 0.1, min( 1.0, $threshold ) );
-
-        update_option( 'ai_search_similarity_threshold', $threshold );
-
-        wp_send_json_success( [ 'threshold' => $threshold ] );
     }
 
 }
@@ -2948,12 +4234,22 @@ function ai_search_activate_plugin() {
     // Set flag to show setup wizard
     update_option( 'ai_search_show_setup_wizard', true );
 
+    // Per-install UUID so the service can distinguish this install from
+    // another one that happens to share get_site_url() (two localhost dev
+    // envs, a staging/prod URL collision). v1.48.4.
+    AI_Search::get_site_uuid();
+
     // Register origin with AI Search Service immediately
     require_once plugin_dir_path( __FILE__ ) . 'includes/class-ai-search-service.php';
     $service_client = new AI_Search_Service();
     $service_token = $service_client->register_origin();
     if ( $service_token ) {
         update_option( 'ai_search_service_token', $service_token );
+    } else {
+        // Activation-time call failed (firewall, timeout, momentary service blip).
+        // Arm the background retry counter so admin_init will reattempt up to 3
+        // times with a 15-min cooldown between attempts (v1.48.4).
+        update_option( 'ai_search_register_retry_count', 0, false );
     }
 
     // v1.31.0: search log table + daily retention cleanup.
@@ -2965,6 +4261,59 @@ function ai_search_activate_plugin() {
 
     // Set activation redirect flag
     set_transient( 'ai_search_activation_redirect', true, 30 );
+}
+
+// v1.48.4: background retry for register_origin() failures.
+//
+// register_activation_hook fires in the same HTTP request as the admin's click
+// on "Activate". A momentary network blip, a 20s host timeout, Wordfence or an
+// overzealous outbound firewall can drop that single call — the hook completes
+// successfully, the plugin becomes active, but the site has no service token
+// and silently stops doing anything until the admin notices.
+//
+// This handler runs on every admin page load; if there is still no token after
+// activation, it reattempts register_origin() up to RETRY_CAP times, spaced by
+// a RETRY_LOCK transient. After the cap, an admin notice prompts the user to
+// click the manual Reconnect button (which clears the state).
+add_action( 'admin_init', 'ai_search_maybe_register_origin_retry' );
+function ai_search_maybe_register_origin_retry() {
+    if ( get_option( 'ai_search_provider', 'ai_service' ) !== 'ai_service' ) return;
+    if ( '' !== (string) get_option( 'ai_search_service_token', '' ) ) return;
+
+    $tries = (int) get_option( 'ai_search_register_retry_count', -1 );
+    // -1 means activation succeeded first time (counter never armed).
+    if ( $tries < 0 ) return;
+    if ( $tries >= 3 ) return; // Give up; notice below asks for manual reconnect.
+    if ( get_transient( 'ai_search_register_retry_lock' ) ) return;
+
+    set_transient( 'ai_search_register_retry_lock', 1, 15 * MINUTE_IN_SECONDS );
+
+    require_once plugin_dir_path( __FILE__ ) . 'includes/class-ai-search-service.php';
+    $service = new AI_Search_Service();
+    $token   = $service->register_origin();
+    if ( $token ) {
+        update_option( 'ai_search_service_token', $token );
+        delete_option( 'ai_search_register_retry_count' );
+        delete_transient( 'ai_search_register_retry_lock' );
+    } else {
+        update_option( 'ai_search_register_retry_count', $tries + 1, false );
+    }
+}
+
+// Admin notice when the 3 retries are exhausted. Only shown on AI Search's own
+// admin screens to respect the wp.org "no wp-admin-wide nag" guideline.
+add_action( 'admin_notices', 'ai_search_render_register_failed_notice' );
+function ai_search_render_register_failed_notice() {
+    if ( ! current_user_can( 'manage_options' ) ) return;
+    if ( (int) get_option( 'ai_search_register_retry_count', -1 ) < 3 ) return;
+    $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+    if ( ! $screen || false === strpos( (string) $screen->id, 'ai-search' ) ) return;
+    $reconnect = admin_url( 'admin.php?page=ai-search-settings&tab=general' );
+    echo '<div class="notice notice-error"><p><strong>AI Search:</strong> '
+       . 'the automatic registration with the AI Search Service failed after 3 attempts. '
+       . 'A firewall, security plugin or network timeout may be blocking the outbound call. '
+       . '<a href="' . esc_url( $reconnect ) . '">Try reconnecting manually from General settings</a>.'
+       . '</p></div>';
 }
 
 // Clear the retention cron on deactivation; the table and its data stay.
